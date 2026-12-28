@@ -4,7 +4,7 @@ import { getLocale } from '../../locale'
 import { progress, resetProgress, save } from '../../progress'
 import { BridgeGame, type Phase, type Result } from './game'
 import { colours, owned, skins } from './gear'
-import { helmetCount, swordCount } from './geometry'
+import { loadPack, type PackId } from './art/pack'
 
 const icon = (path: string, extra = '') =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" ${extra}>${path}</svg>`
@@ -25,7 +25,7 @@ const icons = {
   knight: icon('<path d="M5 21v-9a7 7 0 0 1 14 0v9z" fill="currentColor"/><path d="M7.5 12h9M12 9v8" stroke="#2b2140" stroke-width="2.2" stroke-linecap="round"/>'),
 }
 
-export function startBridge(root: HTMLElement) {
+export async function startBridge(root: HTMLElement) {
   const text = () => getLocale(getCurriculum(progress.curriculum).locale)
   const t = text()
   setVoiceLanguage(t.lang)
@@ -112,6 +112,9 @@ export function startBridge(root: HTMLElement) {
     phase: showPhase,
   })
 
+  const wanted = (new URLSearchParams(location.search).get('art') ?? 'kaykit') as PackId
+  game.usePack(await loadPack(wanted))
+
   function showPhase(phase: Phase, outcome?: Result) {
     root.dataset.phase = phase
     title.hidden = phase !== 'title'
@@ -185,8 +188,8 @@ export function startBridge(root: HTMLElement) {
   const choices = {
     colour: () => colours.length,
     skin: () => skins.length,
-    helmet: () => Math.min(helmetCount, owned('helmet', progress.wins)),
-    sword: () => Math.min(swordCount, owned('sword', progress.wins)),
+    helmet: () => Math.min(8, owned('helmet', progress.wins)),
+    sword: () => Math.min(7, owned('sword', progress.wins)),
   }
   for (const kind of ['colour', 'skin', 'helmet', 'sword'] as const) {
     $(`#${kind}`).addEventListener('click', () => {
@@ -315,5 +318,5 @@ export function startBridge(root: HTMLElement) {
     if (document.hidden) hush()
   })
 
-  if (import.meta.env.DEV) Object.assign(window, { game })
+  if (import.meta.env.DEV) Object.assign(window, { game, Showroom: (await import('./art/showroom')).Showroom })
 }

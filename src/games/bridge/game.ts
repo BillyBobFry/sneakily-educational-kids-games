@@ -6,7 +6,8 @@ import { progress, save } from '../../progress'
 import { Castle } from './castle'
 import { Crowd } from './crowd'
 import { Effects } from './effects'
-import { LANE_X, Obstacle, makeGoblinMeshes, type Poses } from './gates'
+import type { LineUp, Pack } from './art/pack'
+import { LANE_X, Obstacle, waveBanners } from './gates'
 import { colours, rewards, type Reward } from './gear'
 import { applyOp, makeLevel, seeded, stars, type Level, type Op, type Side } from './level'
 import { Scenery } from './scenery'
@@ -52,11 +53,6 @@ const ROW_GAP = 13
 /** Extra bridge for the goblins to charge along. */
 const AMBUSH_GAP = 9
 
-const fence = new THREE.BoxGeometry(0.34, 0.75, 1)
-const fenceMaterials = ['#ffffff', '#ffd23f'].map(
-  (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.7 }),
-)
-
 export class BridgeGame {
   phase: Phase = 'title'
   level!: Level
@@ -70,11 +66,11 @@ export class BridgeGame {
   private renderer: THREE.WebGLRenderer
   private scene = new THREE.Scene()
   private camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400)
-  private crowd = new Crowd()
-  private castle = new Castle()
-  private effects: Effects
-  private scenery: Scenery
-  private goblins = makeGoblinMeshes()
+  private crowd!: Crowd
+  private castle!: Castle
+  private effects!: Effects
+  private scenery!: Scenery
+  private pack!: Pack
   private track = new THREE.Group()
   private rows: RowView[] = []
   private steps: Step[] = []
@@ -94,7 +90,9 @@ export class BridgeGame {
   private wantPosition = new THREE.Vector3()
   private wantTarget = new THREE.Vector3()
   private projected = new THREE.Vector3()
-  private poses: Poses = { goblins: [], friends: [] }
+  private lineUp: LineUp = { knight: [], foe: [], brute: [] }
+  private step = 0
+  private footstep = 0
   private calm = matchMedia('(prefers-reduced-motion: reduce)')
 
   constructor(
@@ -103,20 +101,31 @@ export class BridgeGame {
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
     this.renderer.shadowMap.enabled = true
-    this.scenery = new Scenery(this.scene)
-    this.effects = new Effects(this.locale.pow)
-    this.scene.add(
-      this.track,
-      this.crowd.meshes.group,
-      this.castle.group,
-      this.goblins.group,
-      this.effects.group,
-    )
-    this.crowd.onGiant = (x, y, z) => this.effects.burst(x, y, z, 26, 5)
-    this.crowd.onSplash = this.splash
-    this.dress()
+    this.renderer.toneMapping = THREE.NeutralToneMapping
+    this.renderer.toneMappingExposure = 1.05
     this.resize()
     addEventListener('resize', () => this.resize())
+  }
+
+  /** Dresses the whole game in one set of art, and goes to the title screen. */
+  usePack(pack: Pack) {
+    this.scenery?.dispose()
+    this.scene.clear()
+    this.pack = pack
+    this.scenery = new Scenery(this.scene, this.renderer, pack)
+    this.effects = new Effects(this.locale.pow, pack.props)
+    this.crowd = new Crowd(pack)
+    this.castle = new Castle(pack)
+    this.scene.add(this.track, pack.group, this.castle.group, this.effects.group)
+    this.crowd.onGiant = (x, y, z) => {
+      this.effects.burst(x, y, z, 26, 5)
+      this.effects.dust(x, 0, z, 16, 1.8)
+      this.effects.impact(x, y, z, 2.4)
+    }
+    this.crowd.onSplash = this.splash
+    this.crowd.onLand = (x, z, size) => this.effects.dust(x, 0, z, 4, size)
+    this.castle.onFall = (x, y, z) => this.effects.dust(x, y, z, 3, 3.4)
+    this.dress()
     this.toTitle()
     this.placeCamera(0)
     this.cameraPosition.copy(this.wantPosition)
@@ -216,20 +225,16 @@ export class BridgeGame {
         lane.map((op, i) => {
           // A single gate stands in the middle, opposite a pair.
           const offset = lane.length < longest ? CHAIN_GAP / 2 : i * CHAIN_GAP
-          return new Obstacle(op, side as Side, first - offset, this.locale)
+          return new Obstacle(op, side as Side, first - offset, this.locale, this.pack, progress.colour)
         }),
       ) as [Obstacle[], Obstacle[]]
       const gang = ambush
-        ? new Obstacle({ kind: 'take', n: ambush, look: 'goblins' }, null, exit - 12, this.locale)
+        ? new Obstacle({ kind: 'take', n: ambush, look: 'goblins' }, null, exit - 12, this.locale, this.pack, progress.colour)
         : null
       const view: RowView = { ops: lanes, entry, exit, obstacles, ambush: gang }
       this.everything(view).forEach((o) => this.track.add(o.group))
-      for (let f = entry, i = 0; f > exit; f--, i++) {
-        const mesh = new THREE.Mesh(fence, fenceMaterials[i % 2])
-        mesh.position.set(0, 0.37, f - 0.5)
-        mesh.castShadow = true
-        this.track.add(mesh)
-      }
+      const posts = Array.from({ length: Math.ceil(entry - exit) }, (_, i) => ({ x: 0, z: entry - i }))
+      this.track.add(this.pack.props.many('divider', posts))
       return view
     })
     this.castleZ = z - 8
@@ -265,17 +270,31 @@ export class BridgeGame {
     if (this.phase === 'run') this.run(dt)
     if (this.phase === 'attack') this.attack(dt)
 
+    this.step = dt
+    this.lineUp.knight.length = this.lineUp.foe.length = this.lineUp.brute.length = 0
     this.crowd.update(dt)
-    this.castle.update(dt)
+    this.castle.update(dt, this.lineUp)
     this.effects.update(dt)
+    this.kickUpDust(dt)
+    waveBanners(this.time)
     this.shake = Math.max(0, this.shake - dt)
 
     const wiggle = this.waited > 0 ? Math.sin(this.time * 6) : 0
-    this.poses.goblins.length = this.poses.friends.length = 0
     this.rows.forEach((row, i) =>
-      this.everything(row).forEach((o) => o.update(dt, i === this.row ? wiggle : 0, this.poses, this.splash)),
+      this.everything(row).forEach((o) => o.update(dt, i === this.row ? wiggle : 0, this.lineUp, this.splash)),
     )
+    this.crowd.draw(this.lineUp, this.step)
     this.placeCamera(dt)
+  }
+
+  /** Puffs behind a few of the runners at a time. */
+  private kickUpDust(dt: number) {
+    this.footstep -= dt
+    if (!this.crowd.moving || this.footstep > 0) return
+    this.footstep = 0.05
+    const { running } = this.crowd
+    const m = running[Math.floor(Math.random() * running.length)]
+    if (m && m.y < 0.1) this.effects.dust(m.x + this.crowd.x, 0, m.z + this.crowd.z + 0.2, 1, m.giant ? 2 : 1)
   }
 
   private run(dt: number) {
@@ -391,6 +410,7 @@ export class BridgeGame {
   private punch(at: Obstacle, target: { x: number; y: number; z: number }) {
     const final = at.hit()
     sfx.clang()
+    this.effects.impact(target.x, target.y + 0.8, target.z + 0.5, final ? 1.9 : 1.2)
     this.effects.slash(target.x, target.y + 0.7, target.z + 0.5, final ? 3 : 2.2)
     this.effects.pow(target.x, target.y + 1.3, target.z + 0.3, final ? 2.7 : 1.9)
     this.effects.burst(target.x, target.y + 0.6, target.z, final ? 16 : 5, final ? 6 : 4)
@@ -413,6 +433,8 @@ export class BridgeGame {
       worth = crowd.launch(target, () => {
         this.inFlight -= worth
         castle.hit(worth)
+        this.effects.impact(target.x, target.y + 0.5, target.z + 0.3, worth === 10 ? 3 : 1.2)
+        this.effects.dust(target.x, target.y, target.z, worth === 10 ? 12 : 3, worth === 10 ? 2.2 : 1.2)
         this.effects.burst(target.x, target.y + 0.5, target.z, worth === 10 ? 22 : 6, worth === 10 ? 7 : 4)
         if (worth === 10 || Math.random() < 0.4) {
           this.effects.pow(target.x, target.y + 1, target.z + 0.6, worth === 10 ? 4 : 2.2)
@@ -498,10 +520,9 @@ export class BridgeGame {
   }
 
   render() {
-    this.crowd.draw(this.poses.friends)
-    this.goblins.draw(this.poses.goblins)
-    this.effects.draw()
-    this.scenery.update(this.time, this.cameraPosition.clone().setY(0))
+    this.pack.draw(this.lineUp)
+    this.effects.draw(this.camera)
+    this.scenery.update(this.time, this.cameraPosition, this.cameraTarget)
     this.renderer.render(this.scene, this.camera)
 
     if (this.phase === 'run') {

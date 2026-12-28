@@ -1,9 +1,9 @@
 import { sfx } from '../../audio'
-import { FigureMeshes, type Pose } from './figures'
-import { GIANT_COLOUR, colours, skins } from './gear'
-import { helmetGeometry, knightParts, swordArm } from './geometry'
+import type { Figure } from './art/figure'
+import type { LineUp, Pack } from './art/pack'
+import { colours, skins } from './gear'
 
-export const GIANT_SCALE = 2.1
+export const GIANT_SCALE = 1.95
 const TEN = 10
 
 type Mode =
@@ -19,7 +19,9 @@ type Mode =
 
 export interface Member {
   giant: boolean
-  skin: string
+  figure: Figure
+  /** Has swapped sword and shield for a bow. */
+  archer: boolean
   mode: Mode
   /** Position relative to the crowd while running, and in the world otherwise. */
   x: number
@@ -28,7 +30,6 @@ export interface Member {
   slotX: number
   slotZ: number
   scale: number
-  phase: number
   yaw: number
   spin: number
   time: number
@@ -51,7 +52,6 @@ const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
  * and ones.
  */
 export class Crowd {
-  readonly meshes = new FigureMeshes(110, knightParts(), { one: colours[0], giant: GIANT_COLOUR })
   members: Member[] = []
   x = 0
   z = 0
@@ -60,15 +60,14 @@ export class Crowd {
   onGiant: (x: number, y: number, z: number) => void = () => {}
   /** Called when someone lands in the sea. */
   onSplash: (x: number, z: number) => void = () => {}
+  /** Called when someone lands heavily on the bridge. */
+  onLand: (x: number, z: number, size: number) => void = () => {}
   private hero: Member | undefined
-  private heroSkin = skins[0]
+  private look = { colour: 0, skin: 0, helmet: 0, sword: 0 }
 
-  private clock = 0
   private merging = 0
 
-  constructor() {
-    this.meshes.addCape()
-  }
+  constructor(private pack: Pack) {}
 
   reset(count: number, z: number) {
     this.members = []
@@ -89,10 +88,22 @@ export class Crowd {
 
   /** Dresses the whole army to match the player's choices. */
   dress(look: { colour: number; skin: number; helmet: number; sword: number }) {
-    this.meshes.setPart('arm', swordArm(look.sword))
-    this.meshes.setPart('helmet', helmetGeometry(look.helmet))
-    this.meshes.setColors({ one: colours[look.colour % colours.length], giant: GIANT_COLOUR })
-    this.heroSkin = skins[look.skin % skins.length]
+    this.look = look
+    for (const m of this.members) this.equip(m)
+  }
+
+  /** Puts on whatever this knight should be wearing right now. */
+  private equip(m: Member) {
+    const { figure } = m
+    const { look, pack } = this
+    const hero = m === this.hero
+    figure.team.set(colours[look.colour % colours.length])
+    figure.gold = m.giant
+    if (hero) figure.skin.set(skins[look.skin % skins.length])
+    figure.wearing.clear()
+    for (const part of ['body', 'cape', `helmet${look.helmet % pack.helmets}`, `crest${look.helmet % pack.helmets}`]) figure.wearing.add(part)
+    if (hero) figure.wearing.add('banner')
+    for (const part of m.archer ? ['bow', 'quiver'] : [`sword${look.sword % pack.swords}`, 'shield0']) figure.wearing.add(part)
   }
 
   /** A group photo for the title screen, with the hero at the front. */
@@ -107,6 +118,10 @@ export class Crowd {
       m.z = m.slotZ
     }
     this.hero = this.members.find((m) => !m.giant)
+    for (const m of this.members) {
+      this.equip(m)
+      m.figure.play('idle', { fade: 0 })
+    }
   }
 
   get running() {
@@ -132,21 +147,24 @@ export class Crowd {
   }
 
   private spawn(giant: boolean, x: number, z: number): Member {
+    const figure = this.pack.figure('knight')
+    figure.skin.set(skins[Math.floor(Math.random() * skins.length)])
     const m: Member = {
       giant, x, z,
-      skin: skins[Math.floor(Math.random() * skins.length)],
+      figure,
+      archer: false,
       mode: 'run',
       y: 0,
       slotX: x,
       slotZ: z,
       scale: 0.05,
-      phase: Math.random() * Math.PI * 2,
       yaw: Math.PI,
       spin: 0,
       time: 0,
       vx: 0, vy: 0, vz: 0,
     }
     this.members.push(m)
+    this.equip(m)
     return m
   }
 
@@ -163,6 +181,7 @@ export class Crowd {
       ones.splice(ones.indexOf(this.hero), 1)
       ones.splice(Math.floor(Math.min(4, ones.length) / 2), 0, this.hero)
     }
+    for (const m of running) if (m.figure.wearing.has('banner') !== (m === this.hero)) this.equip(m)
     giants.forEach((m, i) => {
       const inRow = Math.min(2, giants.length - Math.floor(i / 2) * 2)
       m.slotX = ((i % 2) - (inRow - 1) / 2) * 1.35
@@ -289,7 +308,6 @@ export class Crowd {
   aiming = false
 
   update(dt: number) {
-    this.clock += dt
     if (this.merging > 0) {
       this.merging -= dt
       if (this.merging <= 0) this.finishMerge()
@@ -337,6 +355,7 @@ export class Crowd {
           if (m.mode === 'bounce' && m.y <= 0 && m.vy < 0) {
             m.y = 0
             m.mode = this.finishMode
+            this.onLand(m.x, m.z, m.giant ? 2.4 : 1.2)
           }
           break
         case 'launch': {
@@ -370,93 +389,67 @@ export class Crowd {
     this.onGiant(this.x, 1.4, this.z + 0.5)
   }
 
-  /** `others` are friends still in cages, who are drawn like the army. */
-  draw(others: Pose[]) {
-    const { clock } = this
-    const poses: Pose[] = this.members.map((m) => {
+  /** Chooses what each knight is doing, and adds them all to the line-up. */
+  draw(lineUp: LineUp, dt: number) {
+    const { strike } = this.pack
+    for (const m of this.members) {
+      const f = m.figure
       const local = m.mode === 'run' || m.mode === 'merge'
-      const beat = clock * (m.giant ? 8 : 12) + m.phase
+      f.x = m.x + (local ? this.x : 0)
+      f.y = m.y
+      f.z = m.z + (local ? this.z : 0)
+      f.scale = m.scale
+      f.yaw = m.yaw
+      f.pitch = f.roll = 0
+      f.tumble = f.twist = 0
+      f.stretch = 1
+
       const archer = (this.aiming && m.mode === 'run' && this.isArcher(m)) || m.mode === 'shot'
-      const pose: Pose = {
-        x: m.x + (local ? this.x : 0),
-        y: m.y,
-        z: m.z + (local ? this.z : 0),
-        scale: m.scale,
-        stretch: 1,
-        yaw: m.yaw,
-        pitch: 0,
-        roll: 0,
-        legs: 0,
-        arm: 0,
-        skin: m === this.hero ? this.heroSkin : m.skin,
-        giant: m.giant,
-        hero: m === this.hero,
-        archer,
+      if (archer !== m.archer) {
+        m.archer = archer
+        this.equip(m)
       }
       switch (m.mode) {
         case 'run':
-          if (this.moving) {
-            pose.y += Math.abs(Math.cos(beat)) * 0.09 * m.scale
-            pose.legs = Math.sin(beat) * 0.95
-            pose.arm = Math.sin(beat) * 0.22
-            pose.roll = Math.sin(beat) * 0.05
-            pose.pitch = 0.12
-          } else {
-            // Breathing, with an impatient wave of the sword now and then.
-            pose.stretch = 1 + Math.sin(clock * 4 + m.phase) * 0.02
-            pose.arm = archer ? 0 : Math.min(0, Math.sin(clock * 1.7 + m.phase * 3)) * 0.7
-          }
+          if (archer) f.play('aim', { fade: 0.25 })
+          else if (this.moving) f.play('run', { speed: m.giant ? 0.85 : 1.15 })
+          else f.play('idle', { fade: 0.25 })
+          if (m.y > 0.05) f.stretch = 1 + Math.min(0.12, m.y * 0.1)
           break
         case 'merge':
-          pose.arm = -0.5
-          pose.legs = 0.5
+          f.play('air', { fade: 0.08 })
           break
-        case 'charge': {
-          const t = Math.min(1, m.time / 0.17)
-          pose.arm = -1.1 + t * 2.5
-          pose.legs = 0.8
-          pose.pitch = 0.25
+        case 'charge':
+          f.play('chop', { loop: false, from: strike * 0.45, speed: (strike * 0.55) / 0.17, fade: 0.05 })
+          f.pitch = 0.2
           break
-        }
-        case 'launch': {
-          // Sword up in the air, then down on the wall.
-          const t = Math.min(1, m.time / 0.42)
-          pose.arm = t < 0.65 ? -1.1 : -1.1 + ((t - 0.65) / 0.35) * 2.6
-          pose.legs = 0.9
-          pose.pitch = 0.2
+        case 'launch':
+          f.play('chop', { loop: false, from: 0, speed: strike / 0.42, fade: 0.08 })
+          f.pitch = 0.25 * Math.sin(Math.min(1, m.time / 0.42) * Math.PI)
           break
-        }
         case 'shot':
-          pose.pitch = -0.12 * Math.max(0, 1 - m.time * 5)
+          f.play('shoot', { loop: false, fade: 0.04 })
           break
         case 'bonk':
-          pose.pitch = m.time * m.spin
-          pose.legs = Math.sin(clock * 30) * 0.8
-          pose.arm = -1
+          f.play('air', { fade: 0.08, speed: 2.5 })
+          f.tumble = m.time * m.spin
+          f.twist = m.time * m.spin * 0.35 * Math.sign(-m.vx)
           break
         case 'bounce':
-          pose.pitch = -m.time * 7
-          pose.legs = 0.6
-          pose.arm = -0.8
+          f.play('air', { fade: 0.1, speed: 1.6 })
+          f.tumble = -m.time * 7
           break
-        case 'cheer': {
-          m.yaw += (0 - m.yaw) * 0.12
-          const jump = Math.abs(Math.sin(clock * 6 + m.phase))
-          pose.y += jump * 0.4 * m.scale
-          pose.legs = jump * 0.5
-          pose.arm = -0.35 + Math.sin(clock * 12 + m.phase) * 0.3
+        case 'cheer':
+          m.yaw += (0 - m.yaw) * (1 - Math.exp(-8 * dt))
+          f.play('cheer', { fade: 0.2 })
           break
-        }
         case 'dizzy':
-          m.yaw += (0 - m.yaw) * 0.12
-          pose.roll = Math.sin(clock * 3 + m.phase) * 0.3
-          pose.pitch = Math.cos(clock * 3 + m.phase) * 0.2
-          pose.arm = 1.5
+          m.yaw += (0 - m.yaw) * (1 - Math.exp(-8 * dt))
+          f.play('dazed', { fade: 0.35 })
           break
       }
-      return pose
-    })
-    poses.push(...others)
-    this.meshes.draw(poses)
+      f.update(dt)
+      lineUp.knight.push(f)
+    }
   }
 }

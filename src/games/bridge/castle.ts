@@ -1,12 +1,12 @@
 import * as THREE from 'three'
 import { sfx } from '../../audio'
-import { FigureMeshes, type Pose } from './figures'
-import { GOBLIN_SKIN, goblinColors } from './gates'
-import { crownGeometry, goblinParts, merge, paint } from './geometry'
+import type { Figure } from './art/figure'
+import type { LineUp, Pack } from './art/pack'
+import { drawBadge, dressBrute } from './gates'
 
 const PER_ROW = 5
-const W = 1.12
-const H = 0.78
+const W = 1.08
+const H = 0.75
 
 interface Block {
   x: number
@@ -20,20 +20,25 @@ interface Block {
   flying: boolean
 }
 
-/** A wall with exactly as many bricks as the castle's number, and a king on top. */
+/** A wall with exactly as many blocks as the castle's number, and a king on top. */
 export class Castle {
   readonly group = new THREE.Group()
   private bricks: THREE.InstancedMesh
   private blocks: Block[] = []
-  private king = new FigureMeshes(1, goblinParts(), goblinColors)
+  private king: Figure
+  private walls: THREE.Mesh
   private keep: THREE.Mesh
-  /** The goblins' flag, until the player captures it. */
+  /** The player's flag, planted in the rubble when the castle falls. */
+  private pole: THREE.Mesh
+  private raised = 0
   private flag = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.7, 1.1, 8, 1),
+    new THREE.PlaneGeometry(2.6, 1.6, 12, 4),
     new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.8 }),
   )
   /** The colour the flag changes to when the castle falls. */
   winnerColour = '#ffffff'
+  /** Called as the towers start to fall, for dust. */
+  onFall: (x: number, y: number, z: number) => void = () => {}
   private sign: THREE.Mesh
   private signCanvas = document.createElement('canvas')
   private signTexture: THREE.CanvasTexture
@@ -43,52 +48,38 @@ export class Castle {
   private clock = 0
   private shake = 0
   private sink = 0
+  private dust = 0
   remaining = 0
 
-  constructor() {
-    this.bricks = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(W * 0.95, H * 0.93, 0.95),
-      new THREE.MeshStandardMaterial({ roughness: 0.8 }),
-      60,
-    )
+  constructor(pack: Pack) {
+    this.bricks = new THREE.InstancedMesh(pack.props.shape('blockA'), pack.props.material, 60)
     this.bricks.frustumCulled = false
     this.bricks.castShadow = true
     this.bricks.receiveShadow = true
+    this.walls = pack.props.one('castle')
+    this.keep = pack.props.one('keep')
+    this.king = dressBrute(pack, true)
 
-    const stone = '#a99bd6'
-    const roof = '#ef476f'
-    const parts: THREE.BufferGeometry[] = []
-    for (const s of [-1, 1]) {
-      parts.push(
-        paint(new THREE.CylinderGeometry(0.95, 1.1, 5.4, 12).translate(s * 4, 2.7, -0.3), stone),
-        paint(new THREE.CylinderGeometry(1.15, 1.0, 0.5, 12).translate(s * 4, 5.5, -0.3), '#8f80c4'),
-        paint(new THREE.ConeGeometry(1.35, 2.2, 12).translate(s * 4, 6.8, -0.3), roof),
-        paint(new THREE.BoxGeometry(0.4, 0.8, 0.1).translate(s * 4, 3.6, 0.72), '#43366b'),
-      )
-    }
-    parts.push(
-      paint(new THREE.BoxGeometry(5.4, 3.6, 2).translate(0, 1.8, -3), '#8f80c4'),
-      paint(new THREE.CylinderGeometry(1.2, 1.3, 7, 12).translate(0, 3.5, -3.6), stone),
-      paint(new THREE.ConeGeometry(1.6, 2.6, 12).translate(0, 8.3, -3.6), roof),
-      paint(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 6).translate(0, 10.2, -3.6), '#ffffff'),
+    this.pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.1, 5, 8).translate(0, 2.5, 0),
+      new THREE.MeshStandardMaterial({ color: '#f4d27a', roughness: 0.4, metalness: 0.4 }),
     )
-    this.keep = new THREE.Mesh(merge(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }))
-    this.keep.castShadow = true
-    this.keep.receiveShadow = true
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), this.pole.material)
+    knob.position.y = 5.1
+    this.flag.position.set(1.36, 4.1, 0)
+    this.pole.castShadow = this.flag.castShadow = true
+    this.pole.add(knob, this.flag)
+    this.pole.position.z = -0.4
 
-    this.king.setPart('helmet', crownGeometry())
-    this.flag.position.set(0.85, 10.6, -3.6)
-    this.keep.add(this.flag)
-
-    this.signCanvas.width = 256
-    this.signCanvas.height = 192
+    drawBadge(this.signCanvas, '0')
     this.signTexture = new THREE.CanvasTexture(this.signCanvas)
     this.signTexture.colorSpace = THREE.SRGBColorSpace
     this.sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.7, 2.03),
-      new THREE.MeshBasicMaterial({ map: this.signTexture, transparent: true, fog: false }),
+      new THREE.PlaneGeometry(2.7, 2.7),
+      new THREE.MeshBasicMaterial({ map: this.signTexture, transparent: true, fog: false, depthTest: false }),
     )
-    this.group.add(this.bricks, this.keep, this.king.group, this.sign)
+    this.sign.renderOrder = 5
+    this.group.add(this.bricks, this.walls, this.keep, this.pole, this.sign)
   }
 
   reset(strength: number, z: number) {
@@ -96,10 +87,13 @@ export class Castle {
     this.remaining = strength
     this.kingMood = 'smug'
     this.kingVelocity = 0
+    this.king.tumble = this.king.twist = 0
+    this.king.play('idle', { fade: 0 })
     this.sink = 0
-    this.keep.position.y = 0
-    this.keep.rotation.z = 0
-    this.flag.material.color.set('#4f9a3a')
+    this.walls.position.y = 0
+    this.walls.rotation.z = 0
+    this.raised = 0
+    this.pole.visible = false
     this.sign.visible = true
     this.blocks = Array.from({ length: strength }, (_, i) => {
       const row = Math.floor(i / PER_ROW)
@@ -115,8 +109,7 @@ export class Castle {
     const color = new THREE.Color()
     this.blocks.forEach((_, i) => {
       // Each row of five is one shade, so big walls can be counted in fives.
-      const shade = Math.floor(i / PER_ROW) % 2
-      this.bricks.setColorAt(i, color.set(shade ? '#7fd1e8' : '#f7a8c4'))
+      this.bricks.setColorAt(i, color.set(Math.floor(i / PER_ROW) % 2 ? '#8fd0ff' : '#ffffff'))
     })
     if (this.bricks.instanceColor) this.bricks.instanceColor.needsUpdate = true
     this.bricks.count = strength
@@ -146,31 +139,25 @@ export class Castle {
     this.shake = strength >= 10 ? 0.5 : 0.18
     sfx.crash(strength >= 10)
     this.drawSign()
+    this.king.play('hit', { loop: false, restart: true, fade: 0.04, speed: 1.3 })
     if (this.remaining === 0) {
       this.kingMood = 'gone'
       this.kingVelocity = 19
+      this.king.play('air', { fade: 0.05, speed: 3 })
       this.sign.visible = false
       this.flag.material.color.set(this.winnerColour)
+      this.pole.visible = true
       sfx.crash(true)
     }
   }
 
   laugh() {
     this.kingMood = 'laughing'
+    this.king.play('taunt', { fade: 0.2, speed: 1.2 })
   }
 
   private drawSign() {
-    const g = this.signCanvas.getContext('2d')!
-    g.clearRect(0, 0, 256, 192)
-    g.fillStyle = '#2b2140'
-    g.beginPath()
-    g.roundRect(18, 14, 220, 164, 44)
-    g.fill()
-    g.fillStyle = '#ffffff'
-    g.font = '800 150px "Baloo 2", sans-serif'
-    g.textAlign = 'center'
-    g.textBaseline = 'alphabetic'
-    g.fillText(String(this.remaining), 128, 148)
+    drawBadge(this.signCanvas, String(this.remaining))
     this.signTexture.needsUpdate = true
   }
 
@@ -180,7 +167,7 @@ export class Castle {
   private position = new THREE.Vector3()
   private unit = new THREE.Vector3(1, 1, 1)
 
-  update(dt: number) {
+  update(dt: number, lineUp: LineUp) {
     this.clock += dt
     this.shake = Math.max(0, this.shake - dt)
     this.blocks.forEach((b, i) => {
@@ -202,40 +189,43 @@ export class Castle {
     })
     this.bricks.instanceMatrix.needsUpdate = true
 
-    if (this.kingMood === 'gone') {
+    const { king } = this
+    const gone = this.kingMood === 'gone'
+    if (gone) {
       this.kingY += this.kingVelocity * dt
       this.kingVelocity -= 9 * dt
-      // The towers slump comically into the ground.
+      king.tumble -= dt * 7
+      king.twist += dt * 4
+      // The towers shudder, then slump into a cloud of dust.
       this.sink = Math.min(1, this.sink + dt * 0.7)
-      this.keep.position.y = -3.4 * this.sink * this.sink
-      this.keep.rotation.z = Math.sin(this.clock * 22) * 0.03 * (1 - this.sink)
+      this.walls.position.y = -8.2 * this.sink * this.sink
+      this.walls.rotation.z = Math.sin(this.clock * 22) * 0.03 * (1 - this.sink)
+      if (this.sink > 0.55) this.raised = Math.min(1, this.raised + dt * 1.6)
+      const up = 1 - (1 - this.raised) ** 3
+      this.pole.position.y = -5.4 * (1 - up) + Math.sin(up * Math.PI) * 0.35
+      this.dust -= dt
+      if (this.dust <= 0 && this.sink < 1) {
+        this.dust = 0.05
+        const s = Math.random() < 0.5 ? -1 : 1
+        this.onFall(s * (2.5 + Math.random() * 6), 0.4, this.group.position.z + 0.5 + Math.random() * 1.5)
+      }
     } else {
       this.kingY += (this.wallTop - this.kingY) * Math.min(1, dt * 12)
+      if (this.kingMood === 'smug' && !(king.playing === 'hit' && king.progress < 1)) king.play('idle')
     }
-    const laughing = this.kingMood === 'laughing'
-    const gone = this.kingMood === 'gone'
-    const pose: Pose = {
-      x: 0,
-      y: this.kingY + (laughing ? Math.abs(Math.sin(this.clock * 9)) * 0.6 : 0),
-      z: 0,
-      scale: 1.9,
-      stretch: 1 + Math.sin(this.clock * (laughing ? 18 : 4)) * (laughing ? 0.12 : 0.03),
-      yaw: gone ? this.clock * 9 : 0,
-      pitch: 0,
-      roll: gone ? this.clock * 6 : Math.sin(this.clock * 2) * 0.05,
-      legs: gone ? Math.sin(this.clock * 30) : 0,
-      // Shakes his club at everyone.
-      arm: Math.sin(this.clock * (laughing ? 14 : 5)) * 0.5 - 0.2,
-      skin: GOBLIN_SKIN,
-      giant: true,
-    }
-    this.king.draw(this.kingY < -8 ? [] : [pose])
-    this.sign.position.set(0, this.kingY + 3.3, 0.2)
+    king.y = this.kingY
+    king.z = this.group.position.z
+    king.scale = 1.75
+    king.update(dt)
+    if (this.kingY > -8) lineUp.brute.push(king)
+
+    this.sign.position.set(0, this.kingY + 4.1, 0.6)
     const cloth = this.flag.geometry.attributes.position
     for (let i = 0; i < cloth.count; i++) {
-      const x = cloth.getX(i) + 0.85
-      cloth.setZ(i, Math.sin(this.clock * 6 - x * 3.5) * 0.16 * x)
+      const x = cloth.getX(i) + 1.2
+      cloth.setZ(i, Math.sin(this.clock * 5 - x * 2.6 + cloth.getY(i) * 0.6) * 0.17 * x)
     }
     cloth.needsUpdate = true
+    this.flag.geometry.computeVertexNormals()
   }
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { arrowGeometry } from './geometry'
+import type { Props } from './art/props'
+import { PUFF, RING, SPARK, Sprites } from './art/sprites'
 
 interface Bit {
   x: number; y: number; z: number
@@ -13,33 +14,42 @@ const CAPACITY = 220
 const colors = ['#ff4f79', '#ffd23f', '#36c9c6', '#ffffff', '#8b5cf6', '#2a9df4']
 
 /** A spiky comic-book burst with a word in it. */
-function burstTexture(word: string, color: string) {
+function burstTexture(word: string, light: string, dark: string) {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 256
+  const size = (canvas.width = canvas.height = 384)
   const g = canvas.getContext('2d')!
-  const star = (outer: number, inner: number, fill: string) => {
+  const star = (outer: number, inner: number, fill: string | CanvasGradient, dy = 0) => {
     g.beginPath()
-    for (let i = 0; i < 26; i++) {
-      const a = (i / 26) * Math.PI * 2
-      const r = i % 2 ? inner : outer
-      g.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r * 0.86)
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2
+      // Uneven spikes look drawn by hand.
+      const r = (i % 2 ? inner : outer * (0.86 + 0.14 * Math.sin(i * 2.7))) * (size / 256)
+      g.lineTo(size / 2 + Math.cos(a) * r, size / 2 + dy + Math.sin(a) * r * 0.84)
     }
     g.closePath()
     g.fillStyle = fill
+    g.lineJoin = 'round'
     g.fill()
   }
-  star(126, 94, '#2b2140')
-  star(110, 82, color)
-  g.translate(128, 128)
-  g.rotate(-0.14)
-  g.font = '800 58px "Baloo 2", sans-serif'
+  const fire = g.createRadialGradient(size / 2, size / 2, 10, size / 2, size / 2, size / 2)
+  fire.addColorStop(0, light)
+  fire.addColorStop(0.75, dark)
+  star(126, 92, '#2a1640', 6)
+  star(120, 86, '#ffffff')
+  star(108, 77, fire)
+  g.translate(size / 2, size / 2)
+  g.rotate(-0.13)
+  g.font = '800 92px "Baloo 2", sans-serif'
   g.textAlign = 'center'
   g.lineJoin = 'round'
-  g.lineWidth = 14
-  g.strokeStyle = '#2b2140'
-  g.strokeText(word, 0, 20, 158)
-  g.fillStyle = '#ffffff'
-  g.fillText(word, 0, 20, 158)
+  g.lineWidth = 24
+  g.strokeStyle = '#2a1640'
+  g.strokeText(word, 0, 34, 250)
+  const ink = g.createLinearGradient(0, -30, 0, 34)
+  ink.addColorStop(0.45, '#ffffff')
+  ink.addColorStop(1, '#ffe9a8')
+  g.fillStyle = ink
+  g.fillText(word, 0, 29, 250)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   return texture
@@ -65,7 +75,7 @@ function slashTexture() {
 
 type Spot = { x: number; y: number; z: number }
 
-/** Confetti, sparkles, splashes, sword slashes, arrows and POWs. */
+/** Confetti, dust, splashes, sword slashes, arrows and POWs. */
 export class Effects {
   readonly group = new THREE.Group()
   private bits: Bit[] = []
@@ -74,18 +84,9 @@ export class Effects {
     new THREE.MeshBasicMaterial(),
     CAPACITY,
   )
-  private drops: Bit[] = []
-  private water = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.16, 7, 5),
-    new THREE.MeshBasicMaterial({ color: '#e8fbff' }),
-    120,
-  )
+  private sprites = new Sprites()
   private arrows: { from: Spot; to: Spot; time: number; onHit: () => void }[] = []
-  private arrowMesh = new THREE.InstancedMesh(
-    arrowGeometry(),
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }),
-    30,
-  )
+  private arrowMesh: THREE.InstancedMesh
   private slashes = Array.from({ length: 5 }, () => {
     const sprite = new THREE.Sprite()
     return { sprite, life: 0, size: 1 }
@@ -96,8 +97,13 @@ export class Effects {
   private words: THREE.CanvasTexture[]
   private nextPow = 0
 
-  constructor(words: string[]) {
-    this.words = words.map((word, i) => burstTexture(word, ['#ff4f79', '#ff9f1c', '#2a9df4'][i % 3]))
+  constructor(words: string[], props: Props) {
+    this.arrowMesh = new THREE.InstancedMesh(props.shape('arrow'), props.material, 30)
+    this.arrowMesh.castShadow = true
+    this.group.add(this.sprites.mesh)
+    this.words = words.map((word, i) =>
+      burstTexture(word, ['#ff9a5c', '#ffd84a', '#6fd0ff'][i % 3], ['#e8234f', '#f5760a', '#1f6fe0'][i % 3]),
+    )
     this.pows = Array.from({ length: 6 }, () => {
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true }))
       sprite.visible = false
@@ -107,7 +113,7 @@ export class Effects {
     })
     const color = new THREE.Color()
     for (let i = 0; i < CAPACITY; i++) this.confetti.setColorAt(i, color.set(colors[i % colors.length]))
-    for (const mesh of [this.confetti, this.water, this.arrowMesh]) {
+    for (const mesh of [this.confetti, this.arrowMesh]) {
       mesh.frustumCulled = false
       mesh.count = 0
       this.group.add(mesh)
@@ -134,20 +140,41 @@ export class Effects {
   }
 
   splash(x: number, z: number) {
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 16; i++) {
       const a = Math.random() * Math.PI * 2
-      const out = 1 + Math.random() * 2
-      this.drops.push({
-        x, y: -3.1, z,
-        vx: Math.cos(a) * out,
-        vy: 5 + Math.random() * 4,
-        vz: Math.sin(a) * out,
-        life: 1,
-        spin: 0,
-        size: 0.6 + Math.random() * 1.1,
+      const out = 0.6 + Math.random() * 2.2
+      this.sprites.add(PUFF, x, -3, z, i % 3 ? '#ffffff' : '#aeeeff', {
+        vx: Math.cos(a) * out, vz: Math.sin(a) * out, vy: 4 + Math.random() * 5,
+        drag: 0.5, fall: 16, life: 0.55 + Math.random() * 0.35, from: 0.3, to: 0.12,
       })
     }
-    this.drops.splice(0, Math.max(0, this.drops.length - 120))
+    this.sprites.add(RING, x, -3, z, '#ffffff', { from: 0.3, to: 1.9, life: 0.6 })
+  }
+
+  /** A little dust, kicked up by running feet or a hard landing. */
+  dust(x: number, y: number, z: number, n = 1, size = 1) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2
+      const out = n > 1 ? 1 + Math.random() * 2.4 * size : 0.3
+      this.sprites.add(PUFF, x, y + 0.08, z, i % 2 ? '#fff6e2' : '#efdcbb', {
+        vx: Math.cos(a) * out, vz: Math.sin(a) * out + 0.6, vy: 0.5 + Math.random() * 0.9 * size,
+        life: 0.35 + Math.random() * 0.25 * size, from: 0.1 * size, to: (0.22 + Math.random() * 0.2) * size, alpha: 0.9,
+      })
+    }
+  }
+
+  /** The bright flash where a sword lands. */
+  impact(x: number, y: number, z: number, size: number) {
+    this.sprites.add(SPARK, x, y, z, '#ffe98a', { from: size * 0.5, to: size * 1.3, life: 0.16 })
+    this.sprites.add(RING, x, y, z, '#fff7d6', { from: size * 0.2, to: size * 1.2, life: 0.24 })
+    for (let i = 0; i < 6 * size; i++) {
+      const a = Math.random() * Math.PI * 2
+      const out = 3 + Math.random() * 6
+      this.sprites.add(SPARK, x, y, z, i % 2 ? '#ffd23f' : '#ff9a3c', {
+        vx: Math.cos(a) * out, vy: Math.sin(a) * out + 2, vz: (Math.random() - 0.2) * 4,
+        drag: 2, fall: 9, life: 0.3 + Math.random() * 0.25, from: 0.24, to: 0.1,
+      })
+    }
   }
 
   pow(x: number, y: number, z: number, size: number) {
@@ -188,13 +215,7 @@ export class Effects {
       if (a.time >= 1) a.onHit()
     }
     this.arrows = this.arrows.filter((a) => a.time < 1)
-    for (const d of this.drops) {
-      d.x += d.vx * dt
-      d.y += d.vy * dt
-      d.z += d.vz * dt
-      d.vy -= 18 * dt
-    }
-    this.drops = this.drops.filter((d) => d.y > -3.4)
+    this.sprites.update(dt)
     for (const p of this.pows) {
       p.life -= dt
       p.sprite.visible = p.life > 0
@@ -214,7 +235,8 @@ export class Effects {
     this.bits = this.bits.filter((b) => b.life > 0)
   }
 
-  draw() {
+  draw(camera: THREE.Camera) {
+    this.sprites.draw(camera)
     const { dummy } = this
     this.confetti.count = this.bits.length
     this.bits.forEach((b, i) => {
@@ -225,16 +247,7 @@ export class Effects {
       this.confetti.setMatrixAt(i, dummy.matrix)
     })
 
-    dummy.rotation.set(0, 0, 0)
-    this.water.count = this.drops.length
-    this.drops.forEach((d, i) => {
-      dummy.position.set(d.x, d.y, d.z)
-      dummy.scale.setScalar(d.size)
-      dummy.updateMatrix()
-      this.water.setMatrixAt(i, dummy.matrix)
-    })
-
-    dummy.scale.setScalar(1.25)
+    dummy.scale.setScalar(1)
     this.arrowMesh.count = Math.min(30, this.arrows.length)
     this.arrows.slice(0, 30).forEach(({ from, to, time }, i) => {
       const at = (t: number) =>
@@ -248,6 +261,6 @@ export class Effects {
       dummy.updateMatrix()
       this.arrowMesh.setMatrixAt(i, dummy.matrix)
     })
-    for (const mesh of [this.confetti, this.water, this.arrowMesh]) mesh.instanceMatrix.needsUpdate = true
+    for (const mesh of [this.confetti, this.arrowMesh]) mesh.instanceMatrix.needsUpdate = true
   }
 }

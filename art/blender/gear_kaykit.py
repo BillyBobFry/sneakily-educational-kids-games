@@ -1,0 +1,168 @@
+"""Custom equipment to go with KayKit's characters.
+
+Colours come from the same small sheets of gradients that the characters use,
+with spare cells repainted for things like fire and ice.
+
+    python gear_kaykit.py        (needs `pip install bpy`)
+"""
+
+import glob
+import os
+import sys
+
+import bpy
+
+sys.path.insert(0, os.path.dirname(__file__))
+import gear
+from toy import *
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/art/kaykit/")
+TEAM, SKIN, METAL, GLOW = (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)
+PLAIN = (0, 0, 0, 0)
+
+# Each colour is a column and row on the sheet, and what it is made of.
+common = {
+    "gold": ((0, 3), METAL), "gold_deep": ((1, 3), METAL), "flame": ((2, 3), (0, 0, 0, 0.75)), "flame_core": ((3, 3), GLOW),
+    "ice": ((4, 3), (0, 0, 0, 0.45)), "ice_deep": ((5, 3), (0, 0, 0, 0.25)), "bolt": ((6, 3), (0, 0, 0, 0.6)), "candy": ((7, 3), PLAIN),
+}
+knight = common | {
+    "steel": ((3, 1), METAL), "steel_dark": ((4, 0), METAL), "silver": ((2, 1), METAL), "iron": ((4, 0), METAL),
+    "leather": ((6, 0), PLAIN), "wood": ((5, 0), PLAIN), "wine": ((2, 2), PLAIN), "team": ((0, 1), TEAM), "black": ((2, 0), PLAIN),
+    "white": ((1, 1), PLAIN), "bone": ((1, 0), PLAIN), "fur": ((1, 1), PLAIN),
+    "ruby": ((6, 2), (0, 0, 0, 0.15)), "green": ((7, 2), PLAIN), "fish": ((6, 1), PLAIN), "fish_fin": ((4, 1), PLAIN),
+    "navy": ((1, 2), METAL), "dragon": ((7, 2), PLAIN), "dragon_dark": ((0, 2), PLAIN), "cone": ((6, 1), PLAIN), "yolk": ((3, 3), PLAIN),
+}
+# Cells painted over. Nothing in the original models uses these, apart from
+# a few straps, which are listed where they are kept.
+paint_knight = {
+    (0, 3): ("#ffe98f", "#e18a14"), (1, 3): ("#f2b431", "#a85a0c"), (2, 3): ("#ffc53a", "#f0361c"), (3, 3): ("#fff7b0", "#ffb01f"),
+    (4, 3): ("#e9fdff", "#69c3ff"), (5, 3): ("#a5e6ff", "#3b86ea"), (6, 3): ("#fffcc0", "#ffc21a"), (7, 3): ("#ff6275", "#cf1238"),
+    # Brighter armour, and an orange for fish and traffic cones.
+    (3, 0): ("#e4edf7", "#7785a3"), (3, 1): ("#eef5fc", "#8393b0"), (2, 1): ("#eef5fc", "#8393b0"), (6, 1): ("#ffa53d", "#ee4a0c"),
+    (6, 2): ("#ff5f7d", "#a80a3a"), (7, 2): ("#8ee65c", "#1f9150"), (0, 2): ("#38b06a", "#0d5a4c"), (1, 2): ("#5a72c9", "#26306e"),
+}
+
+
+def palette(cells, rows=4, cols=8):
+    def look(name):
+        found = bpy.data.materials.get(name)
+        if found:
+            return found
+        cell, mask = cells[name]
+        mat = bpy.data.materials.new(name)
+        mat["cell"] = cell
+        mat["mask"] = mask
+        mat["grid"] = (cols, rows)
+        return mat
+
+    return look
+
+
+def finish(parts, name, masked=True):
+    """Points every face at its colour, a little lighter on top, then joins the lot."""
+    for o in parts:
+        mesh = o.data
+        zs = [w.co.z for w in mesh.vertices]
+        low, high = min(zs), max(zs)
+        uv = mesh.uv_layers.new(name="UV") if not mesh.uv_layers else mesh.uv_layers[0]
+        paint = mesh.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
+        for p in mesh.polygons:
+            mat = mesh.materials[p.material_index]
+            (cx, cy), (cols, rows) = mat["cell"], mat["grid"]
+            for li in p.loop_indices:
+                w = mesh.vertices[mesh.loops[li].vertex_index].co
+                n = mesh.corner_normals[li].vector
+                height = (w.z - low) / max(0.001, high - low)
+                t = min(0.93, max(0.07, 0.5 - 0.22 * n.z - 0.5 * (height - 0.5)))
+                uv.data[li].uv = ((cx + 0.4) / cols, 1 - (cy + t) / rows)
+                paint.data[li].color = mat["mask"] if masked else (1, 1, 1, 1)
+    whole = join(parts, name)
+    # One material for the lot, so it draws in one go.
+    one = bpy.data.materials.get("paint") or bpy.data.materials.new("paint")
+    for p in whole.data.polygons:
+        p.material_index = 0
+    whole.data.materials.clear()
+    whole.data.materials.append(one)
+    print(f"  {name}: {triangles(whole)} triangles")
+    return whole
+
+
+def export(path):
+    bpy.ops.export_scene.gltf(
+        filepath=path, export_format="GLB", export_yup=True, export_apply=True, export_animations=False,
+        export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_materials="PLACEHOLDER", export_texcoords=True, export_normals=True,
+    )
+
+
+def repaint(name, cells):
+    """Writes new gradients into the spare cells of a character's colour sheet."""
+    from PIL import Image
+
+    path = f"{OUT}{name}.webp"
+    image = Image.open(path).convert("RGB")
+    size = image.width // 8
+    rgb = lambda h: [int(h[i:i + 2], 16) for i in (1, 3, 5)]
+    for (cx, cy), (light, dark) in cells.items():
+        a, b = rgb(light), rgb(dark)
+        for y in range(size * 2):
+            t = y / (size * 2)
+            colour = tuple(round(a[k] * (1 - t) + b[k] * t) for k in range(3))
+            for x in range(size):
+                image.putpixel((cx * size + x, cy * size * 2 + y), colour)
+    image.save(path, lossless=True)
+
+
+def main():
+    reset()
+    m = palette(knight)
+    hand = lambda parts: parts
+    for i, make_sword in enumerate(gear.SWORDS):
+        if i:
+            finish(make_sword(m, False), f"knight__sword{i}__handslotr")
+    finish(gear.crest_plume(m, False), "knight__crest0__head")
+    for i, make_helmet in enumerate(gear.HELMETS):
+        # KayKit's eyes are high up, so lift the helmets that come down low.
+        up = 0.14 if make_helmet in (gear.helmet_great, gear.helmet_samurai) else 0.0
+        finish([move(o, (0, 0, up)) for o in make_helmet(m, False)], f"knight__helmet{i + 1}__head")
+    finish([move(o, (0, -0.2, 0)) for o in gear.shield(m, False)], "knight__shield0__handslotl")
+    finish([move(o, turn=(0, 0, 180)) for o in gear.bow(m, False)], "knight__bow__handslotl")
+    finish(gear.quiver(m, False), "knight__quiver__chest")
+    finish(gear.standard(m, False), "knight__banner__chest")
+
+    for name in list(bpy.data.materials.keys()):
+        bpy.data.materials.remove(bpy.data.materials[name]) if name != "paint" else None
+    bones = common | {
+        "wood": ((5, 0), PLAIN), "leather": ((6, 0), PLAIN), "iron": ((4, 0), METAL), "steel": ((3, 0), METAL), "bone": ((1, 1), PLAIN),
+        "ruby": ((7, 3), PLAIN), "wine": ((2, 2), TEAM), "ice": ((4, 3), PLAIN), "green": ((5, 3), PLAIN), "team": ((2, 2), TEAM),
+    }
+    m = palette(bones)
+    for i, thing in enumerate((gear.club_spiked, gear.club_bone, gear.axe)):
+        finish(thing(m, False), f"foe__club{i}__handslotr")
+    finish(gear.pot(m, False), "foe__helmet0__head")
+    finish(gear.horned_cap(m, False), "foe__helmet1__head")
+    finish([move(o, (0, -0.2, 0)) for o in gear.buckler(m, False)], "foe__shield0__handslotl")
+    finish([move(o, size=1.1) for o in gear.mace(m, False)], "brute__club0__handslotr")
+    finish(gear.sceptre(m, False), "brute__club1__handslotr")
+    finish(gear.crown(m, False, r=0.42, z=0.92), "brute__crown__head")
+
+    for name in list(bpy.data.materials.keys()):
+        bpy.data.materials.remove(bpy.data.materials[name]) if name != "paint" else None
+    world = {
+        "wood": ((13, 0), PLAIN), "wood_dark": ((4, 0), PLAIN), "iron": ((12, 0), PLAIN), "steel": ((2, 1), PLAIN),
+        "gold": ((5, 2), PLAIN), "black": ((3, 0), PLAIN), "team": ((3, 2), PLAIN),
+    }
+    m = palette(world, cols=16)
+    finish(gear.cage(m, False), "prop__cage__x", masked=False)
+    finish(gear.beam(m, False), "prop__beam__x", masked=False)
+    arrow = gear.arrow(m, False, loc=(0, 0.5, 0), turn=(90, 0, 0), size=1.0)
+    finish(arrow, "prop__arrow__x", masked=False)
+    export(OUT + "gear.glb")
+    repaint("knight", paint_knight)
+    # Skeletons keep their glowing eyes, which are in the last cell.
+    keep = {k: c for k, c in paint_knight.items() if k in ((0, 3), (1, 3), (4, 3))}
+    for role in ("foe", "brute"):
+        repaint(role, keep)
+
+
+if __name__ == "__main__":
+    main()
