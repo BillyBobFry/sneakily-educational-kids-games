@@ -333,7 +333,12 @@ export class Scenery {
         for (const s of [-1, 1]) foam.push({ x: s * 2.7, z, scale: 2.4 })
       }
     }
-    this.level.add(props.many('deck', tiles), props.many('rail', rails), props.many('lamp', lamps), props.many('pier', piers))
+    this.level.add(
+      ...props.strung('deck', tiles, { shadow: false }),
+      ...props.strung('rail', rails),
+      ...props.strung('lamp', lamps),
+      ...props.strung('pier', piers, { shadow: false }),
+    )
 
     const island = props.one('island')
     island.position.z = castleZ - 1
@@ -353,7 +358,7 @@ export class Scenery {
       foam.push({ x, z, scale: scale * 6.4 })
       next = (next + 1 + Math.floor(r() * (kinds.length - 1))) % kinds.length
     }
-    for (const [kind, spots] of isles) if (spots.length) this.level.add(props.many(kind, spots))
+    for (const [kind, spots] of isles) if (spots.length) this.level.add(...props.strung(kind, spots, { length: 60 }))
     const rocks: Spot[] = []
     for (let z = 2; z > castleZ + 14; z -= 9 + r() * 6) {
       const x = (r() < 0.5 ? -1 : 1) * (6.3 + r() * 1.6)

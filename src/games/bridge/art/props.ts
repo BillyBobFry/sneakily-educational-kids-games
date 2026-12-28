@@ -38,6 +38,11 @@ export class Props {
       shader.uniforms.rimColor = rimColor
       shader.fragmentShader = shader.fragmentShader
         .replace('void main() {', 'uniform vec3 rimColor;\nvoid main() {')
+        // Fire and lit windows shine by themselves.
+        .replace('#include <emissivemap_fragment>', `
+          #ifdef USE_COLOR_ALPHA
+            totalEmissiveRadiance += diffuseColor.rgb * (1.0 - vColor.a) * 1.5;
+          #endif`)
         .replace('#include <opaque_fragment>', `
           {
             float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 4.0);
@@ -66,6 +71,24 @@ export class Props {
     const mesh = new THREE.Mesh(this.shape(name), this.material)
     mesh.castShadow = mesh.receiveShadow = true
     return mesh
+  }
+
+  /**
+   * Many copies strung out along the bridge, in a few groups by distance, so
+   * that the ones behind the camera or beyond the shadows aren't drawn.
+   */
+  strung(name: string, spots: Spot[], { shadow = true, length = 26 } = {}) {
+    const groups = new Map<number, Spot[]>()
+    for (const spot of spots) {
+      const key = Math.floor(spot.z / length)
+      groups.set(key, [...(groups.get(key) ?? []), spot])
+    }
+    return [...groups.values()].map((group) => {
+      const mesh = this.many(name, group, { shadow })
+      mesh.frustumCulled = true
+      mesh.computeBoundingSphere()
+      return mesh
+    })
   }
 
   /** Many copies that stay put, all in one draw call. */

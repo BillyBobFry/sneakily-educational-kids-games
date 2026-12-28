@@ -82,8 +82,13 @@ def keep(o):
     return o
 
 
-def slim(pieces, most):
-    """Takes out points that don't change the shape much, so that phones can draw a crowd."""
+def slim(pieces, most, together=False):
+    """Takes out points that don't change the shape much, so that phones can draw a crowd.
+
+    `together` shares the points out over the whole thing, rather than piece by piece.
+    """
+    if together:
+        pieces = [join(pieces)]
     fixed = sum(triangles(o) for o in pieces if o.get("keep"))
     loose = sum(triangles(o) for o in pieces if not o.get("keep"))
     share = (most - fixed) / max(1, loose)
@@ -96,17 +101,27 @@ def slim(pieces, most):
     return join(pieces)
 
 
+def paint_white(o):
+    """Scenery isn't recoloured, but some of it glows, which goes in the alpha."""
+    mesh = o.data
+    paint = mesh.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
+    for p in mesh.polygons:
+        glow = mesh.materials[p.material_index]["mask"][3]
+        for li in p.loop_indices:
+            paint.data[li].color = (1, 1, 1, 1 - glow)
+
+
 def save(name, parts, rig, clips, size=2048, importance=None, budget=None):
     """`parts` is a dict of lists of objects, by name. Bakes their pictures and writes the model."""
     os.makedirs(OUT, exist_ok=True)
-    parts = {key: slim(pieces, (budget or {}).get(key, 1300)) for key, pieces in parts.items()}
+    parts = {key: slim(pieces, (budget or {}).get(key, 1300), rig is None) for key, pieces in parts.items()}
     for key, o in parts.items():
         o.name = key
-        paint_mask(o)
+        paint_mask(o) if rig else paint_white(o)
         print(f"  {key}: {triangles(o)} triangles")
     objects = list(parts.values())
     unwrap(objects, importance)
     if os.environ.get("BAKE") != "0":
-        bake(objects, name, OUT, size // 2 if DRAFT else size, samples=2 if DRAFT else 10, detail=size // 2)
+        bake(objects, name, OUT, size // 2 if DRAFT else size, samples=2 if DRAFT else 5, detail=size // 2)
     one_material(objects)
     write_glb(f"{OUT}{name}.glb", objects, rig, clips)

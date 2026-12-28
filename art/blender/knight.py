@@ -40,9 +40,9 @@ def head():
         parts.append(stick(ball(1, 10, 6, size=(0.015, 0.008, 0.017), mat=m("shine")), skull, s * 0.205 - 0.028, 0.195, 0.031))
         brow = tube(curve([(-0.085, 0, -0.012), (0, 0, 0.02), (0.085, 0, -0.004)], 5), [0.012] + [0.027] * 9 + [0.014], 8, mat=m("hair"), squash=0.7)
         parts.append(stick(move(brow, size=(s, 1, 1)), skull, s * 0.2, 0.425, 0.008, s * 5))
-        ear = ball(1, 16, 10, loc=(s * 0.53, 0.05, 0.27), turn=(0, s * -8, s * 24), size=(0.042, 0.085, 0.105), mat=m("skin"))
+        ear = ball(1, 16, 10, loc=(s * 0.515, 0.05, 0.27), turn=(0, s * -8, s * 24), size=(0.042, 0.085, 0.105), mat=m("skin"))
         parts.append(ear)
-        parts.append(ball(1, 12, 8, loc=(s * 0.56, 0.035, 0.27), turn=(0, s * -8, s * 24), size=(0.02, 0.05, 0.066), mat=m("blush")))
+        parts.append(ball(1, 12, 8, loc=(s * 0.538, 0.035, 0.27), turn=(0, s * -8, s * 24), size=(0.02, 0.05, 0.066), mat=m("blush")))
     parts.append(stick(ball(1, 14, 9, size=(0.05, 0.05, 0.042), mat=m("skin")), skull, 0, 0.175, 0.006))
     smile = tube(curve([(-0.085, 0, 0.024), (-0.045, 0, -0.012), (0, 0, -0.024), (0.05, 0, -0.01), (0.092, 0, 0.034)], 5), [0.008] + [0.017] * 19 + [0.008], 8, mat=m("mouth"), squash=0.8)
     parts.append(stick(smile, skull, 0, 0.075, 0.004))
@@ -286,10 +286,10 @@ def main():
         parts[f"sword{i}"] = held([move(o, size=0.94) for o in make_sword(m, True)], "handslotr")
     parts["shield0"] = held([move(o, (0, -0.15, 0.02), size=0.74) for o in gear.shield(m, True)], "handslotl")
     parts["bow"] = held([move(o, size=0.86) for o in gear.bow(m, True)], "handslotl")
-    parts["quiver"] = held([move(o, (0, -0.06, 0.02), size=0.92) for o in gear.quiver(m, True)], "chest")
+    parts["quiver"] = held([move(o, (0, 0.0, -0.13), (12, 0, 0), 0.82) for o in gear.quiver(m, True)], "chest")
     parts["banner"] = held([move(o, (0, -0.05, 0)) for o in gear.standard(m, True)], "chest")
     moves = Moves(RIG, leg=0.27)
-    save("knight", parts, RIG, moves.all("idle", "run", "chop", "air", "cheer", "dazed", "hit", "aim", "shoot", "taunt"), importance={"body": 1.5, "helmet0": 1.15}, budget={"body": 9000, "cape": 700, "shield0": 900} | {f"helmet{i}": 3000 if i == 0 else 2200 for i in range(8)})
+    save("knight", parts, RIG, moves.all("idle", "run", "chop", "air", "cheer", "dazed", "hit", "aim", "shoot", "taunt"), importance={"body": 1.5, "helmet0": 1.15}, budget={"body": 7200, "cape": 700, "shield0": 900} | {f"helmet{i}": 3000 if i == 0 else 2200 for i in range(8)})
 
 
 if __name__ == "__main__":

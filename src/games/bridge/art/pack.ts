@@ -22,6 +22,8 @@ interface PackSpec {
   /** How long after the start of a chop the sword lands, in seconds. */
   strike: number
   rim: number
+  /** What the enemy are, for reading aloud. */
+  foes: 'goblin' | 'skeleton'
   foeSkins: string[]
   bruteSkin: string
 }
@@ -30,6 +32,7 @@ const packs: Record<PackId, PackSpec> = {
   kaykit: {
     detailed: false,
     strike: 0.5,
+    foes: 'skeleton',
     foeSkins: ['#ffffff', '#f3ead2', '#e6f0ff'],
     bruteSkin: '#ffe9c4',
     rim: 0.35,
@@ -42,6 +45,7 @@ const packs: Record<PackId, PackSpec> = {
   original: {
     detailed: true,
     strike: 0.4,
+    foes: 'goblin',
     foeSkins: ['#ffffff', '#e4ffb0', '#b9f0d0'],
     bruteSkin: '#ffffff',
     rim: 0.3,
@@ -60,6 +64,7 @@ export type LineUp = Record<Role, Figure[]>
 export class Pack {
   readonly group = new THREE.Group()
   readonly strike: number
+  readonly foes: PackSpec['foes']
   readonly foeSkins: string[]
   readonly bruteSkin: string
   readonly helmets: number
@@ -71,6 +76,7 @@ export class Pack {
     readonly props: Props,
   ) {
     this.strike = packs[id].strike
+    this.foes = packs[id].foes
     this.foeSkins = packs[id].foeSkins
     this.bruteSkin = packs[id].bruteSkin
     const { parts } = casts.knight.rig
@@ -135,7 +141,8 @@ export async function loadPack(id: PackId, progress: (fraction: number) => void 
     ])
     return { model, map, surface, normal }
   }
-  const gear = track(fetchModel(`${base}gear.glb`).catch(() => null))
+  // KayKit's characters came first, so the extra equipment is in a file of its own.
+  const gear = track(spec.detailed ? Promise.resolve(null) : fetchModel(`${base}gear.glb`))
   const [knight, foe, brute, world] = await Promise.all(names.map(load))
   const loose = await gear
   const cast = (role: Role, { model, map, surface, normal }: Awaited<ReturnType<typeof load>>) => {

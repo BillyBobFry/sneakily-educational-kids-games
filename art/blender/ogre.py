@@ -173,7 +173,7 @@ def main():
     parts["crown"] = held([move(o, (0, 0.03, -0.24)) for o in gear.crown(m, True, r=0.33, z=0.86)], RIG, "head", 1.0)
     parts["cape"] = king_cape()
     moves = Moves(RIG, leg=0.27, lean=5, bounce=0.7, stance=0.05, heavy=0.05)
-    save("brute", parts, RIG, moves.all("idle", "bored", "run", "chop", "air", "hit", "taunt", "cheer", "dazed"), 2048, importance={"body": 1.3}, budget={"body": 13000, "helmet0": 3600, "crown": 2000, "cape": 2600})
+    save("brute", parts, RIG, moves.all("idle", "bored", "run", "chop", "air", "hit", "taunt", "cheer", "dazed"), 2048, importance={"body": 1.3}, budget={"body": 10000, "helmet0": 3600, "crown": 2000, "cape": 2600})
 
 
 if __name__ == "__main__":

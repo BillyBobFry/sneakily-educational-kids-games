@@ -121,7 +121,7 @@ def main():
     parts["helmet1"] = held(gear.horned_cap(m, True), RIG, "head", 0.8, 0.03)
     parts["shield0"] = held([move(o, (0, -0.16, 0)) for o in gear.buckler(m, True)], RIG, "handslotl", 0.72)
     moves = Moves(RIG, leg=0.23, lean=7, bounce=1.15, stance=0.03)
-    save("foe", parts, RIG, moves.all("idle", "bored", "run", "chop", "air", "hit", "taunt", "cheer", "dazed"), 1024 if DRAFT else 2048, importance={"body": 1.35}, budget={"body": 9000})
+    save("foe", parts, RIG, moves.all("idle", "bored", "run", "chop", "air", "hit", "taunt", "cheer", "dazed"), 1024 if DRAFT else 2048, importance={"body": 1.35}, budget={"body": 6000})
 
 
 if __name__ == "__main__":

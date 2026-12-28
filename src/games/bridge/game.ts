@@ -132,6 +132,19 @@ export class BridgeGame {
     this.cameraTarget.copy(this.wantTarget)
   }
 
+  get helmets() {
+    return this.pack.helmets
+  }
+
+  get swords() {
+    return this.pack.swords
+  }
+
+  /** For drawing something else on the same canvas. */
+  get stage() {
+    return { renderer: this.renderer, environment: this.scene.environment }
+  }
+
   get locale() {
     return getLocale(getCurriculum(progress.curriculum).locale)
   }
@@ -234,7 +247,7 @@ export class BridgeGame {
       const view: RowView = { ops: lanes, entry, exit, obstacles, ambush: gang }
       this.everything(view).forEach((o) => this.track.add(o.group))
       const posts = Array.from({ length: Math.ceil(entry - exit) }, (_, i) => ({ x: 0, z: entry - i }))
-      this.track.add(this.pack.props.many('divider', posts))
+      this.track.add(...this.pack.props.strung('divider', posts))
       return view
     })
     this.castleZ = z - 8
@@ -367,7 +380,7 @@ export class BridgeGame {
     if (waiting !== this.waited > 0) this.events.waiting(waiting)
     this.waited = waiting ? this.waited + dt : 0
     if (row && this.waited > 2.2 && this.time - this.lastSpoken > 8) {
-      speak(this.locale.say.lanes(row.ops))
+      speak(this.locale.say.lanes(row.ops, this.pack.foes))
       this.lastSpoken = this.time
     }
   }

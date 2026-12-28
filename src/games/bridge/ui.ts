@@ -34,6 +34,7 @@ export async function startBridge(root: HTMLElement) {
 
   root.innerHTML = `
     <canvas></canvas>
+    <div class="loading" role="progressbar" aria-label="${t.bridge.loading}"><i>${icons.colour}</i><div><b></b></div></div>
     <div class="count" hidden><span></span></div>
     <div class="hint" hidden>${icons.hand}</div>
     <header>
@@ -43,7 +44,7 @@ export async function startBridge(root: HTMLElement) {
       <button class="round" id="sound"></button>
     </header>
     <section class="title-screen">
-      <h1>${t.bridge.title.split(' ').map((w) => `<span>${w}</span>`).join(' ')}</h1>
+      <h1>${t.bridge.title.split(' ').map((w) => `<span data-word="${w}">${w}</span>`).join(' ')}</h1>
       <div class="actions">
         <div class="wardrobe">
           <button class="round" id="colour" aria-label="${t.bridge.colour}">${icons.colour}</button>
@@ -112,8 +113,21 @@ export async function startBridge(root: HTMLElement) {
     phase: showPhase,
   })
 
-  const wanted = (new URLSearchParams(location.search).get('art') ?? 'kaykit') as PackId
-  game.usePack(await loadPack(wanted))
+  const curtain = $('.loading')
+  const loading = (fraction: number | null) => {
+    curtain.classList.toggle('done', fraction === null)
+    curtain.querySelector('b')!.style.width = `${(fraction ?? 1) * 100}%`
+  }
+  const wanted: PackId = new URLSearchParams(location.search).get('art') === 'kaykit' ? 'kaykit' : 'original'
+  const pack = await loadPack(wanted, loading)
+  game.usePack(pack)
+  // Building everything for the first frame takes a moment, so do it behind the loading screen.
+  game.render()
+  loading(null)
+  const comparison =
+    import.meta.env.DEV || import.meta.env.VITE_COMPARE
+      ? (await import('./compare')).addComparison(root, game, pack, loading)
+      : null
 
   function showPhase(phase: Phase, outcome?: Result) {
     root.dataset.phase = phase
@@ -188,8 +202,8 @@ export async function startBridge(root: HTMLElement) {
   const choices = {
     colour: () => colours.length,
     skin: () => skins.length,
-    helmet: () => Math.min(8, owned('helmet', progress.wins)),
-    sword: () => Math.min(7, owned('sword', progress.wins)),
+    helmet: () => Math.min(game.helmets, owned('helmet', progress.wins)),
+    sword: () => Math.min(game.swords, owned('sword', progress.wins)),
   }
   for (const kind of ['colour', 'skin', 'helmet', 'sword'] as const) {
     $(`#${kind}`).addEventListener('click', () => {
@@ -308,8 +322,11 @@ export async function startBridge(root: HTMLElement) {
         game.lowerQuality()
       }
     }
-    game.update(Math.min(elapsed, 0.05))
-    game.render()
+    const dt = Math.min(elapsed, 0.05)
+    if (!comparison?.render(dt)) {
+      game.update(dt)
+      game.render()
+    }
     requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)
