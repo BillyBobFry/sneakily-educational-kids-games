@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Locale } from '../../locale'
 import { BlobMeshes, type Pose } from './blobs'
+import { merge, paint } from './geometry'
 import type { Op, Side } from './level'
 
 export const LANE_X = 1.85
@@ -76,12 +77,36 @@ function label(op: Op, locale: Locale) {
   return texture
 }
 
-interface Grump {
+/** A small number sign that floats over bosses and cages. */
+function badge(text: string) {
+  const key = `badge:${text}`
+  const cached = textures.get(key)
+  if (cached) return cached
+  const canvas = document.createElement('canvas')
+  canvas.width = 192
+  canvas.height = 144
+  const g = canvas.getContext('2d')!
+  g.fillStyle = '#2b2140'
+  g.beginPath()
+  g.roundRect(6, 6, 180, 132, 40)
+  g.fill()
+  g.fillStyle = '#ffffff'
+  g.font = '800 112px "Baloo 2", sans-serif'
+  g.textAlign = 'center'
+  g.fillText(text, 96, 110, 160)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  textures.set(key, texture)
+  return texture
+}
+
+interface Body {
   x: number
   y: number
   z: number
   vx: number
   vy: number
+  vz: number
   flying: boolean
   phase: number
   time: number
@@ -91,38 +116,103 @@ const post = new THREE.CylinderGeometry(0.1, 0.12, 3.1, 8)
 const panel = new THREE.PlaneGeometry(2.9, 2.17)
 const postMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.5 })
 
-/** One gate or one gang of Grumps, standing in a lane. */
+const cage = (() => {
+  const wood = '#8a4f2a'
+  const parts: THREE.BufferGeometry[] = []
+  for (const y of [0.1, 1.35]) {
+    for (const s of [-1, 1]) {
+      parts.push(
+        paint(new THREE.BoxGeometry(2.8, 0.14, 0.14).translate(0, y, s * 0.95), wood),
+        paint(new THREE.BoxGeometry(0.14, 0.14, 1.9).translate(s * 1.35, y, 0), wood),
+      )
+    }
+  }
+  for (let i = -3; i <= 3; i++) {
+    for (const s of [-1, 1]) {
+      parts.push(paint(new THREE.CylinderGeometry(0.045, 0.045, 1.3, 6).translate(i * 0.45, 0.72, s * 0.95), wood))
+    }
+  }
+  return merge(parts)
+})()
+const cageMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })
+
+/** Spreads n bodies out in rows, like dots on a dice. */
+function formation(n: number, x: number, z: number, perRow: number, gapX: number, gapZ: number): Body[] {
+  return Array.from({ length: n }, (_, i) => {
+    const row = Math.floor(i / perRow)
+    const inRow = Math.min(perRow, n - row * perRow)
+    return {
+      x: x + ((i % perRow) - (inRow - 1) / 2) * gapX,
+      y: 0,
+      z: z - row * gapZ,
+      vx: 0, vy: 0, vz: 0,
+      flying: false,
+      phase: i * 1.7,
+      time: 0,
+    }
+  })
+}
+
+export interface Poses {
+  grumps: Pose[]
+  friends: Pose[]
+}
+
+/** Something on the bridge: a gate, a gang, a boss or a cage. `side` is null in the middle. */
 export class Obstacle {
   readonly group = new THREE.Group()
-  readonly isGrumps: boolean
+  readonly isFight: boolean
+  readonly isCage: boolean
+  /** How far in front the crowd stops to deal with it. */
+  readonly reach: number
   used = false
+  private x: number
   private sheet: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null
-  private grumps: Grump[] = []
+  private sign: THREE.Sprite | null = null
+  private box: THREE.Mesh | null = null
+  private bodies: Body[] = []
+  private boss = false
+  private left = 0
+  private squash = 0
   private pop = 0
+  private charging = false
 
-  constructor(op: Op, side: Side, readonly z: number, locale: Locale) {
-    this.isGrumps = op.kind === 'take' && op.look === 'grumps'
-    const x = side === 0 ? -LANE_X : LANE_X
-    if (this.isGrumps && op.kind === 'take') {
-      const perRow = op.n <= 4 ? 2 : 3
-      this.grumps = Array.from({ length: op.n }, (_, i) => {
-        const row = Math.floor(i / perRow)
-        const inRow = Math.min(perRow, op.n - row * perRow)
-        return {
-          x: x + ((i % perRow) - (inRow - 1) / 2) * 0.95,
-          y: 0,
-          z: z - row * 1.05,
-          vx: 0, vy: 0,
-          flying: false,
-          phase: i * 1.7,
-          time: 0,
-        }
-      })
+  constructor(
+    op: Op,
+    side: Side | null,
+    public z: number,
+    locale: Locale,
+  ) {
+    const look = op.kind === 'double' ? 'number' : op.look
+    this.isFight = look === 'grumps' || look === 'boss'
+    this.isCage = look === 'cage'
+    this.boss = look === 'boss'
+    this.reach = this.boss ? 1.9 : this.isFight ? 1.3 : this.isCage ? 1.5 : 0.1
+    this.x = side === null ? 0 : side === 0 ? -LANE_X : LANE_X
+    const n = op.kind === 'double' ? 0 : op.n
+    this.left = n
+
+    if (this.boss) {
+      this.bodies = formation(1, this.x, z, 1, 0, 0)
+      this.addSign(String(n), 3)
+      return
+    }
+    if (this.isFight) {
+      this.bodies = formation(n, this.x, z, n <= 4 && side !== null ? 2 : 3, side === null ? 1.3 : 0.95, 1.05)
+      return
+    }
+    if (this.isCage) {
+      this.bodies = formation(n, this.x, z + (n > 5 ? 0.4 : 0), 5, 0.5, 0.75)
+      this.box = new THREE.Mesh(cage, cageMaterial)
+      this.box.position.set(this.x, 0, z)
+      this.box.castShadow = true
+      this.group.add(this.box)
+      this.addSign(`+${n}`, 2.3)
       return
     }
     for (const s of [-1, 1]) {
       const p = new THREE.Mesh(post, postMaterial)
-      p.position.set(x + s * 1.5, 1.55, z)
+      p.position.set(this.x + s * 1.5, 1.55, z)
       p.castShadow = true
       this.group.add(p)
     }
@@ -130,28 +220,68 @@ export class Obstacle {
       panel,
       new THREE.MeshBasicMaterial({ map: label(op, locale), transparent: true, opacity: 0.93 }),
     )
-    this.sheet.position.set(x, 1.95, z)
+    this.sheet.position.set(this.x, 1.95, z)
     this.group.add(this.sheet)
   }
 
-  /** Plays the gate's effect as the crowd goes through. */
+  private addSign(text: string, y: number) {
+    this.sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: badge(text) }))
+    this.sign.scale.set(1.5, 1.125, 1)
+    this.sign.position.set(this.x, y, this.z)
+    this.group.add(this.sign)
+  }
+
+  /** Plays the effect as the crowd arrives. */
   trigger() {
     this.used = true
     this.pop = 0.001
   }
 
-  knockOne() {
-    const g = this.grumps.find((one) => !one.flying)
-    if (!g) return
-    g.flying = true
-    g.vx = -Math.sign(g.x) * (3 + Math.random() * 2) + (Math.random() - 0.5) * 6
-    g.vy = 9
+  /** Grumps run at the crowd. Returns true the moment they set off. */
+  charge(dt: number): boolean {
+    if (this.used) return false
+    const step = 3.5 * dt
+    this.z += step
+    for (const b of this.bodies) b.z += step
+    const started = !this.charging
+    this.charging = true
+    return started
   }
 
-  update(dt: number, wiggle: number, poses: Pose[]) {
+  /** Where the next attacker should aim. */
+  target() {
+    const b = this.bodies.find((one) => !one.flying) ?? this.bodies[0]
+    return { x: b.x, y: this.boss ? 0.9 : 0.1, z: b.z + (this.boss ? 0.5 : 0) }
+  }
+
+  /** Lands one hit. Returns true if it was the final blow. */
+  hit(): boolean {
+    this.left--
+    if (this.boss) {
+      this.squash = 1
+      if (this.sign) this.sign.material.map = badge(String(this.left))
+      if (this.left > 0) return false
+      if (this.sign) this.sign.visible = false
+    }
+    const b = this.bodies.find((one) => !one.flying)
+    if (b) {
+      b.flying = true
+      b.vx = (Math.sign(b.x) || 1) * (2 + Math.random() * 6) * (Math.random() < 0.3 ? -1 : 1)
+      b.vy = this.boss ? 15 : 9 + Math.random() * 4
+      b.vz = -4 - Math.random() * 5
+    }
+    return this.left === 0
+  }
+
+  /** One friend leaves the cage to join the crowd. */
+  release() {
+    this.bodies.shift()
+  }
+
+  update(dt: number, wiggle: number, poses: Poses) {
+    if (this.pop > 0) this.pop += dt * 3
     if (this.sheet) {
       if (this.pop > 0) {
-        this.pop += dt * 3
         this.sheet.scale.setScalar(1 + this.pop * 0.5)
         this.sheet.material.opacity = Math.max(0, 0.93 - this.pop)
         this.sheet.visible = this.pop < 1
@@ -159,32 +289,46 @@ export class Obstacle {
         this.sheet.scale.setScalar(1 + wiggle * 0.05)
       }
     }
-    for (const g of this.grumps) {
-      g.time += dt
-      if (g.flying) {
-        g.x += g.vx * dt
-        g.y += g.vy * dt
-        g.vy -= 20 * dt
-        g.z -= 4 * dt
+    if (this.box && this.sign && this.pop > 0) {
+      // The cage flips up and away.
+      this.sign.visible = false
+      this.box.position.y = this.pop * 7 - this.pop * this.pop * 1.6
+      this.box.position.z = this.z - this.pop * 3
+      this.box.rotation.x = -this.pop * 2.4
+      this.box.visible = this.pop < 5
+    }
+    this.squash = Math.max(0, this.squash - dt * 5)
+
+    for (const b of this.bodies) {
+      b.time += dt
+      if (b.flying) {
+        b.x += b.vx * dt
+        b.y += b.vy * dt
+        b.z += b.vz * dt
+        b.vy -= 20 * dt
+        if (b.y < -8) continue
       }
-      if (g.y < -8) continue
-      poses.push({
-        x: g.x,
-        y: g.y + (g.flying ? 0 : Math.abs(Math.sin(g.time * 5 + g.phase)) * 0.12),
-        z: g.z,
-        scale: 1.2,
-        stretch: 1 + Math.sin(g.time * 10 + g.phase) * 0.05,
+      const pace = this.charging ? 2.4 : 1
+      const hop = Math.abs(Math.sin(b.time * 5 * pace + b.phase))
+      const pose: Pose = {
+        x: b.x,
+        y: b.y + (b.flying ? 0 : hop * (this.isCage ? 0.22 : 0.14) * pace),
+        z: b.z,
+        scale: this.boss ? 2.5 : this.isCage ? 0.85 : 1.2,
+        stretch: 1 + Math.sin(b.time * 10 + b.phase) * 0.05 - this.squash * 0.35,
         yaw: 0,
-        pitch: g.flying ? g.vy : 0,
-        roll: g.flying ? g.time * 8 : Math.sin(g.time * 3 + g.phase) * 0.08,
-        giant: false,
-      })
+        pitch: b.flying ? b.time * 11 : this.charging ? 0.25 : 0,
+        roll: b.flying ? b.time * 8 : Math.sin(b.time * 3 + b.phase) * 0.08,
+        giant: this.boss,
+      }
+      ;(this.isCage ? poses.friends : poses.grumps).push(pose)
     }
   }
 
   dispose() {
     this.sheet?.material.dispose()
+    this.sign?.material.dispose()
   }
 }
 
-export const makeGrumpMeshes = () => new BlobMeshes(80, { one: '#8b5cf6', giant: '#8b5cf6' }, true)
+export const makeGrumpMeshes = () => new BlobMeshes(90, { one: '#8b5cf6', giant: '#5b2fc9' }, true)

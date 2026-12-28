@@ -30,7 +30,7 @@ export function startBridge(root: HTMLElement) {
 
   root.innerHTML = `
     <canvas></canvas>
-    <div class="count" hidden></div>
+    <div class="count" hidden><span></span></div>
     <div class="hint" hidden>${icons.hand}</div>
     <header>
       <button class="round" id="settings" aria-label="${t.settings.title}">${icons.settings}</button>
@@ -68,6 +68,7 @@ export function startBridge(root: HTMLElement) {
   const $ = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!
   const canvas = $<HTMLCanvasElement>('canvas')
   const count = $('.count')
+  const countText = $('.count span')
   const hint = $('.hint')
   const title = $('.title-screen')
   const result = $('.result')
@@ -83,14 +84,14 @@ export function startBridge(root: HTMLElement) {
         shownCount = value
         count.hidden = value === null
         if (value !== null) {
-          count.textContent = String(value)
-          count.animate(
+          countText.textContent = String(value)
+          countText.animate(
             [{ scale: '1.28' }, { scale: '1' }],
             { duration: 180, easing: 'ease-out' },
           )
         }
       }
-      if (value !== null) count.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`
+      if (value !== null) count.style.transform = `translate(${x}px, ${y}px) translate(-50%, 0)`
     },
     waiting(waiting) {
       hint.hidden = !waiting
@@ -176,16 +177,39 @@ export function startBridge(root: HTMLElement) {
     sfx.pick()
   })
 
-  // ---- Choosing a side: tap, drag or arrow keys ----
+  // ---- Choosing a side: swipe, tap or arrow keys ----
 
-  const choose = (x: number) => game.choose(x < innerWidth / 2 ? 0 : 1)
+  // A swipe goes by its direction, wherever it starts. Only a touch that never
+  // became a swipe counts as a tap on that half of the screen. Each finger is
+  // followed separately, so a thumb resting on the screen doesn't get in the way.
+  const SWIPE = 18
+  const fingers = new Map<number, { anchor: number; swiped: boolean }>()
+
   canvas.addEventListener('pointerdown', (e) => {
     unlockAudio()
-    choose(e.clientX)
+    canvas.setPointerCapture(e.pointerId)
+    fingers.set(e.pointerId, { anchor: e.clientX, swiped: false })
   })
-  canvas.addEventListener('pointermove', (e) => {
-    if (e.buttons) choose(e.clientX)
+  const follow = (e: PointerEvent) => {
+    const finger = fingers.get(e.pointerId)
+    if (!finger) return
+    const moved = e.clientX - finger.anchor
+    if (Math.abs(moved) < SWIPE) return
+    // Lifting any other finger afterwards shouldn't undo this.
+    for (const f of fingers.values()) f.swiped = true
+    // Measure from here next, so changing direction mid-swipe works straight away.
+    finger.anchor = e.clientX
+    game.choose(moved < 0 ? 0 : 1)
+  }
+  canvas.addEventListener('pointermove', follow)
+  canvas.addEventListener('pointerup', (e) => {
+    follow(e)
+    const finger = fingers.get(e.pointerId)
+    if (finger && !finger.swiped) game.choose(e.clientX < innerWidth / 2 ? 0 : 1)
+    fingers.delete(e.pointerId)
   })
+  canvas.addEventListener('pointercancel', (e) => fingers.delete(e.pointerId))
+
   addEventListener('keydown', (e) => {
     if (dialog.open) return
     if (e.key === 'ArrowLeft' || e.key === 'a') game.choose(0)

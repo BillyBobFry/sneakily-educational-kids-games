@@ -2,7 +2,11 @@ import type { DifficultyStep, SkillId } from '../../curriculum'
 
 /** Level rules and generation. No graphics in here, so it can all be tested. */
 
-export type Look = 'number' | 'dots' | 'grumps'
+/**
+ * How a gate looks. Grumps are fought one by one, a boss is a single big Grump
+ * that takes several hits, and a cage holds friends to rescue.
+ */
+export type Look = 'number' | 'dots' | 'grumps' | 'boss' | 'cage'
 export type Op =
   | { kind: 'add'; n: number; look: Look }
   | { kind: 'take'; n: number; look: Look }
@@ -14,6 +18,8 @@ export type Side = 0 | 1
 export interface Row {
   skill: SkillId
   lanes: [Lane, Lane]
+  /** Grumps who charge at the crowd just after this row, whichever lane it took. */
+  ambush: number
 }
 
 export interface Level {
@@ -49,6 +55,11 @@ export function applyLane(count: number, lane: Lane): number {
   return lane.reduce(applyOp, count)
 }
 
+/** Takes one side of a row, then fights off its ambush. */
+export function applyRow(count: number, row: Row, side: Side): number {
+  return applyLane(count, row.lanes[side]) - row.ambush
+}
+
 /** The better lane for this many, or null if they come out the same. */
 export function betterSide(count: number, row: Row): Side | null {
   const [a, b] = row.lanes.map((lane) => applyLane(count, lane))
@@ -76,7 +87,9 @@ const add = (n: number, look: Look = 'number'): Op => ({ kind: 'add', n, look })
 const take = (n: number, look: Look = 'number'): Op => ({ kind: 'take', n, look })
 
 /** Makes the two lanes for a skill. `count` is how many a perfect player has here. */
-function makeLanes(skill: SkillId, count: number, max: number, r: Random): [Lane, Lane] {
+function makeLanes(skill: SkillId, count: number, step: DifficultyStep, r: Random): [Lane, Lane] {
+  const max = step.maxChange
+  const gang = (n: number) => take(n, n >= 3 && r() < 0.4 ? 'boss' : 'grumps')
   switch (skill) {
     case 'compare-pictures': {
       const [a, b] = pair(r, 1, Math.min(max, 6))
@@ -88,7 +101,7 @@ function makeLanes(skill: SkillId, count: number, max: number, r: Random): [Lane
     }
     case 'add-or-take': {
       // The bigger number is on the "take away" side, so the sign matters.
-      const [a, b] = pair(r, 1, max)
+      const [a, b] = pair(r, 1, Math.min(max, 6))
       return [[add(a)], [take(b)]]
     }
     case 'compare-takes': {
@@ -96,8 +109,22 @@ function makeLanes(skill: SkillId, count: number, max: number, r: Random): [Lane
       return [[take(a)], [take(b)]]
     }
     case 'fight-fewer': {
-      const [a, b] = pair(r, 1, Math.min(max, 6))
-      return [[take(a, 'grumps')], [take(b, 'grumps')]]
+      const [a, b] = pair(r, 1, step.maxFight)
+      return [[gang(a)], [gang(b)]]
+    }
+    case 'fight-to-rescue': {
+      // The fight costs some, but the friends in the cage make up for it.
+      const fight = int(r, 1, step.maxFight - 1)
+      const freed = int(r, fight + 1, max)
+      const net = freed - fight
+      const other = Math.max(1, net + (r() < 0.6 ? -1 : 1) * int(r, 1, 2))
+      const rescue: Lane = [gang(fight), add(freed, 'cage')]
+      const fight2 = int(r, 1, step.maxFight - 1)
+      // Sometimes there is a cage on both sides.
+      if (r() < 0.35 && fight2 + other <= max) {
+        return [rescue, [gang(fight2), add(fight2 + other, 'cage')]]
+      }
+      return [rescue, [add(other)]]
     }
     case 'add-in-steps': {
       // The single gate beats either small gate alone, so they must be put together.
@@ -133,6 +160,8 @@ export function allResults(start: number, rows: Row[], maxTotal = Infinity): num
           c = applyOp(c, op)
           if (c < 1 || c > maxTotal) return null
         }
+        c -= row.ambush
+        if (c < 1) return null
         next.push(c)
       }
     }
@@ -146,14 +175,24 @@ const biggestNumeral = (lane: Lane) =>
 
 /** What you get by always picking the biggest number on show without thinking. */
 export function biggestNumeralResult(start: number, rows: Row[]): number {
-  return rows.reduce((count, { lanes }) => {
-    const side = biggestNumeral(lanes[0]) > biggestNumeral(lanes[1]) ? 0 : 1
-    return applyLane(count, lanes[side])
+  return rows.reduce((count, row) => {
+    const side = biggestNumeral(row.lanes[0]) > biggestNumeral(row.lanes[1]) ? 0 : 1
+    return applyRow(count, row, side)
   }, start)
 }
 
-/** At most this share of routes may win, so guessing rarely works. */
-export const MAX_LUCKY_ROUTES = 0.3
+/** Where you end up making the best choice every time except at one row. */
+export function oneMistakeResults(start: number, rows: Row[]): number[] {
+  return rows.map((_, mistake) =>
+    rows.reduce((count, row, i) => {
+      const best = betterSide(count, row) ?? 0
+      return applyRow(count, row, i === mistake ? ((1 - best) as Side) : best)
+    }, start),
+  )
+}
+
+/** At most this share of routes may win, so guessing usually fails. */
+export const MAX_LUCKY_ROUTES = 0.4
 
 /** Rows where both lanes make the crowd smaller. */
 const LOSING: SkillId[] = ['compare-takes', 'fight-fewer']
@@ -171,17 +210,21 @@ function tryLevel(step: DifficultyStep, r: Random): Level | null {
   const start = int(r, ...step.start)
   const rows: Row[] = []
   const goodSides: Side[] = []
+  // Ambushes come between choices, never right before the castle.
+  const ambushRows = shuffled(r, Array.from({ length: step.choices - 1 }, (_, i) => i))
+  const ambushed = new Set(ambushRows.slice(0, step.ambushes))
   let count = start
   for (const skill of pickSkills(step, r)) {
-    const lanes = makeLanes(skill, count, step.maxChange, r)
+    const lanes = makeLanes(skill, count, step, r)
     if (r() < 0.5) lanes.reverse()
     if (lanes.flat().some((op) => op.kind !== 'double' && op.n > step.maxChange)) return null
-    const row: Row = { skill, lanes }
+    const ambush = ambushed.has(rows.length) ? int(r, 1, Math.max(2, step.maxFight - 2)) : 0
+    const row: Row = { skill, lanes, ambush }
     const side = betterSide(count, row)
     if (side === null) return null
     rows.push(row)
     goodSides.push(side)
-    count = applyLane(count, lanes[side])
+    count = applyRow(count, row, side)
   }
 
   // Always tapping the same side should never be the answer.
@@ -191,14 +234,13 @@ function tryLevel(step: DifficultyStep, r: Random): Level | null {
   if (!results) return null
   const best = Math.max(...results)
 
-  // As kind a castle as we can make while guessing still doesn't pay. It is
-  // always below the best score, so one small mistake can be forgiven.
+  // As kind a castle as we can make while guessing still doesn't pay. Any one
+  // mistake must be forgiven, however big, and often a second one is too.
+  const kindest = Math.min(...oneMistakeResults(start, rows))
   const mustBeat = biggestNumeralResult(start, rows)
-  for (let castle = mustBeat + 1; castle < best; castle++) {
+  for (let castle = Math.max(start + 2, mustBeat + 1); castle <= kindest; castle++) {
     const winners = results.filter((n) => n >= castle).length
-    if (castle >= start + 3 && winners / results.length <= MAX_LUCKY_ROUTES) {
-      return { start, rows, castle, best }
-    }
+    if (winners / results.length <= MAX_LUCKY_ROUTES) return { start, rows, castle, best }
   }
   return null
 }
@@ -215,5 +257,5 @@ export function makeLevel(step: DifficultyStep, r: Random): Level {
 export function stars(level: Level, count: number): 0 | 1 | 2 | 3 {
   if (count < level.castle) return 0
   if (count === level.best) return 3
-  return level.best - count <= 2 ? 2 : 1
+  return count >= (level.castle + level.best) / 2 ? 2 : 1
 }

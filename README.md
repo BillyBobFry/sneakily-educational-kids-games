@@ -6,7 +6,7 @@ The thinking behind the project is in the [product specification](docs/product-s
 
 ## Games
 
-- **Bridge Bunch** (prototype): lead your crowd through the best gates, then knock down the castle. Covers Year 1 adding, taking away and doubling.
+- **Bridge Bunch** (prototype): lead your crowd through the best gates, fight off the Grumps, then knock down the castle. Covers Year 1 adding, taking away and doubling.
 
 ## Running it
 

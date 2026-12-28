@@ -67,10 +67,11 @@ const note = (i: number) => 330 * 2 ** ((scale[i % 5] + 12 * Math.floor(i / 5)) 
 export const sfx = {
   join: (i: number) => tone({ from: note(i % 10), to: note(i % 10) * 1.3, length: 0.14, type: 'triangle' }),
   leave: () => tone({ from: 480, to: 170, length: 0.2, type: 'triangle', volume: 0.7 }),
-  bonk: () => {
-    tone({ from: 240, to: 90, length: 0.12, type: 'square', volume: 0.35 })
-    noise(0.08, 1800, 0.5)
+  punch: () => {
+    tone({ from: 190 + Math.random() * 60, to: 55, length: 0.16, type: 'square', volume: 0.5 })
+    noise(0.12, 2600, 0.9)
   },
+  charge: () => tone({ from: 160, to: 420, length: 0.35, type: 'sawtooth', volume: 0.3 }),
   giant: () => {
     ;[0, 4, 7, 12].forEach((s, i) =>
       tone({ from: 262 * 2 ** (s / 12), length: 0.28, type: 'triangle', delay: i * 0.06 }),

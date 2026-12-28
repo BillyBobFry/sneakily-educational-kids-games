@@ -104,10 +104,11 @@ header button { pointer-events: auto; }
   paint-order: stroke fill;
   pointer-events: none;
 }
+.count span { display: block; }
 
 .hint {
   position: absolute;
-  bottom: max(9vh, 48px);
+  bottom: max(3vh, 20px);
   left: 50%;
   width: 84px;
   height: 84px;

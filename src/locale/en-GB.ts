@@ -2,12 +2,16 @@ import type { Op } from '../games/bridge/level'
 
 const sayOp = (op: Op): string => {
   if (op.kind === 'double') return 'double'
+  if (op.look === 'grumps' || op.look === 'boss') return `fight ${op.n}`
+  if (op.look === 'cage') return `rescue ${op.n}`
   return op.kind === 'add' ? `add ${op.n}` : `take away ${op.n}`
 }
 
 export const enGB = {
   lang: 'en-GB',
   gate: { double: 'double' },
+  /** Comic-book words for fights. Short, easy to sound out, and fun to shout. */
+  pow: ['POW!', 'BONK!', 'BAM!', 'BIFF!', 'SPLAT!', 'ZAP!'],
   bridge: {
     title: 'Bridge Bunch',
     play: 'Play',
@@ -40,7 +44,7 @@ export const enGB = {
     automatic: 'Automatic (adjusts as they play)',
     voice: 'Spoken help',
     about:
-      'Your child picks the gate that gives them the biggest crowd. Ten little ones join up to make a giant, so 23 looks like two giants and three little ones.',
+      'Your child picks the gate that gives them the biggest crowd. Ten little ones join up to make a giant, so 23 looks like two giants and three little ones. In a fight, each Grump knocks out one of the crowd.',
     privacy: 'No ads, no accounts, no tracking. Progress is saved only on this device.',
     reset: 'Start again from the beginning',
     resetConfirm: 'Tap again to delete all progress',

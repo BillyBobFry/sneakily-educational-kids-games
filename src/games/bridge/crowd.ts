@@ -8,6 +8,7 @@ type Mode =
   | 'run'
   | 'merge' // hopping together to become a giant
   | 'float' // drifting off in a bubble
+  | 'charge' // leaping at a Grump
   | 'bonk' // knocked off the bridge by a Grump
   | 'launch' // flying at the castle
   | 'bounce' // bouncing back off the castle
@@ -99,8 +100,9 @@ export class Crowd {
     return this.merging > 0
   }
 
-  get height() {
-    return this.running.some((m) => m.giant) || this.merging > 0 ? 2.1 : 1.05
+  /** How far the back row is behind the front. */
+  get depth() {
+    return Math.max(0, ...this.running.map((m) => m.slotZ + (m.giant ? 0.3 : 0)))
   }
 
   private fullScale(m: Member) {
@@ -160,8 +162,11 @@ export class Crowd {
     }
   }
 
-  /** Splits a giant back into ten if there are no ones left to give. */
-  removeOne(how: 'float' | 'bonk') {
+  /**
+   * One member drifts away or, given a target, leaps at it from the front row.
+   * A giant splits back into ten if there are no ones left to give.
+   */
+  removeOne(attack?: { target: { x: number; y: number; z: number }; onHit: () => void }) {
     if (!this.running.some((m) => !m.giant)) {
       const giant = this.running.findLast((m) => m.giant)
       if (!giant) return
@@ -173,19 +178,18 @@ export class Crowd {
         m.y = 0.8 + Math.random()
       }
     }
-    const m = this.running.findLast((one) => !one.giant)!
-    m.mode = how
+    const ones = this.running.filter((one) => !one.giant)
+    const m = attack ? ones[0] : ones[ones.length - 1]
     m.time = 0
     m.x += this.x
     m.z += this.z
-    if (how === 'bonk') {
-      const away = Math.sign(this.x || Math.random() - 0.5)
-      m.vx = away * (5 + Math.random() * 3)
-      m.vy = 7 + Math.random() * 2
-      m.vz = (Math.random() - 0.5) * 2
-      m.spin = 9
-      sfx.bonk()
+    if (attack) {
+      m.mode = 'charge'
+      m.from = { x: m.x, y: m.y, z: m.z }
+      m.to = attack.target
+      m.onHit = attack.onHit
     } else {
+      m.mode = 'float'
       m.vx = (Math.random() - 0.5) * 1.6
       sfx.leave()
     }
@@ -254,6 +258,21 @@ export class Crowd {
           m.x += (m.vx + Math.sin(m.time * 4 + m.phase)) * dt
           m.yaw += dt * 2
           break
+        case 'charge': {
+          const t = Math.min(1, m.time / 0.17)
+          m.x = m.from!.x + (m.to!.x - m.from!.x) * t
+          m.z = m.from!.z + (m.to!.z + 0.5 - m.from!.z) * t
+          m.y = m.from!.y + (m.to!.y - m.from!.y) * t + Math.sin(t * Math.PI) * 0.7
+          if (t === 1) {
+            m.onHit?.()
+            m.mode = 'bonk'
+            m.vx = (Math.sign(m.x) || 1) * (5 + Math.random() * 4)
+            m.vy = 8 + Math.random() * 3
+            m.vz = 1 + Math.random() * 3
+            m.spin = 10
+          }
+          break
+        }
         case 'bonk':
         case 'bounce':
           m.x += m.vx * dt
@@ -296,7 +315,8 @@ export class Crowd {
     this.onGiant(this.x, 1.4, this.z + 0.5)
   }
 
-  draw() {
+  /** `others` are friends still in cages, who are drawn like the crowd. */
+  draw(others: Pose[]) {
     this.bubbles.length = 0
     const poses: Pose[] = this.members.map((m) => {
       const local = m.mode === 'run' || m.mode === 'merge'
@@ -322,7 +342,7 @@ export class Crowd {
         this.bubbles.push({ x: pose.x, y: pose.y + 0.42, z: pose.z, r: 0.62 })
       } else if (m.mode === 'bonk') {
         pose.pitch = m.time * m.spin
-      } else if (m.mode === 'launch') {
+      } else if (m.mode === 'launch' || m.mode === 'charge') {
         pose.pitch = 1.1
         pose.stretch = 1.15
       } else if (m.mode === 'bounce') {
@@ -339,6 +359,7 @@ export class Crowd {
       }
       return pose
     })
+    poses.push(...others)
     this.meshes.draw(poses)
   }
 }

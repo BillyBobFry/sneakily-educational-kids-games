@@ -3,11 +3,10 @@ import { hush, sfx, speak } from '../../audio'
 import { allSteps, getCurriculum } from '../../curriculum'
 import { getLocale } from '../../locale'
 import { progress, save } from '../../progress'
-import type { Pose } from './blobs'
 import { Castle } from './castle'
 import { Crowd } from './crowd'
 import { Effects } from './effects'
-import { LANE_X, Obstacle, makeGrumpMeshes } from './gates'
+import { LANE_X, Obstacle, makeGrumpMeshes, type Poses } from './gates'
 import { hatWins, hats } from './geometry'
 import { applyOp, makeLevel, seeded, stars, type Level, type Op, type Side } from './level'
 import { Scenery } from './scenery'
@@ -28,13 +27,15 @@ interface RowView {
   entry: number
   exit: number
   obstacles: [Obstacle[], Obstacle[]]
+  /** Grumps waiting in the open just after this row. */
+  ambush: Obstacle | null
 }
 
 /** One member joining or leaving. */
 interface Step {
   change: 1 | -1
   every: number
-  grumps?: Obstacle
+  at: Obstacle
   /** Set on the last step of a gate. */
   total?: number
 }
@@ -42,6 +43,8 @@ interface Step {
 const RUN = 7.5
 const CHAIN_GAP = 6
 const ROW_GAP = 13
+/** Extra bridge for the Grumps to charge along. */
+const AMBUSH_GAP = 9
 
 const fence = new THREE.BoxGeometry(0.34, 0.75, 1)
 const fenceMaterials = ['#ffffff', '#ffd23f'].map(
@@ -55,13 +58,15 @@ export class BridgeGame {
   count = 0
   row = 0
   choice: Side | null = null
+  /** A swipe made on the way out of a lane, saved for the next gates. */
+  private nextChoice: Side | null = null
 
   private renderer: THREE.WebGLRenderer
   private scene = new THREE.Scene()
   private camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400)
   private crowd = new Crowd()
   private castle = new Castle()
-  private effects = new Effects()
+  private effects: Effects
   private scenery: Scenery
   private grumps = makeGrumpMeshes()
   private track = new THREE.Group()
@@ -77,12 +82,13 @@ export class BridgeGame {
   private sent = 0
   private fails = 0
   private shake = 0
+  private countDepth = 0
   private cameraPosition = new THREE.Vector3()
   private cameraTarget = new THREE.Vector3()
   private wantPosition = new THREE.Vector3()
   private wantTarget = new THREE.Vector3()
   private projected = new THREE.Vector3()
-  private grumpPoses: Pose[] = []
+  private poses: Poses = { grumps: [], friends: [] }
   private calm = matchMedia('(prefers-reduced-motion: reduce)')
 
   constructor(
@@ -92,6 +98,7 @@ export class BridgeGame {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
     this.renderer.shadowMap.enabled = true
     this.scenery = new Scenery(this.scene)
+    this.effects = new Effects(this.locale.pow)
     this.scene.add(
       this.track,
       this.crowd.meshes.group,
@@ -174,21 +181,22 @@ export class BridgeGame {
     this.count = level.start
     this.row = 0
     this.choice = null
+    this.nextChoice = null
     this.steps = []
     this.attackTimer = 0
     this.inFlight = 0
     this.sent = 0
     this.waited = 0
 
-    for (const row of this.rows) row.obstacles.flat().forEach((o) => o.dispose())
+    for (const row of this.rows) this.everything(row).forEach((o) => o.dispose())
     this.track.clear()
     let z = -13
-    this.rows = level.rows.map(({ lanes }) => {
+    this.rows = level.rows.map(({ lanes, ambush }) => {
       const longest = Math.max(lanes[0].length, lanes[1].length)
       const entry = z
       const first = entry - 2.5
       const exit = first - (longest - 1) * CHAIN_GAP - 3
-      z = exit - ROW_GAP
+      z = exit - ROW_GAP - (ambush ? AMBUSH_GAP : 0)
       const obstacles = lanes.map((lane, side) =>
         lane.map((op, i) => {
           // A single gate stands in the middle, opposite a pair.
@@ -196,14 +204,18 @@ export class BridgeGame {
           return new Obstacle(op, side as Side, first - offset, this.locale)
         }),
       ) as [Obstacle[], Obstacle[]]
-      obstacles.flat().forEach((o) => this.track.add(o.group))
+      const gang = ambush
+        ? new Obstacle({ kind: 'take', n: ambush, look: 'grumps' }, null, exit - 12, this.locale)
+        : null
+      const view: RowView = { ops: lanes, entry, exit, obstacles, ambush: gang }
+      this.everything(view).forEach((o) => this.track.add(o.group))
       for (let f = entry, i = 0; f > exit; f--, i++) {
         const mesh = new THREE.Mesh(fence, fenceMaterials[i % 2])
         mesh.position.set(0, 0.37, f - 0.5)
         mesh.castShadow = true
         this.track.add(mesh)
       }
-      return { ops: lanes, entry, exit, obstacles }
+      return view
     })
     this.castleZ = z - 8
     this.scenery.build(this.castleZ, Math.floor(progress.wins / 2), seeded(progress.wins + 7))
@@ -213,12 +225,24 @@ export class BridgeGame {
 
   // ---- Playing ----
 
-  /** Picks a lane. It can be changed until the crowd reaches the fence. */
+  private everything(row: RowView) {
+    return [...row.obstacles[0], ...row.obstacles[1], ...(row.ambush ? [row.ambush] : [])]
+  }
+
+  /**
+   * Picks a lane. It can be changed until the crowd reaches the fence. Once
+   * everything in the lane is behind them, it picks for the next gates instead.
+   */
   choose(side: Side) {
     const row = this.rows[this.row]
-    if (this.phase !== 'run' || !row || this.crowd.z < row.entry) return
-    if (this.choice !== side) sfx.pick()
-    this.choice = side
+    if (this.phase !== 'run' || !row) return
+    if (this.crowd.z >= row.entry) {
+      if (this.choice !== side) sfx.pick()
+      this.choice = side
+    } else if (this.choice !== null && row.obstacles[this.choice].every((o) => o.used)) {
+      if (this.nextChoice !== side) sfx.pick()
+      this.nextChoice = side
+    }
   }
 
   update(dt: number) {
@@ -232,9 +256,9 @@ export class BridgeGame {
     this.shake = Math.max(0, this.shake - dt)
 
     const wiggle = this.waited > 0 ? Math.sin(this.time * 6) : 0
-    this.grumpPoses.length = 0
+    this.poses.grumps.length = this.poses.friends.length = 0
     this.rows.forEach((row, i) =>
-      row.obstacles.flat().forEach((o) => o.update(dt, i === this.row ? wiggle : 0, this.grumpPoses)),
+      this.everything(row).forEach((o) => o.update(dt, i === this.row ? wiggle : 0, this.poses)),
     )
     this.placeCamera(dt)
   }
@@ -244,7 +268,18 @@ export class BridgeGame {
     const row = this.rows[this.row]
     this.takeSteps(dt)
 
-    const fighting = this.steps[0]?.grumps !== undefined
+    // Grumps from the row just finished run out to meet the crowd.
+    const gang = this.rows[this.row - 1]?.ambush
+    const ambushed = gang != null && !gang.used
+    if (ambushed) {
+      if (crowd.z - gang.z < 11 && gang.charge(dt)) sfx.charge()
+      if (crowd.z <= gang.z + gang.reach) {
+        gang.trigger()
+        this.enter({ kind: 'take', n: this.level.rows[this.row - 1].ambush, look: 'grumps' }, gang)
+      }
+    }
+
+    const fighting = this.steps[0]?.at.isFight
     const settling = this.steps.length > 0 || crowd.busy
     let speed = fighting ? 0.25 : settling ? 3 : RUN
 
@@ -252,7 +287,8 @@ export class BridgeGame {
     let targetX = 0
     if (row) {
       const inside = crowd.z < row.entry
-      if (this.choice !== null) targetX = this.choice === 0 ? -LANE_X : LANE_X
+      // Hold the middle of the bridge until any ambush has been dealt with.
+      if (this.choice !== null && !ambushed && !(fighting && !inside)) targetX = this.choice === 0 ? -LANE_X : LANE_X
       const beforeFence = crowd.z - row.entry
       if (!inside && beforeFence < 2.2) {
         // No rush: the crowd waits here until a side is picked.
@@ -279,14 +315,15 @@ export class BridgeGame {
 
     if (row && this.choice !== null && crowd.z < row.entry) {
       row.obstacles[this.choice].forEach((obstacle, i) => {
-        if (!obstacle.used && crowd.z <= obstacle.z + (obstacle.isGrumps ? 1.1 : 0.1)) {
+        if (!obstacle.used && crowd.z <= obstacle.z + obstacle.reach) {
           obstacle.trigger()
           this.enter(row.ops[this.choice!][i], obstacle)
         }
       })
       if (crowd.z <= row.exit) {
         this.row++
-        this.choice = null
+        this.choice = this.nextChoice
+        this.nextChoice = null
       }
     }
 
@@ -304,12 +341,12 @@ export class BridgeGame {
     const n = Math.abs(after - this.count)
     const change = after > this.count ? 1 : -1
     this.count = after
-    const every = obstacle.isGrumps ? 0.32 : Math.min(0.2, Math.max(0.09, 1.3 / n))
+    const every = obstacle.isFight ? 0.26 : Math.min(0.2, Math.max(0.09, 1.3 / n))
     for (let i = 0; i < n; i++) {
       this.steps.push({
         change,
         every,
-        grumps: obstacle.isGrumps ? obstacle : undefined,
+        at: obstacle,
         total: i === n - 1 ? after : undefined,
       })
     }
@@ -321,10 +358,25 @@ export class BridgeGame {
     const step = this.steps.shift()
     if (!step) return
     this.stepTimer = step.every
-    if (step.change === 1) this.crowd.addOne()
-    else this.crowd.removeOne(step.grumps ? 'bonk' : 'float')
-    step.grumps?.knockOne()
+    const { at } = step
+    if (step.change === 1) {
+      if (at.isCage) at.release()
+      this.crowd.addOne()
+    } else if (at.isFight) {
+      const target = at.target()
+      this.crowd.removeOne({ target, onHit: () => this.punch(at, target) })
+    } else {
+      this.crowd.removeOne()
+    }
     if (step.total !== undefined) speak(this.locale.say.count(step.total))
+  }
+
+  private punch(at: Obstacle, target: { x: number; y: number; z: number }) {
+    const final = at.hit()
+    sfx.punch()
+    this.effects.pow(target.x, target.y + 1.3, target.z + 0.3, final ? 2.7 : 1.9)
+    this.effects.burst(target.x, target.y + 0.6, target.z, final ? 16 : 5, final ? 6 : 4)
+    this.shake = Math.max(this.shake, final ? 0.3 : 0.12)
   }
 
   private attack(dt: number) {
@@ -340,6 +392,9 @@ export class BridgeGame {
         this.inFlight -= worth
         castle.hit(worth)
         this.effects.burst(target.x, target.y + 0.5, target.z, worth === 10 ? 22 : 6, worth === 10 ? 7 : 4)
+        if (worth === 10 || Math.random() < 0.4) {
+          this.effects.pow(target.x, target.y + 1, target.z + 0.6, worth === 10 ? 4 : 2.2)
+        }
         this.shake = worth === 10 ? 0.4 : Math.max(this.shake, 0.1)
       })
       this.inFlight += worth
@@ -354,7 +409,7 @@ export class BridgeGame {
 
   private win() {
     const earned = stars(this.level, this.count)
-    const gain = this.fails > 0 ? 0.15 : [0, 0.2, 0.35, 0.5][earned]
+    const gain = this.fails > 0 ? 0.15 : [0, 0.1, 0.3, 0.5][earned]
     const last = allSteps(getCurriculum(progress.curriculum)).length - 0.01
     const wins = progress.wins + 1
     const newHat = hatWins.indexOf(wins)
@@ -420,19 +475,22 @@ export class BridgeGame {
   }
 
   render() {
-    this.crowd.draw()
-    this.grumps.draw(this.grumpPoses)
+    this.crowd.draw(this.poses.friends)
+    this.grumps.draw(this.poses.grumps)
     this.effects.draw(this.crowd.bubbles)
     this.scenery.update(this.time, this.cameraPosition.clone().setY(0))
     this.renderer.render(this.scene, this.camera)
 
     if (this.phase === 'run') {
-      this.projected.set(this.crowd.x, this.crowd.height + 0.35, this.crowd.z + 0.3).project(this.camera)
+      // The number follows behind, so it never hides what's coming.
+      this.countDepth += (this.crowd.depth - this.countDepth) * 0.2
+      this.projected.set(this.crowd.x, 0, this.crowd.z + this.countDepth + 0.5).project(this.camera)
+      const { clientWidth, clientHeight } = this.canvas
       this.events.count(
         // Members mid-way through becoming a giant still count.
         this.crowd.count + this.crowd.members.filter((m) => m.mode === 'merge').length,
-        ((this.projected.x + 1) / 2) * this.canvas.clientWidth,
-        ((1 - this.projected.y) / 2) * this.canvas.clientHeight,
+        ((this.projected.x + 1) / 2) * clientWidth,
+        Math.min(((1 - this.projected.y) / 2) * clientHeight, clientHeight - 62),
       )
     } else {
       this.events.count(null, 0, 0)

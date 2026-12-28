@@ -37,7 +37,15 @@ Winning depends only on understanding the concepts being taught. No game should 
 
 Mistakes have funny, low-stakes consequences that make a child want another go and hint at what to try next. No red crosses, buzzers or scolding. Success must still be the more satisfying outcome, so that failing on purpose isn't the best part of the game.
 
-### 5. Free and safe
+### 5. Forgiving, and never rushed
+
+A child who mostly understands should mostly win. One mistake should never lose a level by itself. Games wait for the player to decide rather than running out the clock.
+
+### 6. Cartoon violence is welcome
+
+Punching, bonking, smashing and walloping are fun, and we encourage them. Keep it slapstick: comic "POW!"s and characters flying off bridges, not blood or realistic weapons.
+
+### 7. Free and safe
 
 - No ads.
 - Completely free and open source.
@@ -106,9 +114,12 @@ Run a crowd across a bridge, choosing gates that grow or shrink it, then smash i
 - **Teaches:** adding, subtracting, doubling and comparing amounts.
 - **Why it fits:** the numbers are visible. Choosing `+5` makes five more soldiers appear.
 - **Tens and ones:** ten little ones join up to become a giant, so the crowd always shows its own place value.
+- **Fighting:** Grumps charge at the crowd between gates, block lanes, and guard caged friends worth rescuing. Each Grump knocks out one of the crowd, so every fight is a subtraction the player can see.
 - **No rush:** the crowd waits at each pair of gates until the player picks a side.
+- **Controls:** a swipe counts by its direction, wherever it starts. Tapping a side and the arrow keys also work.
 - **No giveaways:** helpful and unhelpful gates look the same, because colour-coding them would replace the maths.
-- **Guessing doesn't pay:** at most 30% of routes win, and always picking the biggest number never does. One small mistake can still be forgiven.
+- **Forgiving:** any one mistake can be recovered from, however big, and often a second one too. Getting about four in five choices right should win about four times in five.
+- **Guessing doesn't pay:** at most 40% of routes win, and always picking the biggest number never does.
 - **When you get it wrong:** the army is smaller, but the run continues. If the castle survives, the game shows how many more were needed and offers the same castle again.
 - **Why first:** it has the most instant appeal.
 

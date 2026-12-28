@@ -3,10 +3,11 @@ import { allSteps, curricula } from '../../curriculum'
 import {
   MAX_LUCKY_ROUTES,
   allResults,
-  applyLane,
+  applyRow,
   betterSide,
   biggestNumeralResult,
   makeLevel,
+  oneMistakeResults,
   seeded,
   stars,
 } from './level'
@@ -19,7 +20,7 @@ for (const curriculum of curricula) {
       it('can always be won by making the better choice each time', () => {
         for (const level of levels) {
           const count = level.rows.reduce(
-            (n, row) => applyLane(n, row.lanes[betterSide(n, row) ?? 0]),
+            (n, row) => applyRow(n, row, betterSide(n, row) ?? 0),
             level.start,
           )
           expect(count).toBe(level.best)
@@ -35,7 +36,7 @@ for (const curriculum of curricula) {
         }
       })
 
-      it('is rarely won by guessing', () => {
+      it('is usually lost by guessing', () => {
         for (const level of levels) {
           const results = allResults(level.start, level.rows)!
           const winners = results.filter((n) => n >= level.castle)
@@ -46,8 +47,8 @@ for (const curriculum of curricula) {
       it('is not won by picking the biggest number or sticking to one side', () => {
         for (const level of levels) {
           expect(biggestNumeralResult(level.start, level.rows)).toBeLessThan(level.castle)
-          const oneSided = [0, 1].map((s) =>
-            level.rows.reduce((n, row) => applyLane(n, row.lanes[s]), level.start),
+          const oneSided = ([0, 1] as const).map((s) =>
+            level.rows.reduce((n, row) => applyRow(n, row, s), level.start),
           )
           expect(Math.max(...oneSided)).toBeLessThan(level.best)
         }
@@ -55,12 +56,22 @@ for (const curriculum of curricula) {
 
       it('asks for a crowd that has grown', () => {
         for (const level of levels) {
-          expect(level.castle).toBeGreaterThanOrEqual(level.start + 3)
+          expect(level.castle).toBeGreaterThanOrEqual(level.start + 2)
         }
       })
 
-      it('never demands a perfect run', () => {
-        for (const level of levels) expect(level.castle).toBeLessThan(level.best)
+      it('forgives any one mistake', () => {
+        for (const level of levels) {
+          for (const count of oneMistakeResults(level.start, level.rows)) {
+            expect(count).toBeGreaterThanOrEqual(level.castle)
+          }
+        }
+      })
+
+      it('always has something to fight', () => {
+        for (const level of levels) {
+          expect(level.rows.filter((row) => row.ambush > 0)).toHaveLength(step.ambushes)
+        }
       })
 
       it('uses every skill across a set of levels', () => {
