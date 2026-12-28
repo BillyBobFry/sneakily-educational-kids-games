@@ -1,0 +1,160 @@
+# Product specification
+
+This is the reference for what we are building and why. If a feature conflicts with this document, change the feature, or deliberately change the document.
+
+Items are marked where it matters:
+
+- **Agreed**: settled; needs a good reason to revisit.
+- **Proposed**: the current working assumption, not yet confirmed.
+- **Open**: needs a decision.
+
+## Vision
+
+A website full of browser games that children choose to play because they are fun. Making progress requires, and teaches, core maths and English.
+
+## Core philosophy (Agreed)
+
+### 1. The game comes first
+
+We make fun games that happen to run on maths and English. We do not make lessons or quizzes with a game attached.
+
+### 2. The learning is the mechanic
+
+The concept being taught should be what the player is already doing to have fun, never a question that interrupts play.
+
+Two checks for every game idea:
+
+1. **Is it fun in its own right?** Would a child enjoy the running, smashing, building or silliness even if they didn't notice the learning?
+2. **Is the learning part of the play?** If the maths or English could be swapped for any other quiz question without changing the game, it is a toll booth, and the idea needs rethinking.
+
+For example, choosing between a `+5` and a `×2` gate to grow your army passes. Stopping to answer "what is 3 + 4?" before you can carry on does not.
+
+### 3. Knowledge wins, not dexterity
+
+Winning depends only on understanding the concepts being taught. No game should need fast reflexes, precise aim or advanced gaming skill. Where an original game relies on these, we slow it down, make it turn-based or automate that part.
+
+### 4. Wrong answers are entertaining
+
+Mistakes have funny, low-stakes consequences that make a child want another go and hint at what to try next. No red crosses, buzzers or scolding. Success must still be the more satisfying outcome, so that failing on purpose isn't the best part of the game.
+
+### 5. Free and safe
+
+- No ads.
+- Completely free and open source.
+
+## Audience (Agreed)
+
+- **Primary:** children aged around 6.
+- **Secondary:** younger and older children, through adjustable difficulty.
+
+Many children of this age cannot reliably read instructions. Games must be understandable through demonstration, icons and voice. Reading is required only where reading is the skill being practised.
+
+## Product requirements
+
+### Platforms (Agreed)
+
+Games work well on both mobile and desktop, with touch and mouse as equals.
+
+### Look and feel (Agreed)
+
+It should look good enough to stand beside the commercial games children already play.
+
+### Difficulty (adjustable: Agreed; approach: Proposed)
+
+- Base difficulty on skills, such as "number bonds to 10", rather than age.
+- Adjust quietly according to how the child is doing, with an override for parents.
+- Design levels so that guessing alone doesn't win. For example, reward several good choices in a row.
+
+### Languages and regions (Agreed)
+
+Support children from different English-speaking countries from the start. Other languages are a stretch goal, where a game's concept allows.
+
+This goes beyond translating text. The following can vary by locale:
+
+- spelling (colour/color) and vocabulary (maths/math)
+- letter names (zed/zee), accents, phonics and rhymes
+- currency and units
+- school years and curriculum order
+
+Word lists and audio therefore belong to a locale and are not hard-coded into games. English games may need different content per locale, not just translated content.
+
+### Audio (Proposed)
+
+Phonics needs recorded sounds, because browser text-to-speech is poor at isolated sounds such as "sh".
+
+### Privacy (Proposed)
+
+No accounts and no tracking. Progress is saved only on the device.
+
+### Borrowing from existing games (Proposed)
+
+We take inspiration from the mechanics of games children enjoy, but use our own names, art, sound, characters and level designs.
+
+## Games
+
+### First three (Proposed, in build order)
+
+#### 1. Bridge army
+
+Run a crowd across a bridge, choosing gates that grow or shrink it, then smash into the enemy at the end.
+
+- **Teaches:** adding, subtracting, doubling and comparing amounts.
+- **Why it fits:** the numbers are visible. Choosing `+5` makes five more soldiers appear.
+- **When you get it wrong:** the army is smaller, but the run continues.
+- **Why first:** it has the most instant appeal.
+
+#### 2. Word wizard
+
+Change one letter to transform things in the world. To cross a river when all you have is a dog, change D to L and get a log.
+
+- **Teaches:** phonics, spelling and reading short words.
+- **Why it fits:** spelling is the magic power.
+- **When you get it wrong:** other real words work too, with silly results, such as a pig becoming a wig.
+- **Why second:** it tests whether English can be as much fun as maths.
+
+#### 3. Tower hero
+
+Your hero has a strength number, and so does each monster in the tower. Beat a weaker monster to absorb its strength. The puzzle is finding the right order.
+
+- **Teaches:** comparing, adding and planning ahead.
+- **Why it fits:** the strength numbers are the whole strategy.
+- **Why third:** it is probably the simplest to build, and its difficulty should scale from about age 5 to 10.
+
+### Other candidates
+
+| Game | Idea | Teaches |
+| --- | --- | --- |
+| Hungry fish | Eat smaller fish to grow and avoid bigger ones, at a slow or turn-based pace | Comparing, number sense; good for younger children |
+| Monster cannon | Pick a number to launch a monster at a castle, then adjust from where it lands | Number lines, estimating |
+| Train bridge | Fill a gap with planks of different lengths, then send the train across | Number bonds |
+| Silly sentences | Build a sentence such as "the tiny frog kicks the cake" and watch it happen | Reading, sentence structure |
+| Rule breaker | Move words to change the world's rules, so "wall is solid" becomes "wall is cake" | Reading, logic; for older children |
+
+### Set aside
+
+- **Space Invaders style shooter:** the fun comes from aim and reflexes, which conflicts with "knowledge wins, not dexterity".
+
+## Technology (Proposed)
+
+- **TypeScript and Vite**, built as a static website that also works offline.
+- **Three.js (WebGL)** for games. It suits large 3D crowds and can handle flatter games too, so we need only one engine.
+- **Ordinary HTML** for menus and text, which helps with translation and accessibility.
+- **CC0 low-poly art packs** for a consistent look without licensing problems.
+
+## Approach (Proposed)
+
+1. Build only bridge army, for one narrow range of skills.
+2. Watch children play it. The measure of success is whether they ask for another go.
+3. Improve it until they do.
+4. Build the second game, and extract the shared parts (skills, audio, locale, progress) while doing so.
+
+We avoid designing a platform for many games before one game is fun.
+
+## Open questions
+
+1. **Licence:** AGPL is the current preference over MIT. Neither prevents someone from republishing the games with ads, but AGPL requires them to share their source.
+2. **First locale and curriculum:** which country do we target first?
+3. **Main test device:** tablet, phone or computer?
+4. **Starting skill range:** what should bridge army assume a child already knows, and what should it stretch them towards?
+5. **Theme:** what do our first players love most: smashing, collecting, building or being silly?
+6. **Child-facing name:** the repository name gives away the "sneaky" part. Should the site be called something else?
