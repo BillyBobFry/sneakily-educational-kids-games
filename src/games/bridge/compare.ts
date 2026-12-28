@@ -2,7 +2,7 @@ import './compare.css'
 import * as THREE from 'three'
 import { colours, skins } from './gear'
 import type { Figure } from './art/figure'
-import { loadPack, type LineUp, type Pack, type PackId } from './art/pack'
+import { loadPack, UNIFORM, type LineUp, type Pack, type PackId } from './art/pack'
 import { Showroom } from './art/showroom'
 import type { BridgeGame } from './game'
 import { dressFoe, dressBrute } from './gates'
@@ -78,7 +78,7 @@ export function addComparison(root: HTMLElement, game: BridgeGame, first: Pack, 
     if (who === 'boss' || who === 'king') return { role: 'brute', figure: dressBrute(pack, who === 'king') }
     const hold = who === 'archer' ? ['bow', 'quiver'] : [`sword${gear.sword % pack.swords}`, 'shield0']
     const h = gear.helmet % pack.helmets
-    const figure = pack.figure('knight', 'cape', `helmet${h}`, `crest${h}`, ...hold, ...(who === 'captain' ? ['banner'] : []))
+    const figure = pack.figure('knight', ...UNIFORM, `helmet${h}`, `crest${h}`, ...hold, ...(who === 'captain' ? ['banner'] : []))
     figure.team.set(colours[gear.colour % colours.length])
     figure.skin.set(skins[gear.skin % skins.length])
     figure.gold = who === 'captain'

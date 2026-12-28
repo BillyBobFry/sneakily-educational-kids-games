@@ -341,7 +341,8 @@ export class Scenery {
     )
 
     const island = props.one('island')
-    island.position.z = castleZ - 1
+    // A touch lower than the bridge, so grass doesn't grow over the last slabs.
+    island.position.set(0, -0.07, castleZ - 1)
     this.level.add(island)
     foam.push({ x: 0, z: castleZ - 1, scale: 22.5 }, { x: -11, z: castleZ - 4, scale: 9 }, { x: 11.4, z: castleZ - 6, scale: 9.6 })
 

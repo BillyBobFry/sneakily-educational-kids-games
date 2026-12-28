@@ -1,6 +1,6 @@
 import { sfx } from '../../audio'
 import type { Figure } from './art/figure'
-import type { LineUp, Pack } from './art/pack'
+import { UNIFORM, type LineUp, type Pack } from './art/pack'
 import { colours, skins } from './gear'
 
 export const GIANT_SCALE = 1.95
@@ -101,7 +101,7 @@ export class Crowd {
     figure.gold = m.giant
     if (hero) figure.skin.set(skins[look.skin % skins.length])
     figure.wearing.clear()
-    for (const part of ['body', 'cape', `helmet${look.helmet % pack.helmets}`, `crest${look.helmet % pack.helmets}`]) figure.wearing.add(part)
+    for (const part of [...UNIFORM, `helmet${look.helmet % pack.helmets}`, `crest${look.helmet % pack.helmets}`]) figure.wearing.add(part)
     if (hero) figure.wearing.add('banner')
     for (const part of m.archer ? ['bow', 'quiver'] : [`sword${look.sword % pack.swords}`, 'shield0']) figure.wearing.add(part)
   }

@@ -103,7 +103,9 @@ export class Cast {
             diffuseColor.rgb = c;
           }`)
         .replace('#include <emissivemap_fragment>', `
-          totalEmissiveRadiance += diffuseColor.rgb * vMask.a * 1.6 + vec3(vTeam.a) * 0.8;`)
+          totalEmissiveRadiance += diffuseColor.rgb * vMask.a * 1.6 + vec3(vTeam.a) * 0.8;
+          // Gold mirrors the blue sky, which turns it green, so warm it back up.
+          totalEmissiveRadiance += vec3(0.5, 0.17, 0.0) * diffuseColor.r * vMask.b * smoothstep(0.1, 0.5, diffuseColor.r - diffuseColor.b);`)
         .replace('#include <opaque_fragment>', `
           {
             float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);

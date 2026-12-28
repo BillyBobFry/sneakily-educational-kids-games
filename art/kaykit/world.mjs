@@ -81,7 +81,7 @@ function land(sides, radius, height, { grass = [8, 2], earth = [13, 0], lip = 0.
   for (const [a, b, cell, t0, t1] of strips) {
     for (let i = 0; i < sides; i++) {
       const j = (i + 1) % sides
-      quad(a[j], a[i], b[i], b[j], cell, t0, t1)
+      quad(a[i], a[j], b[j], b[i], cell, t0, t1)
     }
   }
   const base = g.position.length / 3
@@ -109,10 +109,35 @@ const buffer = doc.createBuffer()
 const scene = doc.createScene()
 const material = doc.createMaterial('paint')
 
-/** Each item is [model, x, y, z, scale, turn] where the scale can be three numbers. */
+/** A teardrop of fire, leaning a little. */
+function flame(size, cell) {
+  const g = { position: [], normal: [], uv: [], index: [] }
+  const profile = [[0, 0], [0.5, 0.12], [0.72, 0.45], [0.5, 0.95], [0.22, 1.45], [0, 1.9]]
+  const sides = 7
+  profile.forEach(([r, y], row) => {
+    for (let i = 0; i <= sides; i++) {
+      const a = (i / sides) * Math.PI * 2
+      const lean = 0.12 * y * y * 0.5
+      g.position.push(Math.cos(a) * r * size * 0.6 + lean * size, y * size, Math.sin(a) * r * size * 0.6)
+      g.normal.push(...new THREE.Vector3(Math.cos(a), 0.35, Math.sin(a)).normalize())
+      g.uv.push((cell[0] + 0.35) / 16, (cell[1] + 0.06 + 0.88 * (y / 1.9)) / 4)
+      if (row && i < sides) {
+        const [b, c] = [(row - 1) * (sides + 1) + i, row * (sides + 1) + i]
+        g.index.push(b, c, b + 1, b + 1, c, c + 1)
+      }
+    }
+  })
+  return g
+}
+
+/**
+ * Each item is [model, x, y, z, scale, turn, look] where the scale can be three
+ * numbers. A look has a tint, and how much it glows.
+ */
 async function build(name, items, { reach = 1, ground = null, strength = 0.75, solid = null } = {}) {
   const all = { position: [], normal: [], uv: [], index: [] }
-  for (const [what, x = 0, y = 0, z = 0, s = 1, turn = 0] of items) {
+  const looks = []
+  for (const [what, x = 0, y = 0, z = 0, s = 1, turn = 0, look = {}] of items) {
     const g = typeof what === 'string' ? await model(what) : what
     const size = Array.isArray(s) ? s : [s, s, s]
     const m = new THREE.Matrix4().compose(
@@ -126,6 +151,7 @@ async function build(name, items, { reach = 1, ground = null, strength = 0.75, s
     for (let i = 0; i < g.position.length; i += 3) {
       all.position.push(...v.fromArray(g.position, i).applyMatrix4(m))
       all.normal.push(...v.fromArray(g.normal, i).applyMatrix3(n).normalize())
+      looks.push(look)
     }
     all.uv.push(...g.uv)
     for (const i of g.index) all.index.push(base + i)
@@ -133,9 +159,10 @@ async function build(name, items, { reach = 1, ground = null, strength = 0.75, s
   if (solid) solid(all)
   const open = shelter(all.position, all.normal, all.index, { reach, ground })
   // Shade towards a cool blue rather than black, which would look dirty.
-  const color = open.flatMap((o) => {
-    const k = 1 - (1 - o) * strength
-    return [k * (0.86 + 0.14 * k), k * (0.9 + 0.1 * k), Math.min(1, k * 1.04), 1]
+  const color = open.flatMap((o, i) => {
+    const { tint = [1, 1, 1], glow = 0 } = looks[i]
+    const k = glow ? 1 : 1 - (1 - o) * strength
+    return [k * (0.86 + 0.14 * k) * tint[0], k * (0.9 + 0.1 * k) * tint[1], Math.min(1, k * 1.04) * tint[2], 1 - glow]
   })
   const acc = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer)
   const p = doc.createPrimitive()
@@ -152,8 +179,15 @@ async function build(name, items, { reach = 1, ground = null, strength = 0.75, s
 // ---- The bridge, in pieces four units long ----
 
 await build('deck', [
-  ['floor_tile_large', -1.93, 0, -2, [0.98, 1, 1.004]],
-  ['floor_tile_large', 1.93, 0, -2, [0.98, 1, 1.004], 180],
+  // Slabs in slightly different stone, over a dark bed that shows between them.
+  ['floor_tile_large', 0, -0.13, -2, [1.93, 1, 1.004], 0, { tint: [0.42, 0.36, 0.36] }],
+  ...[
+    [1, 0.96, 0.9], [0.9, 0.84, 0.8], [1, 1, 0.98], [0.94, 0.86, 0.76],
+    [0.93, 0.88, 0.84], [1, 0.98, 0.93], [0.95, 0.85, 0.74], [1, 0.95, 0.88],
+  ].map((tint, i) => [
+    [2, 5].includes(i) ? 'floor_tile_small_broken_A' : 'floor_tile_small',
+    ((i % 4) - 1.5) * 1.92, 0, i < 4 ? -1 : -3, [0.935, 1, 0.965], [0, 90, 180, 270][(i * 3) % 4], { tint },
+  ]),
   ['floor_foundation_front_and_back', -2.9, -1.35, -1, [0.95, 0.62, 0.95], 90],
   ['floor_foundation_front_and_back', -2.9, -1.35, -3, [0.95, 0.62, 0.95], 90],
   ['floor_foundation_front_and_back', 2.9, -1.35, -1, [0.95, 0.62, 0.95], 90],
@@ -165,7 +199,7 @@ await build('pier', [
   ['pillar', 2.7, -4.6, 0, [1.25, 0.9, 1.25]],
   ['wall_half', -1, -4.4, 0, [1, 0.8, 0.8]],
 ], { reach: 1 })
-await build('lamp', [['pillar', 0, -0.05, 0, [0.42, 0.42, 0.42]], ['torch_lit', 0, 1.75, 0, 0.85]], { reach: 0.6, ground: 0 })
+await build('lamp', [['pillar', 0, -0.05, 0, [0.42, 0.42, 0.42]], ['torch', 0, 1.75, 0, 1.05], [flame(0.36, [7, 2]), 0, 2.2, 0, 1, 0, { glow: 0.55 }], [flame(0.2, [5, 2]), 0.02, 2.2, 0.12, 1, 0, { glow: 0.8 }]], { reach: 0.6, ground: 0 })
 await build('divider', [['fence_wood_straight', 0.72, 0, -0.5, [0.75, 1.35, 0.87]], ['fence_wood_straight', -0.72, 0, -0.5, [0.75, 1.35, 0.87], 180]], { reach: 0.4, ground: 0 })
 await build('post', [
   ['pillar', 0, 0, 0, [0.3, 0.8, 0.3]],
@@ -188,6 +222,10 @@ await build('blockA', [['box_large', 0, -0.365, 0, [0.7, 0.487, 0.63]]], { reach
 const grass = land(14, 13.2, 3.6, { wobble: 0.1, seed: 5 })
 await build('island', [
   [grass],
+  // A worn path up to the door, and darker patches so the lawn isn't one flat green.
+  [land(11, 5.2, 0.06, { wobble: 0.22, seed: 21, lip: 0.02, grass: [5, 0] }), 0, 0.035, 3.6, [0.82, 1, 1.5], 0, { tint: [0.96, 0.88, 0.76] }],
+  [land(9, 2.6, 0.05, { wobble: 0.3, seed: 31, lip: 0.02 }), -6.6, 0.03, 1.4, [1, 1, 1.3], 0, { tint: [0.8, 0.92, 0.8] }],
+  [land(9, 2.4, 0.05, { wobble: 0.3, seed: 37, lip: 0.02 }), 6.9, 0.03, 2.6, [1, 1, 1.4], 0, { tint: [0.8, 0.92, 0.8] }],
   [land(9, 5, 3.4, { wobble: 0.15, seed: 8 }), -11, -0.6, -3],
   [land(9, 5.4, 3.4, { wobble: 0.15, seed: 3 }), 11.4, -0.7, -5],
   [land(8, 4, 3, { wobble: 0.2, seed: 9 }), 9, -1.1, 5.5],

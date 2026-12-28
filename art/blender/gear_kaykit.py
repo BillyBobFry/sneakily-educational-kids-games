@@ -7,6 +7,7 @@ with spare cells repainted for things like fire and ice.
 """
 
 import glob
+import math
 import os
 import sys
 
@@ -112,6 +113,27 @@ def repaint(name, cells):
     image.save(path, lossless=True)
 
 
+def tabard(m):
+    """A tunic in the player's colour, to go over the armour. Chest first, then skirt."""
+    def oval(o, side, front):
+        # Boxier than an ellipse, like the body underneath.
+        def at(p):
+            a = math.atan2(p.y, p.x)
+            r = math.hypot(p.x, p.y) / (abs(math.cos(a)) ** 3 + abs(math.sin(a)) ** 3) ** (1 / 3)
+            return Vector((math.cos(a) * r * side, math.sin(a) * r * front, p.z))
+        return warp(o, at)
+
+    chest = [
+        oval(lathe([(1.0, -0.26), (1.03, -0.1), (0.97, 0.06), (0.86, 0.17), (0.7, 0.2)], 16, mat=m("team")), 0.405, 0.4),
+        plate(star(5, 0.17, 0.08), 0.05, m("white"), loc=(0, -0.42, -0.07), bevel=0.01),
+    ]
+    skirt = [
+        oval(lathe([(0.98, 0.2), (1.04, 0.12), (1.16, -0.03), (1.08, -0.04), (0.9, 0.1)], 16, mat=m("team")), 0.43, 0.42),
+        oval(lathe([(1.15, -0.09), (1.2, -0.08), (1.18, -0.02), (1.14, -0.01), (1.08, -0.04), (1.15, -0.09)], 16, mat=m("gold")), 0.43, 0.42),
+    ]
+    return chest, skirt
+
+
 def main():
     reset()
     m = palette(knight)
@@ -124,8 +146,11 @@ def main():
         # KayKit's eyes are high up, so lift the helmets that come down low.
         up = 0.14 if make_helmet in (gear.helmet_great, gear.helmet_samurai) else 0.0
         finish([move(o, (0, 0, up)) for o in make_helmet(m, False)], f"knight__helmet{i + 1}__head")
-    finish([move(o, (0, -0.2, 0)) for o in gear.shield(m, False)], "knight__shield0__handslotl")
+    finish([move(move(o, (0, -0.2, 0), (0, 90, 0)), turn=(-48, 0, 0)) for o in gear.shield(m, False)], "knight__shield0__handslotl")
     finish([move(o, turn=(0, 0, 180)) for o in gear.bow(m, False)], "knight__bow__handslotl")
+    chest, skirt = tabard(m)
+    finish(chest, "knight__tabard__chest")
+    finish(skirt, "knight__skirt__hips")
     finish(gear.quiver(m, False), "knight__quiver__chest")
     finish(gear.standard(m, False), "knight__banner__chest")
 
@@ -140,7 +165,7 @@ def main():
         finish(thing(m, False), f"foe__club{i}__handslotr")
     finish(gear.pot(m, False), "foe__helmet0__head")
     finish(gear.horned_cap(m, False), "foe__helmet1__head")
-    finish([move(o, (0, -0.2, 0)) for o in gear.buckler(m, False)], "foe__shield0__handslotl")
+    finish([move(move(o, (0, -0.2, 0)), turn=(-40, 0, 0)) for o in gear.buckler(m, False)], "foe__shield0__handslotl")
     finish([move(o, size=1.1) for o in gear.mace(m, False)], "brute__club0__handslotr")
     finish(gear.sceptre(m, False), "brute__club1__handslotr")
     finish(gear.crown(m, False, r=0.42, z=0.92), "brute__crown__head")

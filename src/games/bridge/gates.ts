@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Locale } from '../../locale'
 import type { Figure } from './art/figure'
-import type { LineUp, Pack } from './art/pack'
+import { UNIFORM, type LineUp, type Pack } from './art/pack'
 import { colours, skins } from './gear'
 import type { Op, Side } from './level'
 
@@ -271,7 +271,7 @@ export class Obstacle {
     }
     if (this.isCage) {
       const friend = (i: number) => {
-        const f = pack.figure('knight', 'cape', `helmet${i % 3 === 1 ? 0 : 99}`)
+        const f = pack.figure('knight', ...UNIFORM, `helmet${i % 3 === 1 ? 0 : 99}`)
         f.team.set(colours[team % colours.length])
         f.skin.set(skins[i % skins.length])
         return f.play('cheer', { speed: 0.9 + (i % 3) * 0.15 })

@@ -6,6 +6,7 @@ import { progress, save } from '../../progress'
 import { Castle } from './castle'
 import { Crowd } from './crowd'
 import { Effects } from './effects'
+import type { Figure } from './art/figure'
 import type { LineUp, Pack } from './art/pack'
 import { LANE_X, Obstacle, waveBanners } from './gates'
 import { colours, rewards, type Reward } from './gear'
@@ -52,6 +53,8 @@ const CHAIN_GAP = 6
 const ROW_GAP = 13
 /** Extra bridge for the goblins to charge along. */
 const AMBUSH_GAP = 9
+
+const FAR = 78
 
 export class BridgeGame {
   phase: Phase = 'title'
@@ -533,7 +536,10 @@ export class BridgeGame {
   }
 
   render() {
-    this.pack.draw(this.lineUp)
+    // People far down the bridge are only a few pixels tall, so save the effort.
+    const near = (f: Figure) => this.camera.position.z - f.z < FAR
+    const { knight, foe, brute } = this.lineUp
+    this.pack.draw({ knight: knight.filter(near), foe: foe.filter(near), brute: brute.filter(near) })
     this.effects.draw(this.camera)
     this.scenery.update(this.time, this.cameraPosition, this.cameraTarget)
     this.renderer.render(this.scene, this.camera)

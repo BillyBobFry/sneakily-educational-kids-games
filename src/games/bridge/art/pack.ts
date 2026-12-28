@@ -57,6 +57,9 @@ const packs: Record<PackId, PackSpec> = {
   },
 }
 
+/** What everyone in the player's army has on, in the art sets that have them. */
+export const UNIFORM = ['body', 'cape', 'tabard', 'skirt']
+
 /** Everyone to draw this frame. */
 export type LineUp = Record<Role, Figure[]>
 
