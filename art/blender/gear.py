@@ -177,7 +177,7 @@ def plume(m, fine, mat="team", base=(0, 0.02, 1.12), size=1.0):
     x, y, z = base
     line = curve([(x, y, z), (x, y + 0.05 * size, z + 0.3 * size), (x, y + 0.34 * size, z + 0.52 * size), (x, y + 0.68 * size, z + 0.4 * size), (x, y + 0.86 * size, z + 0.08 * size)], sides(fine, 3, 6))
     n = len(line)
-    radii = [size * (0.06 + 0.17 * math.sin(math.pi * min(1, (i / (n - 1)) * 1.02 + 0.06)) ** 0.8) for i in range(n)]
+    radii = [size * (0.05 + 0.18 * math.sin(math.pi * (0.06 + 0.94 * i / (n - 1))) ** 0.75) * (1 - (i / (n - 1)) ** 6) for i in range(n)]
     radii[-1] = 0
     parts.append(tube(line, radii, sides(fine, 6, 12), mat=m(mat), squash=0.62, smooth=50))
     parts.append(lathe([(0.05, -0.04), (0.09, 0), (0.06, 0.1), (0.07, 0.13)], sides(fine, 8, 14), loc=(x, y, z - 0.02), mat=m("gold")))
@@ -186,6 +186,87 @@ def plume(m, fine, mat="team", base=(0, 0.02, 1.12), size=1.0):
 
 def crest_plume(m, fine):
     return plume(m, fine, base=(0, 0.02, 1.2) if not fine else (0, 0.04, 1.17))
+
+
+def helmet_knight(m, fine):
+    """The army's own helmet: a round steel bowl with a raised visor and an open face."""
+    around, rows = sides(fine, 20, 44), sides(fine, 9, 20)
+    radius = lambda z: 0.625 * math.sqrt(max(0, 1 - ((z - 0.5) / 0.69) ** 2)) if z > 0.5 else 0.625 * (1 - 0.13 * ((0.5 - z) / 0.6) ** 2)
+    # The front is open, with cheek guards that curve in a little.
+    top, low = 0.5, -0.1
+    def gap(z):
+        if z >= top:
+            return 0
+        k = (top - z) / 0.2
+        arch = math.sqrt(max(0, 1 - (1 - min(1, k)) ** 2.4))
+        return math.radians(66) * arch * (1 - 0.2 * max(0, (0.3 - z) / 0.4) ** 1.5)
+    heights = [low + (0.3 - low) * i / 5 for i in range(5)]
+    heights += [0.3 + 0.2 * math.sin(math.radians(90 * i / rows)) for i in range(rows + 1)]
+    heights += [0.5 + 0.69 * math.sin(math.radians(3 + 87 * i / (rows // 2 + 2))) for i in range(rows // 2 + 3)]
+    bm = bmesh.new()
+    grid = []
+    for z in heights:
+        a0 = gap(z)
+        r = radius(z)
+        row = []
+        for i in range(around + 1):
+            a = a0 + (TAU - 2 * a0) * i / around
+            row.append(bm.verts.new((math.sin(a) * r, 0.02 - math.cos(a) * r * 0.98, z)))
+        grid.append(row)
+    for a, b in zip(grid, grid[1:]):
+        for i in range(around):
+            bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0015)
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.0005)
+    shell = make("shell", bm, m("steel"), 50)
+    modify(shell, "SOLIDIFY", thickness=0.05, offset=-1)
+    parts = [shade(shell, 45)]
+    # Gold trim round the face and along the bottom.
+    on = lambda a, z, k=1.0: (math.sin(a) * radius(z) * k, 0.02 - math.cos(a) * radius(z) * 0.98 * k, z)
+    side = [z for z in heights if z <= top]
+    edge = [on(-gap(z), z) for z in side] + [on(gap(z), z) for z in reversed(side[:-1])]
+    n = sides(fine, 18, 40)
+    parts.append(tube(edge, 0.034, sides(fine, 6, 10), mat=m("gold")))
+    a0 = gap(low)
+    parts.append(tube([on(a0 + (TAU - 2 * a0) * i / n, low, 1.0) for i in range(n + 1)], 0.034, sides(fine, 6, 10), mat=m("gold")))
+    # The visor, pushed up over the brow, comes to a point.
+    bm = bmesh.new()
+    wide, tall = sides(fine, 12, 26), sides(fine, 3, 7)
+    grid = []
+    for k in range(tall + 1):
+        t = k / tall
+        row = []
+        for i in range(wide + 1):
+            a = math.radians(-86 + 172 * i / wide)
+            nose = math.cos(a) ** 6 * 0.17 * (1 - t) ** 0.8
+            r = 0.675 + nose - 0.035 * t * t
+            low = 0.53 + 0.06 * math.cos(a) ** 2 - 0.05 * math.cos(a) ** 8
+            high = 0.56 + 0.36 * math.cos(a) ** 0.7
+            row.append(bm.verts.new((math.sin(a) * r, 0.02 - math.cos(a) * r, low + (high - low) * t)))
+        grid.append(row)
+    for a, b in zip(grid, grid[1:]):
+        for i in range(wide):
+            bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+    visor = make("visor", bm, m("steel"), 40)
+    modify(visor, "SOLIDIFY", thickness=0.05, offset=-1)
+    parts.append(shade(visor, 40))
+    at = lambda a, t: (lambda q: Vector(q))(grid_point(a, t))
+    def grid_point(a, t):
+        a = math.radians(a)
+        r = 0.675 + math.cos(a) ** 6 * 0.17 * (1 - t) ** 0.8 - 0.035 * t * t
+        low = 0.53 + 0.06 * math.cos(a) ** 2 - 0.05 * math.cos(a) ** 8
+        high = 0.56 + 0.36 * max(0, math.cos(a)) ** 0.7
+        return (math.sin(a) * r, 0.02 - math.cos(a) * r, low + (high - low) * t)
+    parts.append(tube([at(a, 0) for a in range(-86, 87, 6 if fine else 14)], 0.03, sides(fine, 5, 8), mat=m("gold")))
+    for s in (-1, 1):
+        parts.append(tube([at(s * a, 0.62) + Vector((0, 0, 0)) for a in range(13, 48, 5)], [0.012] + [0.032] * 5 + [0.012], 6, mat=m("black"), squash=1))
+        for a in (18, 29, 40):
+            parts.append(ball(0.022, 8, 6, loc=at(s * a, 0.27), mat=m("black")))
+        parts.append(lathe([(0.0, 0.05), (0.075, 0.035), (0.1, 0), (0.1, -0.05)], sides(fine, 8, 18), loc=(s * 0.665, 0.0, 0.55), turn=(0, s * 90, 0), mat=m("gold")))
+    # A crest runs from the brow to the back of the neck.
+    comb = [(0, 0.02 - math.cos(a) * 0.645, 0.5 + math.sin(a) * 0.7) for a in [math.radians(42 + i * 10) for i in range(14)]]
+    parts.append(tube(comb, [0.02] + [0.055] * 12 + [0.02], sides(fine, 6, 10), mat=m("gold")))
+    return parts
 
 
 def helmet_horns(m, fine):

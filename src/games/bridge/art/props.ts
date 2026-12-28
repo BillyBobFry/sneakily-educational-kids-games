@@ -32,6 +32,8 @@ export class Props {
       metalnessMap: finish.surface ?? null,
       normalMap: finish.normal ?? null,
     })
+    // These models store their pictures upside down compared with what Three.js expects.
+    this.material.normalScale.set(1, -1)
     this.material.onBeforeCompile = (shader) => {
       shader.uniforms.rimColor = rimColor
       shader.fragmentShader = shader.fragmentShader

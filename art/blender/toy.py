@@ -293,3 +293,62 @@ def warp(obj, change):
 
 def triangles(obj):
     return sum(len(p.vertices) - 2 for p in obj.data.polygons)
+
+
+# ---- Fitting things onto other things ----
+
+
+def hit(target, x, z, y=-4.0, back=False):
+    """Where a line going straight back at (x, z) first meets something, and which way it faces."""
+    origin, way = ((x, -y, z), (0, -1, 0)) if back else ((x, y, z), (0, 1, 0))
+    ok, place, normal, _ = target.ray_cast(origin, way)
+    return (place.copy(), normal.copy()) if ok else (None, None)
+
+
+def stick(obj, target, x, z, lift=0.0, spin=0.0):
+    """Moves something made around the origin, facing -y, onto the front of a surface."""
+    place, normal = hit(target, x, z)
+    assert place, f"nothing at {x}, {z}"
+    look = Vector((0, -1, 0)).rotation_difference(normal).to_matrix().to_4x4()
+    obj.data.transform(Matrix.Translation(place + normal * lift) @ look @ rot(0, spin, 0))
+    return obj
+
+
+def wrap(obj, target, lift=0.0, back=False):
+    """Drapes a flat thing over the front of a surface, keeping its thickness."""
+    s = -1 if back else 1
+
+    def on(p):
+        place, _ = hit(target, p.x, p.z, back=back)
+        return Vector((p.x, (place.y if place else 0) + s * p.y - s * lift, p.z)) if place else p
+
+    return warp(obj, on)
+
+
+def egg(target_r, sides=32, rings=20, power=2.0, loc=(0, 0, 0), mat=None, change=None):
+    """A ball whose shape can be bent by `change`."""
+    o = ball(1, sides, rings, mat=mat)
+    a, b, c = target_r
+    e = 2 / power
+
+    def shape(p):
+        r = (abs(p.x) ** power + abs(p.y) ** power + abs(p.z) ** power) ** (-1 / power)
+        q = Vector((p.x * r * a, p.y * r * b, p.z * r * c))
+        return (change(q) if change else q) + Vector(loc)
+
+    return warp(o, shape)
+
+
+def melt(objects, size=0.03, smooth=6, faces=None, name="melted", mat=None):
+    """Fuses shapes into one, as if they were clay, and smooths over the joins."""
+    o = join(objects, name)
+    o.data.materials.clear()
+    if mat:
+        o.data.materials.append(mat)
+    modify(o, "REMESH", mode="VOXEL", voxel_size=size)
+    modify(o, "SMOOTH", factor=0.6, iterations=smooth)
+    if faces:
+        n = triangles(o)
+        if n > faces:
+            modify(o, "DECIMATE", ratio=faces / n, use_collapse_triangulate=True)
+    return shade(o, 80)

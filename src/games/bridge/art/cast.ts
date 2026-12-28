@@ -78,6 +78,8 @@ export class Cast {
       metalnessMap: finish.surface ?? null,
       normalMap: finish.normal ?? null,
     })
+    // These models store their pictures upside down compared with what Three.js expects.
+    this.material.normalScale.set(1, -1)
     this.material.onBeforeCompile = (shader) => {
       animate(shader, this.texture, rig.bones)
       shader.uniforms.rimColor = rimColor
