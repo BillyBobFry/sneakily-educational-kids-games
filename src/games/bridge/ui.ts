@@ -1,0 +1,274 @@
+import { hush, setVoiceLanguage, sfx, unlockAudio } from '../../audio'
+import { curricula, getCurriculum } from '../../curriculum'
+import { getLocale } from '../../locale'
+import { progress, resetProgress, save } from '../../progress'
+import { BridgeGame, type Phase } from './game'
+import { hatWins } from './geometry'
+
+const icon = (path: string, extra = '') =>
+  `<svg viewBox="0 0 24 24" aria-hidden="true" ${extra}>${path}</svg>`
+const icons = {
+  play: icon('<path d="M7 4.6v14.8c0 1 1.1 1.6 2 1.1l11.5-7.4c.8-.5.8-1.7 0-2.2L9 3.5c-.9-.5-2 .1-2 1.1z" fill="currentColor"/>'),
+  retry: icon('<path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5M19.8 3v5h-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'),
+  home: icon('<path d="M4 11.5 12 4.5l8 7M6.5 10v9h11v-9" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>'),
+  hat: icon('<path d="M3 18.5h18M7 18V6.5h10V18M7 14h10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>'),
+  sound: icon('<path d="M4 9.5v5h3.5l5 4v-13l-5 4z" fill="currentColor"/><path d="M16 9a4.2 4.2 0 0 1 0 6M18.5 6.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'),
+  mute: icon('<path d="M4 9.5v5h3.5l5 4v-13l-5 4z" fill="currentColor"/><path d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
+  settings: icon('<path d="M4 7h9m5 0h2M4 17h2m5 0h9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="15.5" cy="7" r="2.5" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="8.5" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="2.6"/>'),
+  castle: icon('<path d="M3 21V6h3.5v2.5h3V6h5v2.5h3V6H21v15h-6.5v-4a2.5 2.5 0 0 0-5 0v4z" fill="currentColor"/>'),
+  star: icon('<path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>'),
+  hand: icon('<path d="M9 12V4.7a1.7 1.7 0 0 1 3.4 0V10l5.3 1.1c1.3.3 2.1 1.4 1.9 2.7l-.7 4.7A3 3 0 0 1 16 21h-4.4a3 3 0 0 1-2.4-1.2L5.3 14.6a1.6 1.6 0 0 1 2.3-2.2z" fill="#fff" stroke="#2b2140" stroke-width="1.6" stroke-linejoin="round"/>'),
+  blob: icon('<rect x="6" y="3" width="12" height="18" rx="6" fill="currentColor"/><circle cx="10" cy="9" r="1.5" fill="#2b2140"/><circle cx="14" cy="9" r="1.5" fill="#2b2140"/>'),
+}
+
+export function startBridge(root: HTMLElement) {
+  const text = () => getLocale(getCurriculum(progress.curriculum).locale)
+  const t = text()
+  setVoiceLanguage(t.lang)
+  document.documentElement.lang = t.lang
+  document.title = t.bridge.title
+
+  root.innerHTML = `
+    <canvas></canvas>
+    <div class="count" hidden></div>
+    <div class="hint" hidden>${icons.hand}</div>
+    <header>
+      <button class="round" id="settings" aria-label="${t.settings.title}">${icons.settings}</button>
+      <button class="round" id="home" aria-label="${t.bridge.home}">${icons.home}</button>
+      <div class="goal">${icons.castle}<b></b></div>
+      <button class="round" id="sound"></button>
+    </header>
+    <section class="title-screen">
+      <h1>${t.bridge.title.split(' ').map((w) => `<span>${w}</span>`).join(' ')}</h1>
+      <div class="actions">
+        <button class="round" id="hat" aria-label="${t.bridge.hat}">${icons.hat}</button>
+        <button class="big" id="play" aria-label="${t.bridge.play}">${icons.play}</button>
+      </div>
+    </section>
+    <section class="result" aria-live="polite" hidden>
+      <h2></h2>
+      <div class="badge"></div>
+      <button class="big" id="go"></button>
+    </section>
+    <dialog>
+      <form method="dialog">
+        <h2>${t.settings.title}</h2>
+        <p>${t.settings.about}</p>
+        <label for="curriculum">${t.settings.curriculum}</label>
+        <select id="curriculum"></select>
+        <label for="step">${t.settings.level}</label>
+        <select id="step"></select>
+        <label class="check"><input type="checkbox" id="voice"> ${t.settings.voice}</label>
+        <p class="small">${t.settings.privacy}</p>
+        <button type="button" class="quiet" id="reset">${t.settings.reset}</button>
+        <button class="done">${t.settings.done}</button>
+      </form>
+    </dialog>`
+
+  const $ = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!
+  const canvas = $<HTMLCanvasElement>('canvas')
+  const count = $('.count')
+  const hint = $('.hint')
+  const title = $('.title-screen')
+  const result = $('.result')
+  const go = $('#go')
+  const dialog = $<HTMLDialogElement>('dialog')
+
+  let shownCount: number | null = null
+  let resultTimer = 0
+
+  const game: BridgeGame = new BridgeGame(canvas, {
+    count(value, x, y) {
+      if (value !== shownCount) {
+        shownCount = value
+        count.hidden = value === null
+        if (value !== null) {
+          count.textContent = String(value)
+          count.animate(
+            [{ scale: '1.28' }, { scale: '1' }],
+            { duration: 180, easing: 'ease-out' },
+          )
+        }
+      }
+      if (value !== null) count.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`
+    },
+    waiting(waiting) {
+      hint.hidden = !waiting
+    },
+    castle(strength) {
+      $('.goal b').textContent = String(strength)
+      $('.goal').setAttribute('aria-label', text().bridge.castleNeeds(strength))
+    },
+    phase: showPhase,
+  })
+
+  function showPhase(phase: Phase, outcome?: { stars: number; missing: number; newHat: boolean }) {
+    root.dataset.phase = phase
+    title.hidden = phase !== 'title'
+    clearTimeout(resultTimer)
+    result.hidden = true
+    if (!outcome) return
+    // Let the castle finish falling down before covering it up.
+    resultTimer = window.setTimeout(() => showResult(phase === 'won', outcome), phase === 'won' ? 1700 : 1100)
+  }
+
+  function showResult(won: boolean, outcome: { stars: number; missing: number; newHat: boolean }) {
+    const b = text().bridge
+    result.hidden = false
+    result.classList.toggle('won', won)
+    result.querySelector('h2')!.textContent = won
+      ? outcome.newHat ? b.newHat : b.won
+      : b.missing(outcome.missing)
+    const badge = result.querySelector<HTMLElement>('.badge')!
+    if (won) {
+      badge.setAttribute('role', 'img')
+      badge.setAttribute('aria-label', b.starsLabel(outcome.stars))
+      badge.innerHTML = [0, 1, 2]
+        .map((i) => `<i class="star${i < outcome.stars ? ' on' : ''}" style="--i:${i}">${icons.star}</i>`)
+        .join('')
+      for (let i = 0; i < outcome.stars; i++) setTimeout(() => sfx.star(i), 150 + i * 220)
+    } else {
+      // Show the gap as that many missing friends, in tens-frame rows of five.
+      badge.removeAttribute('role')
+      badge.removeAttribute('aria-label')
+      badge.innerHTML = `<div class="missing">${`<i>${icons.blob}</i>`.repeat(outcome.missing)}</div>`
+    }
+    go.innerHTML = won ? icons.play : icons.retry
+    go.setAttribute('aria-label', won ? b.next : b.retry)
+    go.focus({ preventScroll: true })
+  }
+
+  const showSound = () => {
+    const button = $('#sound')
+    button.innerHTML = progress.sound ? icons.sound : icons.mute
+    button.setAttribute('aria-label', progress.sound ? text().bridge.soundOff : text().bridge.soundOn)
+  }
+  const showHat = () => {
+    $('#hat').hidden = progress.wins < hatWins[1]
+  }
+
+  // ---- Buttons ----
+
+  $('#play').addEventListener('click', () => {
+    unlockAudio()
+    game.play()
+  })
+  go.addEventListener('click', () => {
+    unlockAudio()
+    if (game.phase === 'won') game.next()
+    else game.retry()
+  })
+  $('#home').addEventListener('click', () => {
+    game.toTitle()
+    showHat()
+  })
+  $('#sound').addEventListener('click', () => {
+    unlockAudio()
+    save({ sound: !progress.sound })
+    if (!progress.sound) hush()
+    showSound()
+  })
+  $('#hat').addEventListener('click', () => {
+    unlockAudio()
+    const owned = hatWins.filter((wins) => progress.wins >= wins).length
+    save({ hat: (progress.hat + 1) % owned })
+    game.wearHat()
+    sfx.pick()
+  })
+
+  // ---- Choosing a side: tap, drag or arrow keys ----
+
+  const choose = (x: number) => game.choose(x < innerWidth / 2 ? 0 : 1)
+  canvas.addEventListener('pointerdown', (e) => {
+    unlockAudio()
+    choose(e.clientX)
+  })
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.buttons) choose(e.clientX)
+  })
+  addEventListener('keydown', (e) => {
+    if (dialog.open) return
+    if (e.key === 'ArrowLeft' || e.key === 'a') game.choose(0)
+    if (e.key === 'ArrowRight' || e.key === 'd') game.choose(1)
+  })
+
+  // ---- Grown-ups' settings ----
+
+  const curriculum = $<HTMLSelectElement>('#curriculum')
+  const step = $<HTMLSelectElement>('#step')
+  const voice = $<HTMLInputElement>('#voice')
+  const reset = $('#reset')
+
+  const fillSettings = () => {
+    curriculum.replaceChildren(...curricula.map((c) => new Option(c.label, c.id)))
+    curriculum.value = progress.curriculum
+    step.replaceChildren(
+      new Option(text().settings.automatic, ''),
+      ...getCurriculum(progress.curriculum).stages.map((stage) => {
+        const group = document.createElement('optgroup')
+        group.label = stage.label
+        group.append(...stage.steps.map((s) => new Option(s.label, s.id)))
+        return group
+      }),
+    )
+    step.value = progress.fixedStep ?? ''
+    voice.checked = progress.voice
+    reset.textContent = text().settings.reset
+    delete reset.dataset.sure
+  }
+  $('#settings').addEventListener('click', () => {
+    fillSettings()
+    dialog.showModal()
+  })
+  curriculum.addEventListener('change', () => {
+    save({ curriculum: curriculum.value, fixedStep: null, skill: 0 })
+    setVoiceLanguage(text().lang)
+    fillSettings()
+  })
+  step.addEventListener('change', () => save({ fixedStep: step.value || null }))
+  voice.addEventListener('change', () => save({ voice: voice.checked }))
+  reset.addEventListener('click', () => {
+    if (!reset.dataset.sure) {
+      reset.dataset.sure = 'true'
+      reset.textContent = text().settings.resetConfirm
+      return
+    }
+    resetProgress()
+    fillSettings()
+  })
+  dialog.addEventListener('close', () => {
+    game.wearHat()
+    game.toTitle()
+    showHat()
+  })
+
+  showSound()
+  showHat()
+
+  // ---- Main loop ----
+
+  let last = performance.now()
+  let slow = 0
+  const frame = (now: number) => {
+    const elapsed = (now - last) / 1000
+    last = now
+    // Ignore long gaps, which are usually the tab being in the background.
+    if (elapsed < 0.25) {
+      slow = elapsed > 1 / 40 ? slow + 1 : Math.max(0, slow - 1)
+      if (slow > 45) {
+        slow = 0
+        game.lowerQuality()
+      }
+    }
+    game.update(Math.min(elapsed, 0.05))
+    game.render()
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hush()
+  })
+
+  if (import.meta.env.DEV) Object.assign(window, { game })
+}

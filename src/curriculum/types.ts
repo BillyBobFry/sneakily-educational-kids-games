@@ -1,0 +1,39 @@
+/** The kinds of choice a player can face. Each one practises a specific skill. */
+export type SkillId =
+  | 'compare-pictures' // which group of dots is bigger?
+  | 'compare-adds' // +3 or +5?
+  | 'add-or-take' // +2 or −4?
+  | 'compare-takes' // −2 or −5? (smaller is better)
+  | 'fight-fewer' // which group of Grumps is smaller?
+  | 'add-in-steps' // +2 then +3, or +4?
+  | 'add-then-take' // +6 then −3, or +2?
+  | 'double-or-add' // double, or +4? (depends on how many you have)
+
+export interface DifficultyStep {
+  id: string
+  /** Shown to grown-ups only. */
+  label: string
+  skills: SkillId[]
+  /** Smallest and largest starting crowd. */
+  start: [number, number]
+  /** Largest number shown on a single gate. */
+  maxChange: number
+  /** The crowd never grows beyond this. */
+  maxTotal: number
+  /** How many choices there are before the castle. */
+  choices: number
+}
+
+export interface Stage {
+  id: string
+  label: string
+  steps: DifficultyStep[]
+}
+
+export interface Curriculum {
+  id: string
+  label: string
+  /** The locale used for words, spelling and voice. */
+  locale: string
+  stages: Stage[]
+}

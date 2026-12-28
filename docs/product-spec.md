@@ -53,7 +53,7 @@ Many children of this age cannot reliably read instructions. Games must be under
 
 ### Platforms (Agreed)
 
-Games work well on both mobile and desktop, with touch and mouse as equals.
+Games work well on phones, tablets and computers, with touch, mouse and keyboard all supported. Phones held upright are the main target, so design for them first.
 
 ### Look and feel (Agreed)
 
@@ -64,6 +64,10 @@ It should look good enough to stand beside the commercial games children already
 - Base difficulty on skills, such as "number bonds to 10", rather than age.
 - Adjust quietly according to how the child is doing, with an override for parents.
 - Design levels so that guessing alone doesn't win. For example, reward several good choices in a row.
+
+### Curriculum (Agreed)
+
+Follow the national curriculum in England first, starting with Year 1. The curriculum is a setting, even while there is only one option, and games take their skills and number ranges from it.
 
 ### Languages and regions (Agreed)
 
@@ -98,9 +102,14 @@ We take inspiration from the mechanics of games children enjoy, but use our own 
 
 Run a crowd across a bridge, choosing gates that grow or shrink it, then smash into the enemy at the end.
 
+- **Status:** first prototype built, with the working title Bridge Bunch.
 - **Teaches:** adding, subtracting, doubling and comparing amounts.
 - **Why it fits:** the numbers are visible. Choosing `+5` makes five more soldiers appear.
-- **When you get it wrong:** the army is smaller, but the run continues.
+- **Tens and ones:** ten little ones join up to become a giant, so the crowd always shows its own place value.
+- **No rush:** the crowd waits at each pair of gates until the player picks a side.
+- **No giveaways:** helpful and unhelpful gates look the same, because colour-coding them would replace the maths.
+- **Guessing doesn't pay:** at most 30% of routes win, and always picking the biggest number never does. One small mistake can still be forgiven.
+- **When you get it wrong:** the army is smaller, but the run continues. If the castle survives, the game shows how many more were needed and offers the same castle again.
 - **Why first:** it has the most instant appeal.
 
 #### 2. Word wizard
@@ -153,8 +162,5 @@ We avoid designing a platform for many games before one game is fun.
 ## Open questions
 
 1. **Licence:** AGPL is the current preference over MIT. Neither prevents someone from republishing the games with ads, but AGPL requires them to share their source.
-2. **First locale and curriculum:** which country do we target first?
-3. **Main test device:** tablet, phone or computer?
-4. **Starting skill range:** what should bridge army assume a child already knows, and what should it stretch them towards?
-5. **Theme:** what do our first players love most: smashing, collecting, building or being silly?
-6. **Child-facing name:** the repository name gives away the "sneaky" part. Should the site be called something else?
+2. **Theme:** what do our first players love most: smashing, collecting, building or being silly?
+3. **Child-facing name:** the repository name gives away the "sneaky" part. Should the site be called something else?
