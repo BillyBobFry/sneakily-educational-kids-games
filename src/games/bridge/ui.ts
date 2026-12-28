@@ -2,8 +2,9 @@ import { hush, setVoiceLanguage, sfx, unlockAudio } from '../../audio'
 import { curricula, getCurriculum } from '../../curriculum'
 import { getLocale } from '../../locale'
 import { progress, resetProgress, save } from '../../progress'
-import { BridgeGame, type Phase } from './game'
-import { hatWins } from './geometry'
+import { BridgeGame, type Phase, type Result } from './game'
+import { colours, owned, skins } from './gear'
+import { helmetCount, swordCount } from './geometry'
 
 const icon = (path: string, extra = '') =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" ${extra}>${path}</svg>`
@@ -11,14 +12,17 @@ const icons = {
   play: icon('<path d="M7 4.6v14.8c0 1 1.1 1.6 2 1.1l11.5-7.4c.8-.5.8-1.7 0-2.2L9 3.5c-.9-.5-2 .1-2 1.1z" fill="currentColor"/>'),
   retry: icon('<path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5M19.8 3v5h-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'),
   home: icon('<path d="M4 11.5 12 4.5l8 7M6.5 10v9h11v-9" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>'),
-  hat: icon('<path d="M3 18.5h18M7 18V6.5h10V18M7 14h10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>'),
+  helmet: icon('<path d="M4 14.5C4 8.3 7.5 4 12 4s8 4.3 8 10.5V17h-5.5v-3.5h-5V17H4z" fill="currentColor"/><path d="M12 11v8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'),
+  sword: icon('<path d="M20.5 3.5 19.8 8 10.5 17.3 6.7 13.5 16 4.2zM4.5 13l6.5 6.5M7.3 16.7 3.8 20.2" fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
+  colour: icon('<path d="M4 4h16v7c0 5-3.5 8-8 10-4.5-2-8-5-8-10z" fill="var(--pick)" stroke="#2b2140" stroke-width="2" stroke-linejoin="round"/>'),
+  face: icon('<circle cx="12" cy="12" r="9.5" fill="var(--pick)" stroke="#2b2140" stroke-width="2"/><circle cx="8.8" cy="10.5" r="1.4" fill="#2b2140"/><circle cx="15.2" cy="10.5" r="1.4" fill="#2b2140"/><path d="M8.5 14.5q3.5 3.2 7 0" fill="none" stroke="#2b2140" stroke-width="1.8" stroke-linecap="round"/>'),
   sound: icon('<path d="M4 9.5v5h3.5l5 4v-13l-5 4z" fill="currentColor"/><path d="M16 9a4.2 4.2 0 0 1 0 6M18.5 6.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'),
   mute: icon('<path d="M4 9.5v5h3.5l5 4v-13l-5 4z" fill="currentColor"/><path d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
   settings: icon('<path d="M4 7h9m5 0h2M4 17h2m5 0h9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="15.5" cy="7" r="2.5" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="8.5" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="2.6"/>'),
   castle: icon('<path d="M3 21V6h3.5v2.5h3V6h5v2.5h3V6H21v15h-6.5v-4a2.5 2.5 0 0 0-5 0v4z" fill="currentColor"/>'),
   star: icon('<path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>'),
   hand: icon('<path d="M9 12V4.7a1.7 1.7 0 0 1 3.4 0V10l5.3 1.1c1.3.3 2.1 1.4 1.9 2.7l-.7 4.7A3 3 0 0 1 16 21h-4.4a3 3 0 0 1-2.4-1.2L5.3 14.6a1.6 1.6 0 0 1 2.3-2.2z" fill="#fff" stroke="#2b2140" stroke-width="1.6" stroke-linejoin="round"/>'),
-  blob: icon('<rect x="6" y="3" width="12" height="18" rx="6" fill="currentColor"/><circle cx="10" cy="9" r="1.5" fill="#2b2140"/><circle cx="14" cy="9" r="1.5" fill="#2b2140"/>'),
+  knight: icon('<path d="M5 21v-9a7 7 0 0 1 14 0v9z" fill="currentColor"/><path d="M7.5 12h9M12 9v8" stroke="#2b2140" stroke-width="2.2" stroke-linecap="round"/>'),
 }
 
 export function startBridge(root: HTMLElement) {
@@ -41,7 +45,12 @@ export function startBridge(root: HTMLElement) {
     <section class="title-screen">
       <h1>${t.bridge.title.split(' ').map((w) => `<span>${w}</span>`).join(' ')}</h1>
       <div class="actions">
-        <button class="round" id="hat" aria-label="${t.bridge.hat}">${icons.hat}</button>
+        <div class="wardrobe">
+          <button class="round" id="colour" aria-label="${t.bridge.colour}">${icons.colour}</button>
+          <button class="round" id="skin" aria-label="${t.bridge.skin}">${icons.face}</button>
+          <button class="round" id="helmet" aria-label="${t.bridge.helmet}">${icons.helmet}</button>
+          <button class="round" id="sword" aria-label="${t.bridge.sword}">${icons.sword}</button>
+        </div>
         <button class="big" id="play" aria-label="${t.bridge.play}">${icons.play}</button>
       </div>
     </section>
@@ -103,7 +112,7 @@ export function startBridge(root: HTMLElement) {
     phase: showPhase,
   })
 
-  function showPhase(phase: Phase, outcome?: { stars: number; missing: number; newHat: boolean }) {
+  function showPhase(phase: Phase, outcome?: Result) {
     root.dataset.phase = phase
     title.hidden = phase !== 'title'
     clearTimeout(resultTimer)
@@ -113,12 +122,12 @@ export function startBridge(root: HTMLElement) {
     resultTimer = window.setTimeout(() => showResult(phase === 'won', outcome), phase === 'won' ? 1700 : 1100)
   }
 
-  function showResult(won: boolean, outcome: { stars: number; missing: number; newHat: boolean }) {
+  function showResult(won: boolean, outcome: Result) {
     const b = text().bridge
     result.hidden = false
     result.classList.toggle('won', won)
     result.querySelector('h2')!.textContent = won
-      ? outcome.newHat ? b.newHat : b.won
+      ? outcome.reward ? b.reward[outcome.reward.kind] : b.won
       : b.missing(outcome.missing)
     const badge = result.querySelector<HTMLElement>('.badge')!
     if (won) {
@@ -132,7 +141,7 @@ export function startBridge(root: HTMLElement) {
       // Show the gap as that many missing friends, in tens-frame rows of five.
       badge.removeAttribute('role')
       badge.removeAttribute('aria-label')
-      badge.innerHTML = `<div class="missing">${`<i>${icons.blob}</i>`.repeat(outcome.missing)}</div>`
+      badge.innerHTML = `<div class="missing">${`<i>${icons.knight}</i>`.repeat(outcome.missing)}</div>`
     }
     go.innerHTML = won ? icons.play : icons.retry
     go.setAttribute('aria-label', won ? b.next : b.retry)
@@ -144,8 +153,12 @@ export function startBridge(root: HTMLElement) {
     button.innerHTML = progress.sound ? icons.sound : icons.mute
     button.setAttribute('aria-label', progress.sound ? text().bridge.soundOff : text().bridge.soundOn)
   }
-  const showHat = () => {
-    $('#hat').hidden = progress.wins < hatWins[1]
+  const wardrobe = () => {
+    $('#colour').style.setProperty('--pick', colours[progress.colour % colours.length])
+    $('#skin').style.setProperty('--pick', skins[progress.skin % skins.length])
+    // These two only appear once there is something to swap.
+    $('#helmet').hidden = owned('helmet', progress.wins) < 2
+    $('#sword').hidden = owned('sword', progress.wins) < 2
   }
 
   // ---- Buttons ----
@@ -161,7 +174,7 @@ export function startBridge(root: HTMLElement) {
   })
   $('#home').addEventListener('click', () => {
     game.toTitle()
-    showHat()
+    wardrobe()
   })
   $('#sound').addEventListener('click', () => {
     unlockAudio()
@@ -169,13 +182,21 @@ export function startBridge(root: HTMLElement) {
     if (!progress.sound) hush()
     showSound()
   })
-  $('#hat').addEventListener('click', () => {
-    unlockAudio()
-    const owned = hatWins.filter((wins) => progress.wins >= wins).length
-    save({ hat: (progress.hat + 1) % owned })
-    game.wearHat()
-    sfx.pick()
-  })
+  const choices = {
+    colour: () => colours.length,
+    skin: () => skins.length,
+    helmet: () => Math.min(helmetCount, owned('helmet', progress.wins)),
+    sword: () => Math.min(swordCount, owned('sword', progress.wins)),
+  }
+  for (const kind of ['colour', 'skin', 'helmet', 'sword'] as const) {
+    $(`#${kind}`).addEventListener('click', () => {
+      unlockAudio()
+      save({ [kind]: (progress[kind] + 1) % choices[kind]() })
+      game.dress()
+      wardrobe()
+      sfx.pick()
+    })
+  }
 
   // ---- Choosing a side: swipe, tap or arrow keys ----
 
@@ -261,13 +282,13 @@ export function startBridge(root: HTMLElement) {
     fillSettings()
   })
   dialog.addEventListener('close', () => {
-    game.wearHat()
+    game.dress()
     game.toTitle()
-    showHat()
+    wardrobe()
   })
 
   showSound()
-  showHat()
+  wardrobe()
 
   // ---- Main loop ----
 

@@ -4,7 +4,7 @@ export type SkillId =
   | 'compare-adds' // +3 or +5?
   | 'add-or-take' // +2 or −4?
   | 'compare-takes' // −2 or −5? (smaller is better)
-  | 'fight-fewer' // which group of Grumps is smaller?
+  | 'fight-fewer' // which group of goblins is smaller?
   | 'fight-to-rescue' // fight 2 to free 5, or +4?
   | 'add-in-steps' // +2 then +3, or +4?
   | 'add-then-take' // +6 then −3, or +2?
@@ -23,9 +23,9 @@ export interface DifficultyStep {
   maxTotal: number
   /** How many choices there are before the castle. */
   choices: number
-  /** How many gangs of Grumps charge at the crowd between choices. */
+  /** How many gangs of goblins charge at the crowd between choices. */
   ambushes: number
-  /** The most Grumps in one fight. */
+  /** The most goblins in one fight. */
   maxFight: number
 }
 

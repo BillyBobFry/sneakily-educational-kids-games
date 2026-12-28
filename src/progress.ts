@@ -6,11 +6,16 @@ export interface Progress {
   /** A step id chosen by a grown-up, or null to adjust automatically. */
   fixedStep: string | null
   wins: number
-  hat: number
+  /** How the player's knight looks. See gear.ts. */
+  colour: number
+  skin: number
+  helmet: number
+  sword: number
   sound: boolean
   voice: boolean
 }
 
+// The game's first name. Changing it would lose everyone's progress.
 const KEY = 'bridge-bunch'
 
 const defaults: Progress = {
@@ -18,7 +23,10 @@ const defaults: Progress = {
   skill: 0,
   fixedStep: null,
   wins: 0,
-  hat: 0,
+  colour: 0,
+  skin: 0,
+  helmet: 0,
+  sword: 0,
   sound: true,
   voice: true,
 }
@@ -43,5 +51,5 @@ export function save(changes: Partial<Progress> = {}) {
 }
 
 export function resetProgress() {
-  save({ skill: 0, fixedStep: null, wins: 0, hat: 0 })
+  save({ skill: 0, fixedStep: null, wins: 0, helmet: 0, sword: 0 })
 }

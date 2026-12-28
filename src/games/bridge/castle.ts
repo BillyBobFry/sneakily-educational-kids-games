@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { sfx } from '../../audio'
-import { BlobMeshes, type Pose } from './blobs'
-import { hats, merge, paint } from './geometry'
+import { FigureMeshes, type Pose } from './figures'
+import { GOBLIN_SKIN, goblinColors } from './gates'
+import { crownGeometry, goblinParts, merge, paint } from './geometry'
 
 const PER_ROW = 5
 const W = 1.12
@@ -24,8 +25,15 @@ export class Castle {
   readonly group = new THREE.Group()
   private bricks: THREE.InstancedMesh
   private blocks: Block[] = []
-  private king = new BlobMeshes(1, { one: '#8b5cf6', giant: '#7c4ddb' }, true)
+  private king = new FigureMeshes(1, goblinParts(), goblinColors)
   private keep: THREE.Mesh
+  /** The goblins' flag, until the player captures it. */
+  private flag = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.7, 1.1, 8, 1),
+    new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.8 }),
+  )
+  /** The colour the flag changes to when the castle falls. */
+  winnerColour = '#ffffff'
   private sign: THREE.Mesh
   private signCanvas = document.createElement('canvas')
   private signTexture: THREE.CanvasTexture
@@ -62,12 +70,15 @@ export class Castle {
       paint(new THREE.BoxGeometry(5.4, 3.6, 2).translate(0, 1.8, -3), '#8f80c4'),
       paint(new THREE.CylinderGeometry(1.2, 1.3, 7, 12).translate(0, 3.5, -3.6), stone),
       paint(new THREE.ConeGeometry(1.6, 2.6, 12).translate(0, 8.3, -3.6), roof),
+      paint(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 6).translate(0, 10.2, -3.6), '#ffffff'),
     )
     this.keep = new THREE.Mesh(merge(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }))
     this.keep.castShadow = true
     this.keep.receiveShadow = true
 
-    this.king.setHat(hats[2]())
+    this.king.setPart('helmet', crownGeometry())
+    this.flag.position.set(0.85, 10.6, -3.6)
+    this.keep.add(this.flag)
 
     this.signCanvas.width = 256
     this.signCanvas.height = 192
@@ -88,6 +99,7 @@ export class Castle {
     this.sink = 0
     this.keep.position.y = 0
     this.keep.rotation.z = 0
+    this.flag.material.color.set('#4f9a3a')
     this.sign.visible = true
     this.blocks = Array.from({ length: strength }, (_, i) => {
       const row = Math.floor(i / PER_ROW)
@@ -138,6 +150,7 @@ export class Castle {
       this.kingMood = 'gone'
       this.kingVelocity = 19
       this.sign.visible = false
+      this.flag.material.color.set(this.winnerColour)
       sfx.crash(true)
     }
   }
@@ -210,9 +223,19 @@ export class Castle {
       yaw: gone ? this.clock * 9 : 0,
       pitch: 0,
       roll: gone ? this.clock * 6 : Math.sin(this.clock * 2) * 0.05,
-      giant: false,
+      legs: gone ? Math.sin(this.clock * 30) : 0,
+      // Shakes his club at everyone.
+      arm: Math.sin(this.clock * (laughing ? 14 : 5)) * 0.5 - 0.2,
+      skin: GOBLIN_SKIN,
+      giant: true,
     }
     this.king.draw(this.kingY < -8 ? [] : [pose])
     this.sign.position.set(0, this.kingY + 3.3, 0.2)
+    const cloth = this.flag.geometry.attributes.position
+    for (let i = 0; i < cloth.count; i++) {
+      const x = cloth.getX(i) + 0.85
+      cloth.setZ(i, Math.sin(this.clock * 6 - x * 3.5) * 0.16 * x)
+    }
+    cloth.needsUpdate = true
   }
 }

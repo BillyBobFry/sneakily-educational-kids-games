@@ -6,15 +6,21 @@ import { progress, save } from '../../progress'
 import { Castle } from './castle'
 import { Crowd } from './crowd'
 import { Effects } from './effects'
-import { LANE_X, Obstacle, makeGrumpMeshes, type Poses } from './gates'
-import { hatWins, hats } from './geometry'
+import { LANE_X, Obstacle, makeGoblinMeshes, type Poses } from './gates'
+import { colours, rewards, type Reward } from './gear'
 import { applyOp, makeLevel, seeded, stars, type Level, type Op, type Side } from './level'
 import { Scenery } from './scenery'
 
 export type Phase = 'title' | 'run' | 'attack' | 'won' | 'lost'
 
+export interface Result {
+  stars: number
+  missing: number
+  reward: Reward | undefined
+}
+
 export interface GameEvents {
-  phase(phase: Phase, result?: { stars: number; missing: number; newHat: boolean }): void
+  phase(phase: Phase, result?: Result): void
   /** Where to draw the crowd's number, or null to hide it. */
   count(value: number | null, x: number, y: number): void
   waiting(waiting: boolean): void
@@ -27,7 +33,7 @@ interface RowView {
   entry: number
   exit: number
   obstacles: [Obstacle[], Obstacle[]]
-  /** Grumps waiting in the open just after this row. */
+  /** goblins waiting in the open just after this row. */
   ambush: Obstacle | null
 }
 
@@ -43,7 +49,7 @@ interface Step {
 const RUN = 7.5
 const CHAIN_GAP = 6
 const ROW_GAP = 13
-/** Extra bridge for the Grumps to charge along. */
+/** Extra bridge for the goblins to charge along. */
 const AMBUSH_GAP = 9
 
 const fence = new THREE.BoxGeometry(0.34, 0.75, 1)
@@ -68,7 +74,7 @@ export class BridgeGame {
   private castle = new Castle()
   private effects: Effects
   private scenery: Scenery
-  private grumps = makeGrumpMeshes()
+  private goblins = makeGoblinMeshes()
   private track = new THREE.Group()
   private rows: RowView[] = []
   private steps: Step[] = []
@@ -88,7 +94,7 @@ export class BridgeGame {
   private wantPosition = new THREE.Vector3()
   private wantTarget = new THREE.Vector3()
   private projected = new THREE.Vector3()
-  private poses: Poses = { grumps: [], friends: [] }
+  private poses: Poses = { goblins: [], friends: [] }
   private calm = matchMedia('(prefers-reduced-motion: reduce)')
 
   constructor(
@@ -103,11 +109,12 @@ export class BridgeGame {
       this.track,
       this.crowd.meshes.group,
       this.castle.group,
-      this.grumps.group,
+      this.goblins.group,
       this.effects.group,
     )
     this.crowd.onGiant = (x, y, z) => this.effects.burst(x, y, z, 26, 5)
-    this.wearHat()
+    this.crowd.onSplash = this.splash
+    this.dress()
     this.resize()
     addEventListener('resize', () => this.resize())
     this.toTitle()
@@ -120,8 +127,15 @@ export class BridgeGame {
     return getLocale(getCurriculum(progress.curriculum).locale)
   }
 
-  wearHat() {
-    this.crowd.meshes.setHat(hats[progress.hat % hats.length]())
+  /** Puts on whatever the player has chosen. */
+  dress() {
+    this.crowd.dress(progress)
+    this.castle.winnerColour = colours[progress.colour % colours.length]
+  }
+
+  private splash = (x: number, z: number) => {
+    // Only over the sea, not the castle's island.
+    if (z > this.castleZ + 13) this.effects.splash(x, z)
   }
 
   // ---- Moving between screens ----
@@ -137,6 +151,7 @@ export class BridgeGame {
       this.crowd.reset(this.level.start, 0)
       this.effects.burst(0, 1, 0.5, 40, 6)
     }
+    sfx.bugle()
     this.setPhase('run')
     speak(this.locale.say.goal(this.level.castle))
     this.lastSpoken = this.time
@@ -158,7 +173,7 @@ export class BridgeGame {
     this.play()
   }
 
-  private setPhase(phase: Phase, result?: { stars: number; missing: number; newHat: boolean }) {
+  private setPhase(phase: Phase, result?: Result) {
     this.phase = phase
     this.events.waiting(false)
     this.events.phase(phase, result)
@@ -205,7 +220,7 @@ export class BridgeGame {
         }),
       ) as [Obstacle[], Obstacle[]]
       const gang = ambush
-        ? new Obstacle({ kind: 'take', n: ambush, look: 'grumps' }, null, exit - 12, this.locale)
+        ? new Obstacle({ kind: 'take', n: ambush, look: 'goblins' }, null, exit - 12, this.locale)
         : null
       const view: RowView = { ops: lanes, entry, exit, obstacles, ambush: gang }
       this.everything(view).forEach((o) => this.track.add(o.group))
@@ -256,9 +271,9 @@ export class BridgeGame {
     this.shake = Math.max(0, this.shake - dt)
 
     const wiggle = this.waited > 0 ? Math.sin(this.time * 6) : 0
-    this.poses.grumps.length = this.poses.friends.length = 0
+    this.poses.goblins.length = this.poses.friends.length = 0
     this.rows.forEach((row, i) =>
-      this.everything(row).forEach((o) => o.update(dt, i === this.row ? wiggle : 0, this.poses)),
+      this.everything(row).forEach((o) => o.update(dt, i === this.row ? wiggle : 0, this.poses, this.splash)),
     )
     this.placeCamera(dt)
   }
@@ -268,14 +283,14 @@ export class BridgeGame {
     const row = this.rows[this.row]
     this.takeSteps(dt)
 
-    // Grumps from the row just finished run out to meet the crowd.
+    // goblins from the row just finished run out to meet the crowd.
     const gang = this.rows[this.row - 1]?.ambush
     const ambushed = gang != null && !gang.used
     if (ambushed) {
       if (crowd.z - gang.z < 11 && gang.charge(dt)) sfx.charge()
       if (crowd.z <= gang.z + gang.reach) {
         gang.trigger()
-        this.enter({ kind: 'take', n: this.level.rows[this.row - 1].ambush, look: 'grumps' }, gang)
+        this.enter({ kind: 'take', n: this.level.rows[this.row - 1].ambush, look: 'goblins' }, gang)
       }
     }
 
@@ -303,7 +318,9 @@ export class BridgeGame {
       speed = 0
       if (!settling) {
         hush()
-        this.attackTimer = 0.7
+        crowd.aiming = true
+        sfx.bugle()
+        this.attackTimer = 0.9
         this.setPhase('attack')
         return
       }
@@ -373,7 +390,8 @@ export class BridgeGame {
 
   private punch(at: Obstacle, target: { x: number; y: number; z: number }) {
     const final = at.hit()
-    sfx.punch()
+    sfx.clang()
+    this.effects.slash(target.x, target.y + 0.7, target.z + 0.5, final ? 3 : 2.2)
     this.effects.pow(target.x, target.y + 1.3, target.z + 0.3, final ? 2.7 : 1.9)
     this.effects.burst(target.x, target.y + 0.6, target.z, final ? 16 : 5, final ? 6 : 4)
     this.shake = Math.max(this.shake, final ? 0.3 : 0.12)
@@ -388,6 +406,10 @@ export class BridgeGame {
     if (this.sent < level.castle && crowd.running.length > 0) {
       const target = castle.target(this.inFlight)
       let worth = 0
+      const shoot: Effects['shoot'] = (from, to, onHit) => {
+        sfx.arrow()
+        this.effects.shoot(from, to, onHit)
+      }
       worth = crowd.launch(target, () => {
         this.inFlight -= worth
         castle.hit(worth)
@@ -396,7 +418,7 @@ export class BridgeGame {
           this.effects.pow(target.x, target.y + 1, target.z + 0.6, worth === 10 ? 4 : 2.2)
         }
         this.shake = worth === 10 ? 0.4 : Math.max(this.shake, 0.1)
-      })
+      }, shoot)
       this.inFlight += worth
       this.sent += worth
       this.attackTimer = worth === 10 ? 0.5 : 0.17
@@ -412,19 +434,20 @@ export class BridgeGame {
     const gain = this.fails > 0 ? 0.15 : [0, 0.1, 0.3, 0.5][earned]
     const last = allSteps(getCurriculum(progress.curriculum)).length - 0.01
     const wins = progress.wins + 1
-    const newHat = hatWins.indexOf(wins)
+    const reward = rewards.find((r) => r.wins === wins)
     save({
       wins,
       skill: progress.fixedStep ? progress.skill : Math.min(last, progress.skill + gain),
-      ...(newHat > 0 ? { hat: newHat } : {}),
+      // Put new gear on straight away.
+      ...(reward ? { [reward.kind]: reward.index } : {}),
     })
-    if (newHat > 0) this.wearHat()
+    if (reward) this.dress()
     this.crowd.finish('cheer')
     sfx.win()
     for (const x of [-4, 0, 4]) this.effects.burst(x, 3, this.castleZ + 4, 50, 9)
     const lines = this.locale.say.won
     speak(lines[wins % lines.length])
-    this.setPhase('won', { stars: earned, missing: 0, newHat: newHat > 0 })
+    this.setPhase('won', { stars: earned, missing: 0, reward })
   }
 
   private lose() {
@@ -436,7 +459,7 @@ export class BridgeGame {
     setTimeout(() => {
       if (this.phase === 'lost') speak(this.locale.say.missing(missing))
     }, 700)
-    this.setPhase('lost', { stars: 0, missing, newHat: false })
+    this.setPhase('lost', { stars: 0, missing, reward: undefined })
   }
 
   // ---- Drawing ----
@@ -446,8 +469,8 @@ export class BridgeGame {
     const portrait = this.camera.aspect < 1
     if (this.phase === 'title') {
       // In front of the crowd, so you can see their faces.
-      this.wantPosition.set(Math.sin(this.time * 0.25) * 1.2, 1.9, portrait ? -8 : -7.6)
-      this.wantTarget.set(0, portrait ? 1.7 : 1.5, 1)
+      this.wantPosition.set(Math.sin(this.time * 0.25) * 1.2, 1.9, portrait ? -8.2 : -6.8)
+      this.wantTarget.set(0, portrait ? 0.75 : 0.9, 0)
     } else if (this.phase === 'run') {
       this.wantPosition.set(x * 0.3, 7.6, z + 9.8)
       this.wantTarget.set(x * 0.3, 0.6, z - 6)
@@ -459,7 +482,7 @@ export class BridgeGame {
       this.wantPosition.set(beside ? 6 : 0, portrait ? 6.4 : 5.2, this.castleZ + (portrait ? 20 : 17))
       this.wantTarget.set(
         beside ? 6 : 0,
-        (portrait ? 2.4 : 2.9) - (over && !beside ? (portrait ? 3.4 : 2.2) : 0),
+        (portrait ? 1.7 : 2.5) - (over && !beside ? (portrait ? 2.7 : 1.8) : 0),
         this.castleZ,
       )
     }
@@ -476,8 +499,8 @@ export class BridgeGame {
 
   render() {
     this.crowd.draw(this.poses.friends)
-    this.grumps.draw(this.poses.grumps)
-    this.effects.draw(this.crowd.bubbles)
+    this.goblins.draw(this.poses.goblins)
+    this.effects.draw()
     this.scenery.update(this.time, this.cameraPosition.clone().setY(0))
     this.renderer.render(this.scene, this.camera)
 

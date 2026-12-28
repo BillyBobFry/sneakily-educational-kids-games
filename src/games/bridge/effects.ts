@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Bubble } from './crowd'
+import { arrowGeometry } from './geometry'
 
 interface Bit {
   x: number; y: number; z: number
@@ -45,7 +45,27 @@ function burstTexture(word: string, color: string) {
   return texture
 }
 
-/** Confetti, sparkles, bubbles and POWs. */
+/** The bright crescent left by a swinging sword. */
+function slashTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 256
+  const g = canvas.getContext('2d')!
+  g.beginPath()
+  g.arc(128, 128, 118, -1.25, 1.25)
+  g.arc(76, 128, 128, 0.98, -0.98, true)
+  g.closePath()
+  g.fillStyle = '#ffffff'
+  g.shadowColor = '#8fe3ff'
+  g.shadowBlur = 14
+  g.fill()
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}
+
+type Spot = { x: number; y: number; z: number }
+
+/** Confetti, sparkles, splashes, sword slashes, arrows and POWs. */
 export class Effects {
   readonly group = new THREE.Group()
   private bits: Bit[] = []
@@ -54,13 +74,23 @@ export class Effects {
     new THREE.MeshBasicMaterial(),
     CAPACITY,
   )
-  private bubbles = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(1, 16, 12),
-    new THREE.MeshStandardMaterial({
-      color: '#dff6ff', transparent: true, opacity: 0.35, roughness: 0.1, depthWrite: false,
-    }),
-    40,
+  private drops: Bit[] = []
+  private water = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.16, 7, 5),
+    new THREE.MeshBasicMaterial({ color: '#e8fbff' }),
+    120,
   )
+  private arrows: { from: Spot; to: Spot; time: number; onHit: () => void }[] = []
+  private arrowMesh = new THREE.InstancedMesh(
+    arrowGeometry(),
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }),
+    30,
+  )
+  private slashes = Array.from({ length: 5 }, () => {
+    const sprite = new THREE.Sprite()
+    return { sprite, life: 0, size: 1 }
+  })
+  private nextSlash = 0
   private dummy = new THREE.Object3D()
   private pows: { sprite: THREE.Sprite; life: number; size: number }[]
   private words: THREE.CanvasTexture[]
@@ -77,9 +107,47 @@ export class Effects {
     })
     const color = new THREE.Color()
     for (let i = 0; i < CAPACITY; i++) this.confetti.setColorAt(i, color.set(colors[i % colors.length]))
-    this.confetti.frustumCulled = this.bubbles.frustumCulled = false
-    this.confetti.count = this.bubbles.count = 0
-    this.group.add(this.confetti, this.bubbles)
+    for (const mesh of [this.confetti, this.water, this.arrowMesh]) {
+      mesh.frustumCulled = false
+      mesh.count = 0
+      this.group.add(mesh)
+    }
+    const map = slashTexture()
+    for (const s of this.slashes) {
+      s.sprite.material = new THREE.SpriteMaterial({ map, transparent: true, depthTest: false })
+      s.sprite.visible = false
+      s.sprite.renderOrder = 9
+      this.group.add(s.sprite)
+    }
+  }
+
+  slash(x: number, y: number, z: number, size: number) {
+    const s = this.slashes[this.nextSlash++ % this.slashes.length]
+    s.sprite.position.set(x, y, z)
+    s.sprite.material.rotation = Math.random() * Math.PI * 2
+    s.life = 0.16
+    s.size = size
+  }
+
+  shoot(from: Spot, to: Spot, onHit: () => void) {
+    this.arrows.push({ from, to, time: 0, onHit })
+  }
+
+  splash(x: number, z: number) {
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2
+      const out = 1 + Math.random() * 2
+      this.drops.push({
+        x, y: -3.1, z,
+        vx: Math.cos(a) * out,
+        vy: 5 + Math.random() * 4,
+        vz: Math.sin(a) * out,
+        life: 1,
+        spin: 0,
+        size: 0.6 + Math.random() * 1.1,
+      })
+    }
+    this.drops.splice(0, Math.max(0, this.drops.length - 120))
   }
 
   pow(x: number, y: number, z: number, size: number) {
@@ -109,6 +177,24 @@ export class Effects {
   }
 
   update(dt: number) {
+    for (const s of this.slashes) {
+      s.life -= dt
+      s.sprite.visible = s.life > 0
+      s.sprite.scale.setScalar(s.size * (1.25 - Math.max(0, s.life) * 2))
+      s.sprite.material.opacity = Math.max(0, Math.min(1, s.life * 12))
+    }
+    for (const a of this.arrows) {
+      a.time += dt / 0.4
+      if (a.time >= 1) a.onHit()
+    }
+    this.arrows = this.arrows.filter((a) => a.time < 1)
+    for (const d of this.drops) {
+      d.x += d.vx * dt
+      d.y += d.vy * dt
+      d.z += d.vz * dt
+      d.vy -= 18 * dt
+    }
+    this.drops = this.drops.filter((d) => d.y > -3.4)
     for (const p of this.pows) {
       p.life -= dt
       p.sprite.visible = p.life > 0
@@ -128,25 +214,40 @@ export class Effects {
     this.bits = this.bits.filter((b) => b.life > 0)
   }
 
-  draw(bubbles: Bubble[]) {
+  draw() {
+    const { dummy } = this
     this.confetti.count = this.bits.length
     this.bits.forEach((b, i) => {
-      this.dummy.position.set(b.x, b.y, b.z)
-      this.dummy.rotation.set(b.life * b.spin, b.life * 4, b.spin)
-      this.dummy.scale.setScalar(b.size * Math.min(1, b.life * 2))
-      this.dummy.updateMatrix()
-      this.confetti.setMatrixAt(i, this.dummy.matrix)
+      dummy.position.set(b.x, b.y, b.z)
+      dummy.rotation.set(b.life * b.spin, b.life * 4, b.spin)
+      dummy.scale.setScalar(b.size * Math.min(1, b.life * 2))
+      dummy.updateMatrix()
+      this.confetti.setMatrixAt(i, dummy.matrix)
     })
-    this.confetti.instanceMatrix.needsUpdate = true
 
-    this.bubbles.count = Math.min(40, bubbles.length)
-    bubbles.slice(0, 40).forEach((b, i) => {
-      this.dummy.position.set(b.x, b.y, b.z)
-      this.dummy.rotation.set(0, 0, 0)
-      this.dummy.scale.setScalar(b.r)
-      this.dummy.updateMatrix()
-      this.bubbles.setMatrixAt(i, this.dummy.matrix)
+    dummy.rotation.set(0, 0, 0)
+    this.water.count = this.drops.length
+    this.drops.forEach((d, i) => {
+      dummy.position.set(d.x, d.y, d.z)
+      dummy.scale.setScalar(d.size)
+      dummy.updateMatrix()
+      this.water.setMatrixAt(i, dummy.matrix)
     })
-    this.bubbles.instanceMatrix.needsUpdate = true
+
+    dummy.scale.setScalar(1.25)
+    this.arrowMesh.count = Math.min(30, this.arrows.length)
+    this.arrows.slice(0, 30).forEach(({ from, to, time }, i) => {
+      const at = (t: number) =>
+        [
+          from.x + (to.x - from.x) * t,
+          from.y + (to.y - from.y) * t + Math.sin(t * Math.PI) * 2.4,
+          from.z + (to.z - from.z) * t,
+        ] as const
+      dummy.position.set(...at(time))
+      dummy.lookAt(...at(time + 0.05))
+      dummy.updateMatrix()
+      this.arrowMesh.setMatrixAt(i, dummy.matrix)
+    })
+    for (const mesh of [this.confetti, this.water, this.arrowMesh]) mesh.instanceMatrix.needsUpdate = true
   }
 }

@@ -67,9 +67,20 @@ const note = (i: number) => 330 * 2 ** ((scale[i % 5] + 12 * Math.floor(i / 5)) 
 export const sfx = {
   join: (i: number) => tone({ from: note(i % 10), to: note(i % 10) * 1.3, length: 0.14, type: 'triangle' }),
   leave: () => tone({ from: 480, to: 170, length: 0.2, type: 'triangle', volume: 0.7 }),
-  punch: () => {
-    tone({ from: 190 + Math.random() * 60, to: 55, length: 0.16, type: 'square', volume: 0.5 })
-    noise(0.12, 2600, 0.9)
+  /** Metal on metal: a few high notes that don't quite agree, and a thump. */
+  clang: () => {
+    const pitch = 0.9 + Math.random() * 0.25
+    for (const [from, volume] of [[1480, 0.35], [2210, 0.25], [3170, 0.16]]) {
+      tone({ from: from * pitch, to: from * pitch * 0.97, length: 0.28, type: 'triangle', volume })
+    }
+    tone({ from: 200, to: 55, length: 0.13, type: 'square', volume: 0.4 })
+    noise(0.09, 4200, 0.7)
+  },
+  arrow: () => tone({ from: 1300, to: 380, length: 0.16, volume: 0.35 }),
+  bugle: () => {
+    ;[392, 523, 659, 523, 784].forEach((from, i) =>
+      tone({ from, length: i === 4 ? 0.45 : 0.13, type: 'sawtooth', volume: 0.28, delay: i * 0.12 }),
+    )
   },
   charge: () => tone({ from: 160, to: 420, length: 0.35, type: 'sawtooth', volume: 0.3 }),
   giant: () => {

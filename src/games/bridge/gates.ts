@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import type { Locale } from '../../locale'
-import { BlobMeshes, type Pose } from './blobs'
-import { merge, paint } from './geometry'
+import { FigureMeshes, type Pose } from './figures'
+import { skins } from './gear'
+import { goblinParts, merge, paint } from './geometry'
 import type { Op, Side } from './level'
 
 export const LANE_X = 1.85
@@ -154,7 +155,7 @@ function formation(n: number, x: number, z: number, perRow: number, gapX: number
 }
 
 export interface Poses {
-  grumps: Pose[]
+  goblins: Pose[]
   friends: Pose[]
 }
 
@@ -184,7 +185,7 @@ export class Obstacle {
     locale: Locale,
   ) {
     const look = op.kind === 'double' ? 'number' : op.look
-    this.isFight = look === 'grumps' || look === 'boss'
+    this.isFight = look === 'goblins' || look === 'boss'
     this.isCage = look === 'cage'
     this.boss = look === 'boss'
     this.reach = this.boss ? 1.9 : this.isFight ? 1.3 : this.isCage ? 1.5 : 0.1
@@ -237,7 +238,7 @@ export class Obstacle {
     this.pop = 0.001
   }
 
-  /** Grumps run at the crowd. Returns true the moment they set off. */
+  /** goblins run at the crowd. Returns true the moment they set off. */
   charge(dt: number): boolean {
     if (this.used) return false
     const step = 3.5 * dt
@@ -278,7 +279,7 @@ export class Obstacle {
     this.bodies.shift()
   }
 
-  update(dt: number, wiggle: number, poses: Poses) {
+  update(dt: number, wiggle: number, poses: Poses, splash: (x: number, z: number) => void) {
     if (this.pop > 0) this.pop += dt * 3
     if (this.sheet) {
       if (this.pop > 0) {
@@ -306,6 +307,7 @@ export class Obstacle {
         b.y += b.vy * dt
         b.z += b.vz * dt
         b.vy -= 20 * dt
+        if (b.y < -3.1 && b.y - b.vy * dt >= -3.1) splash(b.x, b.z)
         if (b.y < -8) continue
       }
       const pace = this.charging ? 2.4 : 1
@@ -319,9 +321,15 @@ export class Obstacle {
         yaw: 0,
         pitch: b.flying ? b.time * 11 : this.charging ? 0.25 : 0,
         roll: b.flying ? b.time * 8 : Math.sin(b.time * 3 + b.phase) * 0.08,
+        legs: b.flying ? Math.sin(b.time * 30) * 0.8 : this.charging ? Math.sin(b.time * 14 + b.phase) * 0.9 : 0,
+        // goblins shake their clubs. Friends wave for help.
+        arm: this.isCage
+          ? -0.4 + Math.sin(b.time * 9 + b.phase) * 0.4
+          : Math.sin(b.time * (this.charging ? 12 : 4) + b.phase) * 0.55 - 0.2,
+        skin: this.isCage ? skins[Math.round(b.phase / 1.7) % skins.length] : GOBLIN_SKIN,
         giant: this.boss,
       }
-      ;(this.isCage ? poses.friends : poses.grumps).push(pose)
+      ;(this.isCage ? poses.friends : poses.goblins).push(pose)
     }
   }
 
@@ -331,4 +339,6 @@ export class Obstacle {
   }
 }
 
-export const makeGrumpMeshes = () => new BlobMeshes(90, { one: '#8b5cf6', giant: '#5b2fc9' }, true)
+export const GOBLIN_SKIN = '#74c94f'
+export const goblinColors = { one: '#7446b8', giant: '#a3324f' }
+export const makeGoblinMeshes = () => new FigureMeshes(60, goblinParts(), goblinColors)

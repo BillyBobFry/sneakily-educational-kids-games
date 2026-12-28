@@ -41,11 +41,15 @@ Mistakes have funny, low-stakes consequences that make a child want another go a
 
 A child who mostly understands should mostly win. One mistake should never lose a level by itself. Games wait for the player to decide rather than running out the clock.
 
-### 6. Cartoon violence is welcome
+### 6. A world to play in
 
-Punching, bonking, smashing and walloping are fun, and we encourage them. Keep it slapstick: comic "POW!"s and characters flying off bridges, not blood or realistic weapons.
+Give children a scenario to role play, such as leading an army of knights to storm a goblin castle. Abstract shapes and faceless crowds are less inviting. It doesn't need one identifiable main character, only a situation they can imagine being part of.
 
-### 7. Free and safe
+### 7. Cartoon violence is welcome, but no guns
+
+Sword fights, arrows, bonking and smashing are fun, and we encourage them. Medieval and fantasy weapons are fine. **No guns, in any game.** Keep it slapstick: comic "CLANG!"s and characters flying off bridges, not blood or realism.
+
+### 8. Free and safe
 
 - No ads.
 - Completely free and open source.
@@ -108,13 +112,14 @@ We take inspiration from the mechanics of games children enjoy, but use our own 
 
 #### 1. Bridge army
 
-Run a crowd across a bridge, choosing gates that grow or shrink it, then smash into the enemy at the end.
+Lead an army of knights across a bridge, choosing gates that grow or shrink it, then storm the goblin castle at the end.
 
-- **Status:** first prototype built, with the working title Bridge Bunch.
+- **Status:** first prototype built, with the working title Knight Bridge.
 - **Teaches:** adding, subtracting, doubling and comparing amounts.
 - **Why it fits:** the numbers are visible. Choosing `+5` makes five more soldiers appear.
-- **Tens and ones:** ten little ones join up to become a giant, so the crowd always shows its own place value.
-- **Fighting:** Grumps charge at the crowd between gates, block lanes, and guard caged friends worth rescuing. Each Grump knocks out one of the crowd, so every fight is a subtraction the player can see.
+- **Tens and ones:** ten knights join up to become a giant, so the army always shows its own place value.
+- **Fighting:** goblins charge at the army between gates, block lanes, and guard caged knights worth rescuing. Each goblin knocks out one knight, so every fight is a subtraction the player can see.
+- **Rewards:** winning earns new swords and helmets, which get sillier over time. Players can also choose their knights' colours and the captain's face.
 - **No rush:** the crowd waits at each pair of gates until the player picks a side.
 - **Controls:** a swipe counts by its direction, wherever it starts. Tapping a side and the arrow keys also work.
 - **No giveaways:** helpful and unhelpful gates look the same, because colour-coding them would replace the maths.
@@ -173,5 +178,4 @@ We avoid designing a platform for many games before one game is fun.
 ## Open questions
 
 1. **Licence:** AGPL is the current preference over MIT. Neither prevents someone from republishing the games with ads, but AGPL requires them to share their source.
-2. **Theme:** what do our first players love most: smashing, collecting, building or being silly?
-3. **Child-facing name:** the repository name gives away the "sneaky" part. Should the site be called something else?
+2. **Child-facing name:** the repository name gives away the "sneaky" part. Should the site be called something else?

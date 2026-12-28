@@ -2,7 +2,7 @@ import type { Op } from '../games/bridge/level'
 
 const sayOp = (op: Op): string => {
   if (op.kind === 'double') return 'double'
-  if (op.look === 'grumps' || op.look === 'boss') return `fight ${op.n}`
+  if (op.look === 'goblins' || op.look === 'boss') return `fight ${op.n} ${op.n === 1 ? 'goblin' : 'goblins'}`
   if (op.look === 'cage') return `rescue ${op.n}`
   return op.kind === 'add' ? `add ${op.n}` : `take away ${op.n}`
 }
@@ -11,20 +11,23 @@ export const enGB = {
   lang: 'en-GB',
   gate: { double: 'double' },
   /** Comic-book words for fights. Short, easy to sound out, and fun to shout. */
-  pow: ['POW!', 'BONK!', 'BAM!', 'BIFF!', 'SPLAT!', 'ZAP!'],
+  pow: ['CLANG!', 'BASH!', 'POW!', 'CLASH!', 'BONK!', 'WHACK!'],
   bridge: {
-    title: 'Bridge Bunch',
+    title: 'Knight Bridge',
     play: 'Play',
     next: 'Next castle',
     retry: 'Try again',
     home: 'Home',
-    hat: 'Change hat',
+    colour: 'Change colour',
+    skin: 'Change face',
+    helmet: 'Change helmet',
+    sword: 'Change sword',
     soundOn: 'Turn sound on',
     soundOff: 'Turn sound off',
     castleNeeds: (n: number) => `The castle needs ${n}`,
     level: (n: number) => `Castle ${n}`,
     won: 'You did it!',
-    newHat: 'New hat!',
+    reward: { helmet: 'New helmet!', sword: 'New sword!' },
     missing: (n: number) => `${n} more needed!`,
     starsLabel: (n: number) => `${n} out of 3 stars`,
   },
@@ -33,7 +36,7 @@ export const enGB = {
     giant: 'Ten! Giant!',
     lanes: (lanes: Op[][]) =>
       `${lanes.map((lane) => lane.map(sayOp).join(', then ')).join('. Or, ')}?`,
-    goal: (n: number) => `Get ${n} to break the castle!`,
+    goal: (n: number) => `Get ${n} knights to break the castle!`,
     won: ['Hooray!', 'Smashing!', 'Castle crushed!', 'Brilliant!'],
     missing: (n: number) => `So close! ${n} more needed.`,
   },
@@ -44,7 +47,7 @@ export const enGB = {
     automatic: 'Automatic (adjusts as they play)',
     voice: 'Spoken help',
     about:
-      'Your child picks the gate that gives them the biggest crowd. Ten little ones join up to make a giant, so 23 looks like two giants and three little ones. In a fight, each Grump knocks out one of the crowd.',
+      'Your child leads an army of knights, picking the gate that makes it biggest. Ten knights join up to make a giant, so 23 looks like two giants and three knights. In a fight, each goblin knocks out one knight.',
     privacy: 'No ads, no accounts, no tracking. Progress is saved only on this device.',
     reset: 'Start again from the beginning',
     resetConfirm: 'Tap again to delete all progress',

@@ -6,7 +6,7 @@ The thinking behind the project is in the [product specification](docs/product-s
 
 ## Games
 
-- **Bridge Bunch** (prototype): lead your crowd through the best gates, fight off the Grumps, then knock down the castle. Covers Year 1 adding, taking away and doubling.
+- **Knight Bridge** (prototype): lead your knights through the best gates, fight off the goblins, then storm the castle. Covers Year 1 adding, taking away and doubling.
 
 ## Running it
 
@@ -25,5 +25,5 @@ npm run build    # creates a static site in dist/
 | --- | --- |
 | `src/curriculum/` | What is taught, in what order. Add a curriculum here and it appears in the settings. |
 | `src/locale/` | All words, written and spoken |
-| `src/games/bridge/level.ts` | The rules and level generator for Bridge Bunch, with tests beside it |
-| `src/games/bridge/` | The rest of Bridge Bunch: graphics, movement and screens |
+| `src/games/bridge/level.ts` | The rules and level generator for Knight Bridge, with tests beside it |
+| `src/games/bridge/` | The rest of Knight Bridge: graphics, movement and screens |

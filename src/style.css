@@ -144,8 +144,8 @@ h1, .result h2 {
 h1 { font-size: clamp(64px, 21vw, 104px); line-height: 0.82; }
 h1 span { display: block; }
 h1 span:last-child { color: var(--sun); }
-.actions { position: relative; }
-.actions #hat { position: absolute; right: calc(100% + 24px); top: calc(50% - 28px); }
+.actions { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.wardrobe { display: flex; gap: 14px; }
 .actions button { pointer-events: auto; }
 
 .result {
@@ -222,6 +222,7 @@ dialog button { min-height: 50px; border-radius: 25px; }
   .big { width: 84px; height: 84px; padding: 20px; }
   .count { font-size: 48px; }
   .actions { position: absolute; right: max(28px, env(safe-area-inset-right)); bottom: 24px; }
+  .wardrobe { display: grid; grid-template-columns: repeat(2, auto); }
   .result { inset: 60px 0 0 54%; justify-content: center; padding: 0 16px 10px; }
   .result h2 { font-size: 44px; }
   .star { width: 60px; height: 60px; }
