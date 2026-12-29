@@ -15,7 +15,7 @@ export const england: Curriculum = {
     {
       id: 'year-1',
       label: 'Year 1',
-      steps: [
+      numbers: [
         {
           id: 'y1-compare',
           label: 'Comparing and adding, up to 15',
@@ -83,6 +83,7 @@ export const england: Curriculum = {
           maxFight: 6,
         },
       ],
+      words: [{ id: 'y1-first-letter', label: 'Changing the first letter (bat, cat)', change: 'first' }],
     },
   ],
 }

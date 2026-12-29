@@ -1,3 +1,4 @@
+import type { LevelGroup } from './curriculum'
 import { settings } from './settings'
 import type { Saved } from './storage'
 
@@ -14,11 +15,6 @@ export interface LevelProgress {
 }
 
 export const firstLevel: LevelProgress = { curriculum: 'england', skill: 0, reached: 0, fixedStep: null }
-
-export interface LevelGroup {
-  label: string
-  levels: { id: string; label: string }[]
-}
 
 export type Levels = ReturnType<typeof createLevels>
 

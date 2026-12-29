@@ -1,8 +1,11 @@
 import * as THREE from 'three'
 import type { Locale } from '../../locale'
-import type { Figure } from './art/figure'
-import { UNIFORM, type LineUp, type Pack } from './art/pack'
-import { colours, skins } from './gear'
+import type { Figure } from '../../world/figure'
+import type { Art, LineUp } from '../../world/art'
+import { UNIFORM } from './gear'
+import { colours, skins } from '../../world/looks'
+import { drawBadge } from '../../world/badge'
+import { dressBrute, dressFoe } from '../../world/skeletons'
 import type { Op, Side } from './level'
 
 export const LANE_X = 1.85
@@ -103,7 +106,7 @@ function label(op: Op, locale: Locale) {
   g.textAlign = 'center'
   g.textBaseline = 'alphabetic'
   if (op.kind === 'double') {
-    chunky(g, locale.gate.double, w / 2, 170, 132, 420)
+    chunky(g, locale.bridge.gate.double, w / 2, 170, 132, 420)
     dots(g, 1, 118, 282)
     dots(g, 2, 366, 282)
     for (const [style, width] of [
@@ -135,44 +138,6 @@ function label(op: Op, locale: Locale) {
   texture.anisotropy = 8
   textures.set(key, texture)
   return texture
-}
-
-/** A number on a round shield that floats over bosses and cages. */
-export function drawBadge(canvas: HTMLCanvasElement, text: string) {
-  const size = (canvas.width = canvas.height = 256)
-  const g = canvas.getContext('2d')!
-  const disc = (r: number, fill: string | CanvasGradient) => {
-    g.beginPath()
-    g.arc(size / 2, size / 2, r, 0, Math.PI * 2)
-    g.fillStyle = fill
-    g.fill()
-  }
-  const metal = g.createLinearGradient(0, 0, 0, size)
-  metal.addColorStop(0, '#ffe58a')
-  metal.addColorStop(0.5, '#f2ab1d')
-  metal.addColorStop(1, '#a85c08')
-  disc(124, '#2a1640')
-  disc(116, metal)
-  disc(94, '#2a1640')
-  const face = g.createRadialGradient(108, 90, 10, 128, 128, 100)
-  face.addColorStop(0, '#7a4fd6')
-  face.addColorStop(1, '#40248c')
-  disc(89, face)
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 8
-    g.beginPath()
-    g.arc(size / 2 + Math.cos(a) * 105, size / 2 + Math.sin(a) * 105, 6, 0, Math.PI * 2)
-    g.fillStyle = '#fff3c4'
-    g.fill()
-  }
-  g.font = `800 ${text.length > 2 ? 104 : 136}px "Baloo 2", sans-serif`
-  g.textAlign = 'center'
-  g.lineJoin = 'round'
-  g.lineWidth = 16
-  g.strokeStyle = '#2a1640'
-  g.strokeText(text, size / 2, 178, 170)
-  g.fillStyle = '#ffffff'
-  g.fillText(text, size / 2, 174, 170)
 }
 
 function badge(text: string) {
@@ -267,7 +232,7 @@ export class Obstacle {
     side: Side | null,
     public z: number,
     locale: Locale,
-    pack: Pack,
+    art: Art,
     team: number,
   ) {
     const look = op.kind === 'double' ? 'number' : op.look
@@ -280,14 +245,14 @@ export class Obstacle {
     this.left = n
 
     if (this.boss) {
-      this.bodies = formation(1, () => dressBrute(pack), this.x, z, 1, 0, 0)
+      this.bodies = formation(1, () => dressBrute(art), this.x, z, 1, 0, 0)
       this.addSign(String(n), 3.7)
       return
     }
     if (this.isFight) {
       this.bodies = formation(
         n,
-        (i) => dressFoe(pack, i),
+        (i) => dressFoe(art, i),
         this.x,
         z,
         n <= 4 && side !== null ? 2 : 3,
@@ -298,24 +263,24 @@ export class Obstacle {
     }
     if (this.isCage) {
       const friend = (i: number) => {
-        const f = pack.figure('knight', ...UNIFORM, `helmet${i % 3 === 1 ? 0 : 99}`)
+        const f = art.figure('knight', ...UNIFORM, `helmet${i % 3 === 1 ? 0 : 99}`)
         f.team.set(colours[team % colours.length])
         f.skin.set(skins[i % skins.length])
         return f.play('cheer', { speed: 0.9 + (i % 3) * 0.15 })
       }
       this.bodies = formation(n, friend, this.x, z + (n > 5 ? 0.4 : 0), 5, 0.5, 0.75)
-      this.box = pack.props.one('cage')
+      this.box = art.props.one('cage')
       this.box.position.set(this.x, 0, z)
       this.group.add(this.box)
       this.addSign(`+${n}`, 2.5)
       return
     }
     for (const s of [-1, 1]) {
-      const p = pack.props.one('post')
+      const p = art.props.one('post')
       p.position.set(this.x + s * 1.5, 0, z)
       this.group.add(p)
     }
-    const beam = pack.props.one('beam')
+    const beam = art.props.one('beam')
     beam.position.set(this.x, 0, z)
     this.group.add(beam)
     this.sheet = new THREE.Mesh(
@@ -438,25 +403,4 @@ export class Obstacle {
     this.sheet?.material.dispose()
     this.sign?.material.dispose()
   }
-}
-
-/** No two in a gang look quite the same. */
-export function dressFoe(pack: Pack, i: number) {
-  const hats = pack.choices('foe', 'helmet')
-  const clubs = pack.choices('foe', 'club')
-  const f = pack.figure('foe', `club${(i * 5 + 1) % Math.max(1, clubs)}`)
-  const hat = (i * 7 + 2) % (hats + 2)
-  if (hat < hats) f.wearing.add(`helmet${hat}`)
-  if (i % 3 === 1) f.wearing.add('shield0')
-  f.team.set(['#8c4fd0', '#c2447a', '#5a62c9'][i % 3])
-  f.skin.set(pack.foeSkins[i % pack.foeSkins.length])
-  return f.play('idle')
-}
-
-export function dressBrute(pack: Pack, king = false) {
-  const f = pack.figure('brute', king ? 'crown' : 'helmet0', king ? 'club1' : 'club0')
-  if (king) f.wearing.add('cape')
-  f.team.set(king ? '#c81e4a' : '#6b3fb0')
-  f.skin.set(pack.bruteSkin)
-  return f.play('idle')
 }

@@ -13,48 +13,60 @@ export interface Spot {
 
 const dummy = new THREE.Object3D()
 
-/** The scenery, by name: bridge pieces, islands, the castle and so on. */
-export class Props {
-  readonly material: THREE.MeshStandardMaterial
-  private shapes = new Map<string, THREE.BufferGeometry>()
+interface Look {
+  roughness: number
+  /** How much light catches the edges. */
+  rim: number
+}
 
-  constructor(gltf: GLTF, map: THREE.Texture, finish: { roughness: number; rim: number }) {
-    gltf.scene.updateMatrixWorld(true)
-    gltf.scene.traverse((o) => {
-      if (o instanceof THREE.Mesh) this.shapes.set(o.name, o.geometry.applyMatrix4(o.matrixWorld))
-    })
-    this.material = new THREE.MeshStandardMaterial({
-      map,
-      vertexColors: true,
-      roughness: finish.roughness,
-      metalness: 0,
-    })
-    this.material.onBeforeCompile = (shader) => {
-      shader.uniforms.rimColor = rimColor
-      shader.fragmentShader = shader.fragmentShader
-        .replace('void main() {', 'uniform vec3 rimColor;\nvoid main() {')
-        // Fire and lit windows shine by themselves.
-        .replace(
-          '#include <emissivemap_fragment>',
-          `
+interface Shape {
+  geometry: THREE.BufferGeometry
+  material: THREE.MeshStandardMaterial
+}
+
+function paint({ roughness, rim }: Look, map?: THREE.Texture) {
+  const material = new THREE.MeshStandardMaterial({ map: map ?? null, vertexColors: true, roughness, metalness: 0 })
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.rimColor = rimColor
+    shader.uniforms.rimPower = { value: rim }
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', 'uniform vec3 rimColor;\nuniform float rimPower;\nvoid main() {')
+      // Fire and lit windows shine by themselves.
+      .replace(
+        '#include <emissivemap_fragment>',
+        `
           #ifdef USE_COLOR_ALPHA
             totalEmissiveRadiance += diffuseColor.rgb * (1.0 - vColor.a) * 1.5;
           #endif`,
-        )
-        .replace(
-          '#include <opaque_fragment>',
-          `
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
           {
             float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 4.0);
-            outgoingLight += rimColor * diffuseColor.rgb * edge * ${finish.rim.toFixed(2)};
+            outgoingLight += rimColor * diffuseColor.rgb * edge * rimPower;
           }
           #include <opaque_fragment>`,
-        )
-    }
+      )
   }
+  return material
+}
 
-  add(name: string, shape: THREE.BufferGeometry) {
-    this.shapes.set(name, shape)
+/** Everything that isn't a character, by name: bridge pieces, trees, a cat and so on. */
+export class Props {
+  private shapes = new Map<string, Shape>()
+  private materials = new Map<string, THREE.MeshStandardMaterial>()
+
+  /** Adds every model in a file. Those that look alike share a material, so they draw faster. */
+  add(gltf: GLTF, look: Look, map?: THREE.Texture) {
+    const key = `${map?.uuid} ${look.roughness} ${look.rim}`
+    const material = this.materials.get(key) ?? paint(look, map)
+    this.materials.set(key, material)
+    gltf.scene.updateMatrixWorld(true)
+    gltf.scene.traverse((o) => {
+      if (o instanceof THREE.Mesh)
+        this.shapes.set(o.name, { geometry: o.geometry.applyMatrix4(o.matrixWorld), material })
+    })
   }
 
   has(name: string) {
@@ -63,13 +75,14 @@ export class Props {
 
   shape(name: string) {
     const shape = this.shapes.get(name)
-    if (!shape) throw new Error(`This art pack has no ${name}`)
+    if (!shape) throw new Error(`This game didn't load anything called ${name}`)
     return shape
   }
 
   /** One copy, which can be moved about. */
   one(name: string) {
-    const mesh = new THREE.Mesh(this.shape(name), this.material)
+    const { geometry, material } = this.shape(name)
+    const mesh = new THREE.Mesh(geometry, material)
     mesh.castShadow = mesh.receiveShadow = true
     return mesh
   }
@@ -94,7 +107,8 @@ export class Props {
 
   /** Many copies that stay put, all in one draw call. */
   many(name: string, spots: Spot[], { shadow = true } = {}) {
-    const mesh = new THREE.InstancedMesh(this.shape(name), this.material, Math.max(1, spots.length))
+    const { geometry, material } = this.shape(name)
+    const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, spots.length))
     mesh.count = spots.length
     spots.forEach(({ x, y = 0, z, scale = 1, turn = 0 }, i) => {
       dummy.position.set(x, y, z)

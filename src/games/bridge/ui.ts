@@ -5,10 +5,12 @@ import { roundButton, setSwatch } from '../../ui/buttons'
 import { dialogIsOpen } from '../../ui/dialog'
 import { el } from '../../ui/dom'
 import { icon, type IconName } from '../../ui/icons'
-import { loadPack } from './art/pack'
+import { loadArt } from '../../world/art'
+import { colours, skins } from '../../world/looks'
+import { run } from '../../world/stage'
 import './bridge.css'
 import { BridgeGame, type Phase, type Result } from './game'
-import { colours, owned, skins } from './gear'
+import { owned } from './gear'
 import { bridge } from './info'
 import { levels, progress, save } from './progress'
 
@@ -99,8 +101,10 @@ export async function startBridge(root: HTMLElement) {
 
   // Behind the loading screen, in case this browser can't draw in 3D.
   const game: BridgeGame = await shell.load(async () => makeGame())
-  const pack = await shell.load(loadPack)
-  game.usePack(pack)
+  const art = await shell.load((loading) =>
+    loadArt({ characters: ['knight', 'foe', 'brute'], scenery: ['bridge', 'tools'] }, loading),
+  )
+  game.useArt(art)
   // Building everything for the first frame takes a moment, so do it behind the loading screen.
   game.render()
   shell.loaded()
@@ -171,27 +175,7 @@ export async function startBridge(root: HTMLElement) {
     if (e.key === 'ArrowRight' || e.key === 'd') game.choose(1)
   })
 
-  // ---- Main loop ----
-
-  let last = performance.now()
-  let slow = 0
-  const frame = (now: number) => {
-    const elapsed = (now - last) / 1000
-    last = now
-    // Ignore long gaps, which are usually the tab being in the background.
-    if (elapsed < 0.25) {
-      slow = elapsed > 1 / 40 ? slow + 1 : Math.max(0, slow - 1)
-      if (slow > 45) {
-        slow = 0
-        game.lowerQuality()
-      }
-    }
-    const dt = Math.min(elapsed, 0.05)
-    game.update(dt)
-    game.render()
-    requestAnimationFrame(frame)
-  }
-  requestAnimationFrame(frame)
+  run(game)
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) hush()

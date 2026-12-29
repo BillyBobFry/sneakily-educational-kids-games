@@ -10,7 +10,8 @@ export type SkillId =
   | 'add-then-take' // +6 then −3, or +2?
   | 'double-or-add' // double, or +4? (depends on how many you have)
 
-export interface DifficultyStep {
+/** One level of a game about numbers. */
+export interface NumberStep {
   id: string
   /** Shown to grown-ups only. */
   label: string
@@ -29,10 +30,23 @@ export interface DifficultyStep {
   maxFight: number
 }
 
+/** Which letter of a word changes. */
+export type LetterPlace = 'first' | 'last' | 'middle'
+
+/** One level of a game about words. The words themselves belong to the locale. */
+export interface WordStep {
+  id: string
+  /** Shown to grown-ups only. */
+  label: string
+  change: LetterPlace
+}
+
+/** A year at school. Each subject has steps of its own, from easiest to hardest, and any game can use them. */
 export interface Stage {
   id: string
   label: string
-  steps: DifficultyStep[]
+  numbers: NumberStep[]
+  words: WordStep[]
 }
 
 export interface Curriculum {

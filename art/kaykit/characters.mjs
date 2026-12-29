@@ -3,15 +3,17 @@
  * reads: one skinned mesh for each part, only the bones that move something,
  * and vertex colours that say which areas can be recoloured.
  *
- *   node art/kaykit/characters.mjs <folder holding the KayKit repositories>
+ *   node art/kaykit/characters.mjs <folder holding the KayKit repositories> [names]
+ *
+ * Give names, such as `mage`, to make only those characters.
  */
 import { NodeIO } from '@gltf-transform/core'
 import { prune, resample } from '@gltf-transform/functions'
 import sharp from 'sharp'
 import * as THREE from 'three'
 
-const source = process.argv[2]
-const out = new URL('../../public/art/kaykit/', import.meta.url).pathname
+const [source, ...only] = process.argv.slice(2)
+const out = new URL('../../public/art/characters/', import.meta.url).pathname
 const adventurers = `${source}/kaykit-character-pack-adventures-1.0/addons/kaykit_character_pack_adventures/Characters/gltf/`
 const skeletons = `${source}/kaykit-character-pack-skeletons-1.0/addons/kaykit_character_pack_skeletons/Characters/gltf/`
 const io = new NodeIO()
@@ -30,6 +32,17 @@ const knightCells = {
   '3,1': [0, 0, 1, 0],
   '1,1': [0, 0, 1, 0],
 }
+const mageCells = {
+  '0,0': [0, 1, 0, 0],
+  '7,2': [0, 1, 0, 0],
+  '0,1': [1, 0, 0, 0],
+  '1,1': [1, 0, 0, 0],
+  '7,1': [1, 0, 0, 0],
+  '3,0': [0, 0, 1, 0],
+  '4,0': [0, 0, 1, 0],
+  '3,1': [0, 0, 1, 0],
+  '6,2': [0, 0, 0, 0.7],
+}
 const skeletonCells = {
   '5,0': [1, 0, 0, 0],
   '2,2': [1, 0, 0, 0],
@@ -37,7 +50,8 @@ const skeletonCells = {
   '7,3': [0, 0, 0, 1],
 }
 
-async function character({ file, name, cells, parts, clips, cape, bow }) {
+async function character({ file, name, cells, parts, clips, cape, bow, repaint = {} }) {
+  if (only.length && !only.includes(name)) return
   const doc = await io.read(file)
   const root = doc.getRoot()
   const buffer = root.listBuffers()[0]
@@ -69,7 +83,12 @@ async function character({ file, name, cells, parts, clips, cape, bow }) {
   const skins = doc.createSkin('skin')
   joints.forEach((j) => skins.addJoint(j))
   const inverse = new Float32Array(joints.length * 16)
-  world.forEach((m, i) => m.clone().invert().toArray(inverse, i * 16))
+  world.forEach((m, i) =>
+    m
+      .clone()
+      .invert()
+      .toArray(inverse, i * 16),
+  )
   skins.setInverseBindMatrices(doc.createAccessor().setType('MAT4').setArray(inverse).setBuffer(buffer))
 
   const old = skin.listJoints()
@@ -80,7 +99,13 @@ async function character({ file, name, cells, parts, clips, cape, bow }) {
   })
 
   for (const [part, names] of Object.entries(parts)) {
-    const position = [], normal = [], uv = [], color = [], jointIds = [], weights = [], index = []
+    const position = [],
+      normal = [],
+      uv = [],
+      color = [],
+      jointIds = [],
+      weights = [],
+      index = []
     for (const nodeName of names) {
       const node = nodes.get(nodeName)
       if (!node) throw new Error(`${file} has no ${nodeName}`)
@@ -94,7 +119,7 @@ async function character({ file, name, cells, parts, clips, cape, bow }) {
         for (let i = 0; i < p.getAttribute('POSITION').getCount(); i++) {
           v.fromArray(get('POSITION', i)).applyMatrix4(matrix)
           position.push(v.x, v.y, v.z)
-          const y = v.y
+          const height = v.y
           v.fromArray(get('NORMAL', i)).applyMatrix3(turn).normalize()
           normal.push(v.x, v.y, v.z)
           const [s, t] = get('TEXCOORD_0', i)
@@ -102,7 +127,7 @@ async function character({ file, name, cells, parts, clips, cape, bow }) {
           color.push(...(cells[`${Math.floor(s * 8)},${Math.floor(t * 4)}`] ?? [0, 0, 0, 0]))
           if (node.getExtras().chain) {
             const first = joints.length - CAPE_JOINTS
-            const down = Math.max(0, (new THREE.Vector3().setFromMatrixPosition(world[first]).y - y) / 0.3)
+            const down = Math.max(0, (new THREE.Vector3().setFromMatrixPosition(world[first]).y - height) / 0.3)
             const a = Math.min(CAPE_JOINTS - 1, Math.floor(down))
             const b = Math.min(CAPE_JOINTS - 1, a + 1)
             const f = a === b ? 0 : down - a
@@ -122,7 +147,8 @@ async function character({ file, name, cells, parts, clips, cape, bow }) {
       }
     }
     const acc = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer)
-    const primitive = doc.createPrimitive()
+    const primitive = doc
+      .createPrimitive()
       .setMaterial(material)
       .setIndices(acc('SCALAR', new Uint16Array(index)))
       .setAttribute('POSITION', acc('VEC3', new Float32Array(position)))
@@ -151,7 +177,8 @@ async function character({ file, name, cells, parts, clips, cape, bow }) {
       // Bones here only ever turn, apart from the hips, which also move.
       const node = c.getTargetNode()
       const path = c.getTargetPath()
-      const used = path === 'rotation' ? joints.includes(node) : path === 'translation' && /root|hips/.test(node?.getName())
+      const used =
+        path === 'rotation' ? joints.includes(node) : path === 'translation' && /root|hips/.test(node?.getName())
       if (to && used) continue
       c.getSampler()?.dispose()
       c.dispose()
@@ -161,7 +188,14 @@ async function character({ file, name, cells, parts, clips, cape, bow }) {
   if (bow) archery(doc, joints, buffer)
 
   const texture = root.listTextures()[0]
-  await sharp(texture.getImage()).removeAlpha().resize(512, 512, { kernel: 'nearest' }).webp({ lossless: true }).toFile(`${out}${name}.webp`)
+  // Colours the player can change are painted over in pale shades first.
+  const patches = Object.entries(repaint).map(([cell, [light, dark]]) => {
+    const [column, row] = cell.split(',').map(Number)
+    const svg = `<svg width="64" height="128"><linearGradient id="g" x2="0" y2="1"><stop stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></linearGradient><rect width="64" height="128" fill="url(#g)"/></svg>`
+    return { input: Buffer.from(svg), left: column * 64, top: row * 128 }
+  })
+  const sheet = await sharp(texture.getImage()).removeAlpha().resize(512, 512, { kernel: 'nearest' }).png().toBuffer()
+  await sharp(sheet).composite(patches).removeAlpha().webp({ lossless: true }).toFile(`${out}${name}.webp`)
   texture.dispose()
   await doc.transform(resample(), prune({ keepLeaves: true, keepAttributes: true }))
   await io.write(`${out}${name}.glb`, doc)
@@ -218,9 +252,15 @@ function archery(doc, joints, buffer) {
     const a = doc.createAnimation(name)
     const input = doc.createAccessor().setType('SCALAR').setArray(new Float32Array(times)).setBuffer(buffer)
     joints.forEach((j, i) => {
-      const values = doc.createAccessor().setType('VEC4').setArray(new Float32Array(poses.flatMap((p) => p[i]))).setBuffer(buffer)
+      const values = doc
+        .createAccessor()
+        .setType('VEC4')
+        .setArray(new Float32Array(poses.flatMap((p) => p[i])))
+        .setBuffer(buffer)
       const sampler = doc.createAnimationSampler().setInput(input).setOutput(values).setInterpolation('LINEAR')
-      a.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(j).setTargetPath('rotation').setSampler(sampler))
+      a.addSampler(sampler).addChannel(
+        doc.createAnimationChannel().setTargetNode(j).setTargetPath('rotation').setSampler(sampler),
+      )
     })
   }
   clip('aim', [0, 0.4, 0.8], [pose(1, 0), pose(1, 0.03), pose(1, 0)])
@@ -255,6 +295,36 @@ await character({
     block: 'Blocking',
   },
 })
+await character({
+  file: `${adventurers}Mage.glb`,
+  name: 'mage',
+  cells: mageCells,
+  cape: 'Mage_Cape',
+  repaint: {
+    '0,1': ['#ffffff', '#6f6f86'],
+    '1,1': ['#ffffff', '#6f6f86'],
+    '7,1': ['#a9a9bb', '#4d4d60'],
+    '6,2': ['#f6ff9a', '#25d0a0'],
+  },
+  parts: {
+    body: ['Mage_Body', 'Mage_Head', 'Mage_ArmLeft', 'Mage_ArmRight', 'Mage_LegLeft', 'Mage_LegRight'],
+    hat: ['Mage_Hat'],
+    cape: ['Mage_Cape'],
+    staff: ['2H_Staff'],
+  },
+  clips: {
+    idle: 'Idle',
+    walk: 'Walking_A',
+    run: 'Running_A',
+    think: 'Unarmed_Idle',
+    cast: 'Spellcast_Shoot',
+    raise: 'Spellcast_Raise',
+    cheer: 'Cheer',
+    hit: 'Hit_A',
+    dazed: 'Sit_Floor_Idle',
+    air: 'Jump_Idle',
+  },
+})
 const foeClips = {
   idle: '2H_Melee_Idle',
   bored: 'Unarmed_Idle',
@@ -270,7 +340,9 @@ await character({
   name: 'foe',
   cells: skeletonCells,
   parts: {
-    body: ['ArmLeft', 'ArmRight', 'Body', 'Cloak', 'Eyes', 'Head', 'Jaw', 'LegLeft', 'LegRight'].map((n) => `Skeleton_Minion_${n}`),
+    body: ['ArmLeft', 'ArmRight', 'Body', 'Cloak', 'Eyes', 'Head', 'Jaw', 'LegLeft', 'LegRight'].map(
+      (n) => `Skeleton_Minion_${n}`,
+    ),
   },
   clips: foeClips,
 })
@@ -279,7 +351,9 @@ await character({
   name: 'brute',
   cells: skeletonCells,
   parts: {
-    body: ['ArmLeft', 'ArmRight', 'Body', 'Cloak', 'Eyes', 'Head', 'Jaw', 'LegLeft', 'LegRight'].map((n) => `Skeleton_Warrior_${n}`),
+    body: ['ArmLeft', 'ArmRight', 'Body', 'Cloak', 'Eyes', 'Head', 'Jaw', 'LegLeft', 'LegRight'].map(
+      (n) => `Skeleton_Warrior_${n}`,
+    ),
     helmet0: ['Skeleton_Warrior_Helmet'],
   },
   clips: foeClips,

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import type { Props } from './art/props'
-import { PUFF, RING, SPARK, Sprites } from './art/sprites'
+import type { Props } from './props'
+import { PUFF, RING, SPARK, Sprites } from './sprites'
 
 interface Bit {
   x: number
@@ -102,7 +102,8 @@ export class Effects {
   private nextPow = 0
 
   constructor(words: string[], props: Props) {
-    this.arrowMesh = new THREE.InstancedMesh(props.shape('arrow'), props.material, 30)
+    const arrow = props.shape('arrow')
+    this.arrowMesh = new THREE.InstancedMesh(arrow.geometry, arrow.material, 30)
     this.arrowMesh.castShadow = true
     this.group.add(this.sprites.mesh)
     this.words = words.map((word, i) =>

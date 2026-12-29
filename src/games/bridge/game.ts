@@ -1,14 +1,18 @@
 import * as THREE from 'three'
 import { hush, sfx, speak } from '../../audio'
+import { seeded } from '../../random'
 import { words } from '../../settings'
+import { colours } from '../../world/looks'
+import { Outdoors } from '../../world/outdoors'
+import { Stage } from '../../world/stage'
 import { Castle } from './castle'
 import { Crowd } from './crowd'
-import { Effects } from './effects'
-import type { Figure } from './art/figure'
-import type { LineUp, Pack } from './art/pack'
+import { Effects } from '../../world/effects'
+import type { Figure } from '../../world/figure'
+import { emptyLineUp, type Art } from '../../world/art'
 import { LANE_X, Obstacle, waveBanners } from './gates'
-import { colours, rewards, type Reward } from './gear'
-import { applyOp, makeLevel, seeded, stars, type Level, type Op, type Side } from './level'
+import { rewards, type Reward } from './gear'
+import { applyOp, makeLevel, stars, type Level, type Op, type Side } from './level'
 import { currentStep, levels, progress, save } from './progress'
 import { Scenery } from './scenery'
 
@@ -66,14 +70,13 @@ export class BridgeGame {
   /** A swipe made on the way out of a lane, saved for the next gates. */
   private nextChoice: Side | null = null
 
-  private renderer: THREE.WebGLRenderer
-  private scene = new THREE.Scene()
-  private camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400)
+  readonly stage: Stage
   private crowd!: Crowd
   private castle!: Castle
   private effects!: Effects
+  private outdoors!: Outdoors
   private scenery!: Scenery
-  private pack!: Pack
+  private art!: Art
   private track = new THREE.Group()
   private rows: RowView[] = []
   private steps: Step[] = []
@@ -86,40 +89,32 @@ export class BridgeGame {
   private inFlight = 0
   private sent = 0
   private fails = 0
-  private shake = 0
   private countDepth = 0
-  private cameraPosition = new THREE.Vector3()
-  private cameraTarget = new THREE.Vector3()
-  private wantPosition = new THREE.Vector3()
-  private wantTarget = new THREE.Vector3()
-  private projected = new THREE.Vector3()
-  private lineUp: LineUp = { knight: [], foe: [], brute: [] }
+  private lineUp = emptyLineUp()
   private step = 0
   private footstep = 0
-  private calm = matchMedia('(prefers-reduced-motion: reduce)')
 
   constructor(
-    private canvas: HTMLCanvasElement,
+    canvas: HTMLCanvasElement,
     private events: GameEvents,
   ) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-    this.renderer.shadowMap.enabled = true
-    this.renderer.toneMapping = THREE.NeutralToneMapping
-    this.renderer.toneMappingExposure = 1.05
-    this.resize()
-    addEventListener('resize', () => this.resize())
+    this.stage = new Stage(canvas, (aspect) => {
+      // Always fit the width of the bridge, however narrow the screen.
+      const fit = 2 * Math.atan(0.33 / aspect) * THREE.MathUtils.RAD2DEG
+      return Math.max(44, Math.min(82, fit))
+    })
   }
 
-  /** Dresses the whole game in one set of art, and goes to the title screen. */
-  usePack(pack: Pack) {
-    this.scenery?.dispose()
-    this.scene.clear()
-    this.pack = pack
-    this.scenery = new Scenery(this.scene, this.renderer, pack)
-    this.effects = new Effects(this.locale.pow, pack.props)
-    this.crowd = new Crowd(pack)
-    this.castle = new Castle(pack)
-    this.scene.add(this.track, pack.group, this.castle.group, this.effects.group)
+  /** Fills the world with its art, and goes to the title screen. */
+  useArt(art: Art) {
+    const { scene, renderer } = this.stage
+    this.art = art
+    this.outdoors = new Outdoors(scene, renderer, art)
+    this.scenery = new Scenery(this.outdoors, art)
+    this.effects = new Effects(this.locale.pow, art.props)
+    this.crowd = new Crowd(art)
+    this.castle = new Castle(art)
+    scene.add(this.track, art.group, this.castle.group, this.effects.group)
     this.crowd.onGiant = (x, y, z) => {
       this.effects.burst(x, y, z, 26, 5)
       this.effects.dust(x, 0, z, 16, 1.8)
@@ -131,16 +126,15 @@ export class BridgeGame {
     this.dress()
     this.toTitle()
     this.placeCamera(0)
-    this.cameraPosition.copy(this.wantPosition)
-    this.cameraTarget.copy(this.wantTarget)
+    this.stage.cut()
   }
 
   get helmets() {
-    return this.pack.helmets
+    return this.art.choices('knight', 'helmet')
   }
 
   get swords() {
-    return this.pack.swords
+    return this.art.choices('knight', 'sword')
   }
 
   get locale() {
@@ -173,7 +167,7 @@ export class BridgeGame {
     }
     sfx.bugle()
     this.setPhase('run')
-    speak(this.locale.say.goal(this.level.castle))
+    speak(this.locale.bridge.say.goal(this.level.castle))
     this.lastSpoken = this.time
   }
 
@@ -232,7 +226,7 @@ export class BridgeGame {
         lane.map((op, i) => {
           // A single gate stands in the middle, opposite a pair.
           const offset = lane.length < longest ? CHAIN_GAP / 2 : i * CHAIN_GAP
-          return new Obstacle(op, side as Side, first - offset, this.locale, this.pack, progress.colour)
+          return new Obstacle(op, side as Side, first - offset, this.locale, this.art, progress.colour)
         }),
       ) as [Obstacle[], Obstacle[]]
       const gang = ambush
@@ -241,14 +235,14 @@ export class BridgeGame {
             null,
             exit - 12,
             this.locale,
-            this.pack,
+            this.art,
             progress.colour,
           )
         : null
       const view: RowView = { ops: lanes, entry, exit, obstacles, ambush: gang }
       this.everything(view).forEach((o) => this.track.add(o.group))
       const posts = Array.from({ length: Math.ceil(entry - exit) }, (_, i) => ({ x: 0, z: entry - i }))
-      this.track.add(...this.pack.props.strung('divider', posts))
+      this.track.add(...this.art.props.strung('divider', posts))
       return view
     })
     this.castleZ = z - 8
@@ -285,13 +279,12 @@ export class BridgeGame {
     if (this.phase === 'attack') this.attack(dt)
 
     this.step = dt
-    this.lineUp.knight.length = this.lineUp.foe.length = this.lineUp.brute.length = 0
+    for (const list of Object.values(this.lineUp)) list.length = 0
     this.crowd.update(dt)
     this.castle.update(dt, this.lineUp)
     this.effects.update(dt)
     this.kickUpDust(dt)
     waveBanners(this.time)
-    this.shake = Math.max(0, this.shake - dt)
 
     const wiggle = this.waited > 0 ? Math.sin(this.time * 6) : 0
     this.rows.forEach((row, i) =>
@@ -381,7 +374,7 @@ export class BridgeGame {
     if (waiting !== this.waited > 0) this.events.waiting(waiting)
     this.waited = waiting ? this.waited + dt : 0
     if (row && this.waited > 2.2 && this.time - this.lastSpoken > 8) {
-      speak(this.locale.say.lanes(row.ops))
+      speak(this.locale.bridge.say.lanes(row.ops))
       this.lastSpoken = this.time
     }
   }
@@ -418,7 +411,7 @@ export class BridgeGame {
     } else {
       this.crowd.removeOne()
     }
-    if (step.total !== undefined) speak(this.locale.say.count(step.total))
+    if (step.total !== undefined) speak(this.locale.bridge.say.count(step.total))
   }
 
   private punch(at: Obstacle, target: { x: number; y: number; z: number }) {
@@ -428,7 +421,7 @@ export class BridgeGame {
     this.effects.slash(target.x, target.y + 0.7, target.z + 0.5, final ? 3 : 2.2)
     this.effects.pow(target.x, target.y + 1.3, target.z + 0.3, final ? 2.7 : 1.9)
     this.effects.burst(target.x, target.y + 0.6, target.z, final ? 16 : 5, final ? 6 : 4)
-    this.shake = Math.max(this.shake, final ? 0.3 : 0.12)
+    this.stage.shake(final ? 0.3 : 0.12)
   }
 
   private attack(dt: number) {
@@ -455,7 +448,7 @@ export class BridgeGame {
           if (worth === 10 || Math.random() < 0.4) {
             this.effects.pow(target.x, target.y + 1, target.z + 0.6, worth === 10 ? 4 : 2.2)
           }
-          this.shake = worth === 10 ? 0.4 : Math.max(this.shake, 0.1)
+          this.stage.shake(worth === 10 ? 0.4 : 0.1)
         },
         shoot,
       )
@@ -483,7 +476,7 @@ export class BridgeGame {
     this.crowd.finish('cheer')
     sfx.win()
     for (const x of [-4, 0, 4]) this.effects.burst(x, 3, this.castleZ + 4, 50, 9)
-    const lines = this.locale.say.won
+    const lines = this.locale.bridge.say.won
     const cheer = lines[wins % lines.length]
     const { bridge, shell } = this.locale
     const news = [
@@ -501,7 +494,7 @@ export class BridgeGame {
     this.crowd.finish('dizzy')
     sfx.raspberry()
     setTimeout(() => {
-      if (this.phase === 'lost') speak(this.locale.say.missing(missing))
+      if (this.phase === 'lost') speak(this.locale.bridge.say.missing(missing))
     }, 700)
     this.setPhase('lost', { stars: 0, missing, reward: undefined, levelUp: false })
   }
@@ -509,85 +502,54 @@ export class BridgeGame {
   // ---- Drawing ----
 
   private placeCamera(dt: number) {
+    const { stage } = this
     const { x, z } = this.crowd
-    const portrait = this.camera.aspect < 1
+    const { upright } = stage
     if (this.phase === 'title') {
       // In front of the crowd, so you can see their faces.
-      this.wantPosition.set(Math.sin(this.time * 0.25) * 1.2, 1.9, portrait ? -8.2 : -6.8)
-      this.wantTarget.set(0, portrait ? 0.75 : 0.9, 0)
+      stage.look([Math.sin(this.time * 0.25) * 1.2, 1.9, upright ? -8.2 : -6.8], [0, upright ? 0.75 : 0.9, 0])
     } else if (this.phase === 'run') {
-      this.wantPosition.set(x * 0.3, 7.6, z + 9.8)
-      this.wantTarget.set(x * 0.3, 0.6, z - 6)
+      stage.look([x * 0.3, 7.6, z + 9.8], [x * 0.3, 0.6, z - 6])
     } else {
       // Afterwards, look lower so that the result panel sits below the action.
       const over = this.phase !== 'attack'
-      // Phones held sideways have the panel on the right instead.
-      const beside = over && innerHeight <= 520 && !portrait
-      this.wantPosition.set(beside ? 6 : 0, portrait ? 6.4 : 5.2, this.castleZ + (portrait ? 20 : 17))
-      this.wantTarget.set(
-        beside ? 6 : 0,
-        (portrait ? 1.7 : 2.5) - (over && !beside ? (portrait ? 2.7 : 1.8) : 0),
-        this.castleZ,
+      const beside = over && stage.sideways ? 6 : 0
+      const lower = over && !beside ? (upright ? 2.7 : 1.8) : 0
+      stage.look(
+        [beside, upright ? 6.4 : 5.2, this.castleZ + (upright ? 20 : 17)],
+        [beside, (upright ? 1.7 : 2.5) - lower, this.castleZ],
       )
     }
-    const k = 1 - Math.exp(-(this.phase === 'run' ? 5 : 2.6) * dt)
-    this.cameraPosition.lerp(this.wantPosition, k)
-    this.cameraTarget.lerp(this.wantTarget, k)
-    this.camera.position.copy(this.cameraPosition)
-    if (this.shake > 0 && !this.calm.matches) {
-      this.camera.position.x += Math.sin(this.time * 70) * this.shake * 0.35
-      this.camera.position.y += Math.cos(this.time * 60) * this.shake * 0.35
-    }
-    this.camera.lookAt(this.cameraTarget)
+    stage.update(dt, this.phase === 'run' ? 5 : 2.6)
   }
 
   render() {
+    const { stage } = this
     // People far down the bridge are only a few pixels tall, so save the effort.
-    const near = (f: Figure) => this.camera.position.z - f.z < FAR
+    const near = (f: Figure) => stage.camera.position.z - f.z < FAR
     const { knight, foe, brute } = this.lineUp
-    this.pack.draw({ knight: knight.filter(near), foe: foe.filter(near), brute: brute.filter(near) })
-    this.effects.draw(this.camera)
-    this.scenery.update(this.time, this.cameraPosition, this.cameraTarget)
-    this.renderer.render(this.scene, this.camera)
+    this.art.draw({
+      ...this.lineUp,
+      knight: knight.filter(near),
+      foe: foe.filter(near),
+      brute: brute.filter(near),
+    })
+    this.effects.draw(stage.camera)
+    this.outdoors.update(this.time, stage.from, stage.to)
+    stage.render()
 
     if (this.phase === 'run') {
       // The number follows behind, so it never hides what's coming.
       this.countDepth += (this.crowd.depth - this.countDepth) * 0.2
-      this.projected.set(this.crowd.x, 0, this.crowd.z + this.countDepth + 0.5).project(this.camera)
-      const { clientWidth, clientHeight } = this.canvas
+      const { x, y } = stage.onPage(this.crowd.x, 0, this.crowd.z + this.countDepth + 0.5)
       this.events.count(
         // Members mid-way through becoming a giant still count.
         this.crowd.count + this.crowd.members.filter((m) => m.mode === 'merge').length,
-        ((this.projected.x + 1) / 2) * clientWidth,
-        Math.min(((1 - this.projected.y) / 2) * clientHeight, clientHeight - 62),
+        x,
+        Math.min(y, innerHeight - 62),
       )
     } else {
       this.events.count(null, 0, 0)
     }
-  }
-
-  private pixelRatio = Math.min(devicePixelRatio, 2)
-
-  /** Trades sharpness for smoothness on slower phones. */
-  lowerQuality() {
-    if (this.pixelRatio > 1) {
-      this.pixelRatio = Math.max(1, this.pixelRatio - 0.5)
-      this.resize()
-    } else if (this.renderer.shadowMap.enabled) {
-      this.renderer.shadowMap.enabled = false
-      this.scenery.sun.castShadow = false
-    }
-  }
-
-  private resize() {
-    const w = innerWidth
-    const h = innerHeight
-    this.renderer.setPixelRatio(this.pixelRatio)
-    this.renderer.setSize(w, h, false)
-    this.camera.aspect = w / h
-    // Always fit the width of the bridge, however narrow the screen.
-    const fit = 2 * Math.atan(0.33 / this.camera.aspect) * THREE.MathUtils.RAD2DEG
-    this.camera.fov = Math.max(44, Math.min(82, fit))
-    this.camera.updateProjectionMatrix()
   }
 }

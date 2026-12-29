@@ -8,12 +8,12 @@ import {
   biggestNumeralResult,
   makeLevel,
   oneMistakeResults,
-  seeded,
   stars,
 } from './level'
+import { seeded } from '../../random'
 
 for (const curriculum of curricula) {
-  for (const step of allSteps(curriculum)) {
+  for (const step of allSteps(curriculum, 'numbers')) {
     describe(`${curriculum.id}: ${step.label}`, () => {
       const levels = Array.from({ length: 200 }, (_, seed) => makeLevel(step, seeded(seed)))
 

@@ -1,7 +1,11 @@
 import { sfx } from '../../audio'
-import type { Figure } from './art/figure'
-import { UNIFORM, type LineUp, type Pack } from './art/pack'
-import { colours, skins } from './gear'
+import type { Figure } from '../../world/figure'
+import type { Art, LineUp } from '../../world/art'
+import { colours, skins } from '../../world/looks'
+import { UNIFORM } from './gear'
+
+/** How long after the start of a chop the sword lands, in seconds. */
+const strike = 0.5
 
 export const GIANT_SCALE = 1.95
 const TEN = 10
@@ -67,7 +71,7 @@ export class Crowd {
 
   private merging = 0
 
-  constructor(private pack: Pack) {}
+  constructor(private art: Art) {}
 
   reset(count: number, z: number) {
     this.members = []
@@ -95,17 +99,17 @@ export class Crowd {
   /** Puts on whatever this knight should be wearing right now. */
   private equip(m: Member) {
     const { figure } = m
-    const { look, pack } = this
+    const { look, art } = this
+    const helmet = look.helmet % art.choices('knight', 'helmet')
+    const sword = look.sword % art.choices('knight', 'sword')
     const hero = m === this.hero
     figure.team.set(colours[look.colour % colours.length])
     figure.gold = m.giant
     if (hero) figure.skin.set(skins[look.skin % skins.length])
     figure.wearing.clear()
-    for (const part of [...UNIFORM, `helmet${look.helmet % pack.helmets}`, `crest${look.helmet % pack.helmets}`])
-      figure.wearing.add(part)
+    for (const part of [...UNIFORM, `helmet${helmet}`, `crest${helmet}`]) figure.wearing.add(part)
     if (hero) figure.wearing.add('banner')
-    for (const part of m.archer ? ['bow', 'quiver'] : [`sword${look.sword % pack.swords}`, 'shield0'])
-      figure.wearing.add(part)
+    for (const part of m.archer ? ['bow', 'quiver'] : [`sword${sword}`, 'shield0']) figure.wearing.add(part)
   }
 
   /** A group photo for the title screen, with the hero at the front. */
@@ -157,7 +161,7 @@ export class Crowd {
   }
 
   private spawn(giant: boolean, x: number, z: number): Member {
-    const figure = this.pack.figure('knight')
+    const figure = this.art.figure('knight')
     figure.skin.set(skins[Math.floor(Math.random() * skins.length)])
     const m: Member = {
       giant,
@@ -403,7 +407,6 @@ export class Crowd {
 
   /** Chooses what each knight is doing, and adds them all to the line-up. */
   draw(lineUp: LineUp, dt: number) {
-    const { strike } = this.pack
     for (const m of this.members) {
       const f = m.figure
       const local = m.mode === 'run' || m.mode === 'merge'

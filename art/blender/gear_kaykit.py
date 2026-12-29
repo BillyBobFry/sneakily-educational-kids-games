@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import gear
 from toy import *
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/art/kaykit/")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/art/")
 TEAM, SKIN, METAL, GLOW = (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)
 PLAIN = (0, 0, 0, 0)
 
@@ -88,18 +88,26 @@ def finish(parts, name, masked=True):
     return whole
 
 
-def export(path):
+def export(path, prefix):
+    """Saves everything whose name starts with `prefix`, leaving that part of the name out."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in bpy.data.objects:
+        if o.name.startswith(prefix):
+            o.name = o.data.name = o.name[len(prefix):]
+            o.select_set(True)
     bpy.ops.export_scene.gltf(
-        filepath=path, export_format="GLB", export_yup=True, export_apply=True, export_animations=False,
+        filepath=path, use_selection=True, export_format="GLB", export_yup=True, export_apply=True, export_animations=False,
         export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_materials="PLACEHOLDER", export_texcoords=True, export_normals=True,
     )
+    # Blender adds numbers to names already in use, so clear these out for the next file.
+    bpy.ops.object.delete()
 
 
 def repaint(name, cells):
     """Writes new gradients into the spare cells of a character's colour sheet."""
     from PIL import Image
 
-    path = f"{OUT}{name}.webp"
+    path = f"{OUT}characters/{name}.webp"
     image = Image.open(path).convert("RGB")
     size = image.width // 8
     rgb = lambda h: [int(h[i:i + 2], 16) for i in (1, 3, 5)]
@@ -177,11 +185,14 @@ def main():
         "gold": ((5, 2), PLAIN), "black": ((3, 0), PLAIN), "team": ((3, 2), PLAIN),
     }
     m = palette(world, cols=16)
-    finish(gear.cage(m, False), "prop__cage__x", masked=False)
-    finish(gear.beam(m, False), "prop__beam__x", masked=False)
+    finish(gear.cage(m, False), "prop__cage", masked=False)
+    finish(gear.beam(m, False), "prop__beam", masked=False)
     arrow = gear.arrow(m, False, loc=(0, 0.5, 0), turn=(90, 0, 0), size=1.0)
-    finish(arrow, "prop__arrow__x", masked=False)
-    export(OUT + "gear.glb")
+    finish(arrow, "prop__arrow", masked=False)
+    # Each character's equipment is a file of its own, so a game only loads what it needs.
+    for who in ("knight", "foe", "brute"):
+        export(f"{OUT}characters/{who}-gear.glb", f"{who}__")
+    export(f"{OUT}scenery/tools.glb", "prop__")
     repaint("knight", paint_knight)
     # Skeletons keep their glowing eyes, which are in the last cell.
     keep = {k: c for k, c in paint_knight.items() if k in ((0, 3), (1, 3), (4, 3))}

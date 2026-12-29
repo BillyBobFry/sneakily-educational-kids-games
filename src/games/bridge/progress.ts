@@ -1,4 +1,4 @@
-import { allSteps, getCurriculum } from '../../curriculum'
+import { allSteps, getCurriculum, levelGroups } from '../../curriculum'
 import { createLevels, firstLevel } from '../../levels'
 import { settings } from '../../settings'
 import { saved } from '../../storage'
@@ -20,11 +20,9 @@ const store = saved('bridge-bunch', {
 export const progress = store.data
 export const save = store.save
 
-export const levels = createLevels(store, (curriculum) =>
-  getCurriculum(curriculum).stages.map(({ label, steps }) => ({ label, levels: steps })),
-)
+export const levels = createLevels(store, (curriculum) => levelGroups(curriculum, 'numbers'))
 
-export const currentStep = () => allSteps(getCurriculum(settings.data.curriculum))[levels.current()]
+export const currentStep = () => allSteps(getCurriculum(settings.data.curriculum), 'numbers')[levels.current()]
 
 export function resetProgress() {
   save({ ...firstLevel, curriculum: settings.data.curriculum, wins: 0, helmet: 0, sword: 0 })

@@ -15,6 +15,7 @@ You need [Node.js](https://nodejs.org) 22 or later.
 ```sh
 npm install
 npm run dev      # also prints an address for phones on the same Wi-Fi
+npm run lint     # and `npm run format` to tidy up
 npm test
 npm run build    # creates a static site in dist/
 ```
@@ -32,13 +33,13 @@ The site is hosted on [Vercel](https://vercel.com), set up by [`vercel.json`](ve
 | `src/ui/` | The UI Kit: every button, dialog and icon. See them all at `/ui-kit.html` |
 | `src/shell/` | The screens around every game: title, top bar, result, levels and grown-ups' settings |
 | `src/home/` | The front page, for choosing a game |
-| `src/games/index.ts` | The list of games. [How to add one](docs/design/ui-kit.md#adding-a-game) |
-| `src/games/bridge/level.ts` | The rules and level generator for Knight Bridge, with tests beside it |
-| `src/games/bridge/art/` | Loading and drawing characters and scenery |
-| `src/games/bridge/` | The rest of Knight Bridge: movement, effects and controls |
-| `art/blender/` | Python scripts that model our own swords, helmets, shields and other equipment |
+| `src/world/` | The 3D parts any game can use: characters, scenery, sky, sea and effects |
+| `src/games/` | The games, each in a folder of its own |
+| `art/blender/` | Python scripts that model our own objects and equipment |
 | `art/kaykit/` | Scripts that prepare the KayKit characters and build the scenery |
 | `public/art/` | What those scripts produce |
+
+[Building a game](docs/building-a-game.md) explains how these fit together, and how to add a game.
 
 ## Art
 
@@ -48,7 +49,7 @@ The finished models are in the repository, so you only need this to change them.
 
 ```sh
 node art/kaykit/characters.mjs path/to/folder
-node art/kaykit/world.mjs path/to/folder
+node art/kaykit/bridge.mjs path/to/folder
 python art/blender/gear_kaykit.py     # after characters.mjs
 node art/slim.mjs                     # last: makes the models smaller to download
 ```
@@ -58,7 +59,7 @@ node art/slim.mjs                     # last: makes the models smaller to downlo
 | What | Licence |
 | --- | --- |
 | Code | [GNU AGPL](LICENSE), version 3 or later |
-| Our equipment models (`public/art/kaykit/gear.glb`) | [Creative Commons BY-SA 4.0](art/LICENSE-CC-BY-SA-4.0.txt) |
+| Our own models (`*-gear.glb`, `scenery/tools.glb` and `things/` in `public/art/`) | [Creative Commons BY-SA 4.0](art/LICENSE-CC-BY-SA-4.0.txt) |
 | KayKit characters and scenery (everything else in `public/art/`) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/), free for any use |
 
 Copyright © 2026 BillyBobFry. In short, you can use, change and share all of this, but if you share or host a changed version you must make its source available under the same terms.

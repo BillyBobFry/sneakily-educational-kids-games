@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { sfx } from '../../audio'
-import type { Figure } from './art/figure'
-import type { LineUp, Pack } from './art/pack'
-import { drawBadge, dressBrute } from './gates'
+import type { Figure } from '../../world/figure'
+import type { LineUp, Art } from '../../world/art'
+import { drawBadge } from '../../world/badge'
+import { dressBrute } from '../../world/skeletons'
 
 const PER_ROW = 5
 const W = 1.08
@@ -51,14 +52,15 @@ export class Castle {
   private dust = 0
   remaining = 0
 
-  constructor(pack: Pack) {
-    this.bricks = new THREE.InstancedMesh(pack.props.shape('blockA'), pack.props.material, 60)
+  constructor(art: Art) {
+    const block = art.props.shape('blockA')
+    this.bricks = new THREE.InstancedMesh(block.geometry, block.material, 60)
     this.bricks.frustumCulled = false
     this.bricks.castShadow = true
     this.bricks.receiveShadow = true
-    this.walls = pack.props.one('castle')
-    this.keep = pack.props.one('keep')
-    this.king = dressBrute(pack, true)
+    this.walls = art.props.one('castle')
+    this.keep = art.props.one('keep')
+    this.king = dressBrute(art, true)
 
     this.pole = new THREE.Mesh(
       new THREE.CylinderGeometry(0.08, 0.1, 5, 8).translate(0, 2.5, 0),

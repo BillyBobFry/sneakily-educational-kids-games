@@ -1,0 +1,69 @@
+# Building a game
+
+How the project is laid out so that each new game is mostly new ideas, not new plumbing.
+
+What a game should be like is in the [product specification](product-spec.md) and the [UX principles](design/ux-principles.md).
+
+## What goes where
+
+| Folder | What it holds | What it may use |
+| --- | --- | --- |
+| `src/ui/` | The [UI Kit](design/ui-kit.md): single controls | Nothing else in the project |
+| `src/shell/` | The screens around every game | The kit, settings, levels, sound and words |
+| `src/world/` | The 3D parts any game can use | Nothing about any game, screen or word |
+| `src/curriculum/` | What is taught, in what order, by subject | Nothing else |
+| `src/locale/<language>/` | Every word, with a file for each game | Types from games |
+| `src/games/<name>/` | One game | Everything above, but **never another game** |
+
+`npm run lint` checks these rules. When two games need the same thing, move it to `src/world/`, `src/shell/` or `src/ui/`. Don't copy it, and don't import it from the other game.
+
+## What's in `src/world/`
+
+| File | What it does |
+| --- | --- |
+| `art.ts` | The catalogue of all the art. A game names what it needs, and only that is downloaded. |
+| `stage.ts` | The canvas, camera, sharpness on slow phones, and the loop that runs the game |
+| `outdoors.ts` | Sky, sun, sea, foam and clouds, in several colour themes |
+| `figure.ts` | One character: where it is, what it wears and what it's doing |
+| `props.ts` | Things that aren't characters, one at a time or by the hundred |
+| `effects.ts` | Confetti, dust, splashes, sparks and comic-book bangs |
+| `skeletons.ts`, `looks.ts`, `badge.ts` | The skeletons' costumes, the player's choices of colour and face, and a number on a shield |
+
+## Adding a game
+
+1. **Words:** add `src/locale/en-GB/<name>.ts`, and list it in the `index.ts` beside it.
+2. **Levels:** use the steps in `src/curriculum/` for the game's subject. Add to them if the game teaches something new.
+3. **Progress:** in `src/games/<name>/progress.ts`, use `saved` and `createLevels`. Give it a storage key of its own, and never change that key.
+4. **Description:** in `info.ts`, give its address, picture, name, levels and how to reset it. The front page loads this, so it must not import the game itself.
+5. **List it** in `src/games/index.ts`. It then appears on the front page and in the grown-ups' settings.
+6. **Page:** add `<id>.html`, copied from `knight-bridge.html`. The build finds it by itself.
+7. **Rules:** put them in a file with no graphics, with tests beside it.
+8. **The game:** build it on the shell and the world:
+
+```ts
+const shell = createShell(root, { game, goalIcon, loadingIcon, extras, toTitle, play, next, retry })
+shell.world.append(canvas) // the game draws here
+
+const art = await shell.load((loading) => loadArt({ characters: ['foe'], scenery: ['tools'], things: ['cat'] }, loading))
+shell.loaded()
+run(game) // calls game.update and game.render for every frame
+
+shell.showTitle()
+shell.showPlaying()
+shell.setGoal('12', 'The castle needs 12')
+shell.showResult({ won, heading, stars, picture, levelUp })
+```
+
+`extras` are the game's own buttons above Play, made with `roundButton`. After a loss, `picture` shows what was missing (UX-202).
+
+The game decides when to show the result, so that its own ending can finish first. Everything else (levels, settings, sound, focus and keyboard) is the shell's job.
+
+## Adding art
+
+| Folder in `public/art/` | What it holds |
+| --- | --- |
+| `characters/` | Anyone who moves: `<name>.glb`, its colours in `<name>.webp`, and any extra equipment in `<name>-gear.glb` |
+| `scenery/` | Sets of scenery, such as everything for the bridge |
+| `things/` | Single objects, one to a file, such as `cat.glb`. Any game can use them. |
+
+Add characters and scenery to the catalogue in `src/world/art.ts`. Things need no entry. The scripts that make the art are in `art/`, and [README.md](../README.md#art) says how to run them.

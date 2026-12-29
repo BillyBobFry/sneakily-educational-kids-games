@@ -1,4 +1,5 @@
-import type { DifficultyStep, SkillId } from '../../curriculum'
+import type { NumberStep, SkillId } from '../../curriculum'
+import type { Random } from '../../random'
 
 /** Level rules and generation. No graphics in here, so it can all be tested. */
 
@@ -26,20 +27,6 @@ export interface Level {
   castle: number
   /** The most it is possible to arrive with. */
   best: number
-}
-
-export type Random = () => number
-
-/** A small seeded random number generator, so that levels can be repeated. */
-export function seeded(seed: number): Random {
-  let a = seed >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0
-    let t = a
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
 }
 
 export function applyOp(count: number, op: Op): number {
@@ -84,7 +71,7 @@ const add = (n: number, look: Look = 'number'): Op => ({ kind: 'add', n, look })
 const take = (n: number, look: Look = 'number'): Op => ({ kind: 'take', n, look })
 
 /** Makes the two lanes for a skill. `count` is how many a perfect player has here. */
-function makeLanes(skill: SkillId, count: number, step: DifficultyStep, r: Random): [Lane, Lane] {
+function makeLanes(skill: SkillId, count: number, step: NumberStep, r: Random): [Lane, Lane] {
   const max = step.maxChange
   const gang = (n: number) => take(n, n >= 3 && r() < 0.4 ? 'boss' : 'skeletons')
   switch (skill) {
@@ -194,7 +181,7 @@ export const MAX_LUCKY_ROUTES = 0.4
 const LOSING: SkillId[] = ['compare-takes', 'fight-fewer']
 
 /** Mixes the step's skills, with at most one losing row so that crowds mostly grow. */
-function pickSkills(step: DifficultyStep, r: Random): SkillId[] {
+function pickSkills(step: NumberStep, r: Random): SkillId[] {
   const losing = shuffled(
     r,
     step.skills.filter((s) => LOSING.includes(s)),
@@ -205,7 +192,7 @@ function pickSkills(step: DifficultyStep, r: Random): SkillId[] {
   return shuffled(r, picked.slice(0, step.choices))
 }
 
-function tryLevel(step: DifficultyStep, r: Random): Level | null {
+function tryLevel(step: NumberStep, r: Random): Level | null {
   const start = int(r, ...step.start)
   const rows: Row[] = []
   const goodSides: Side[] = []
@@ -247,7 +234,7 @@ function tryLevel(step: DifficultyStep, r: Random): Level | null {
   return null
 }
 
-export function makeLevel(step: DifficultyStep, r: Random): Level {
+export function makeLevel(step: NumberStep, r: Random): Level {
   for (let i = 0; i < 20000; i++) {
     const level = tryLevel(step, r)
     if (level) return level
