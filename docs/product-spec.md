@@ -163,6 +163,7 @@ Your hero has a strength number, and so does each monster in the tower. Beat a w
 
 - **TypeScript and Vite**, built as a static website that also works offline.
 - **Three.js (WebGL)** for games. It suits large 3D crowds and can handle flatter games too, so we need only one engine.
+- **Vercel** for hosting. The site is only static files, so it can move elsewhere if needed.
 - **Ordinary HTML** for menus and text, which helps with translation and accessibility.
 - **CC0 low-poly art packs** for a consistent look without licensing problems, with our own equipment made in Blender. (Agreed: KayKit for the first game.)
 

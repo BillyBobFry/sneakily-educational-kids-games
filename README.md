@@ -21,7 +21,7 @@ npm run build    # creates a static site in dist/
 
 ## Putting it online
 
-Every change to `main` is tested and built by [a GitHub workflow](.github/workflows/site.yml), then goes live on GitHub Pages if everything passes.
+The site is hosted on [Vercel](https://vercel.com), set up by [`vercel.json`](vercel.json). Every change to `main` is tested and built, then goes live if everything passes. Other branches get a preview link of their own.
 
 ## Finding your way around
 

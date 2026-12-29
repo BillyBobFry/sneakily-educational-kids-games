@@ -49,7 +49,7 @@ export const enGB = {
     voice: 'Spoken help',
     about:
       'Your child leads an army of knights, picking the gate that makes it biggest. Ten knights join up to make a giant, so 23 looks like two giants and three knights. In a fight, each skeleton knocks out one knight.',
-    privacy: 'No ads, no accounts, no tracking. Progress is saved only on this device. Like most websites, our host (GitHub) may log visitors’ internet addresses for security.',
+    privacy: 'No ads, no accounts, no tracking. Progress is saved only on this device. Like most websites, our host (Vercel) may log visitors’ internet addresses for security.',
     openSource: 'Free and open source',
     credits: 'Licences and credits',
     reset: 'Start again from the beginning',
