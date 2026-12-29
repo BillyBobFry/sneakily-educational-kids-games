@@ -1,13 +1,12 @@
-import { hush } from '../../audio'
+import { hush, speak } from '../../audio'
 import { words } from '../../settings'
 import { createShell } from '../../shell/shell'
 import { steerWith } from '../../shell/steer'
 import { createWardrobe, upTo } from '../../shell/wardrobe'
-import { bigButton } from '../../ui/buttons'
+import { bigButton, setIconButton } from '../../ui/buttons'
 import { dialogIsOpen } from '../../ui/dialog'
-import { sumBoard } from '../../ui/display'
+import { pointer, sumBoard, sumPicture } from '../../ui/display'
 import { el } from '../../ui/dom'
-import { icon } from '../../ui/icons'
 import { loadArt } from '../../world/art'
 import { colours, skins } from '../../world/looks'
 import { run } from '../../world/stage'
@@ -16,6 +15,12 @@ import { BonesGame, wanted } from './game'
 import { bones } from './info'
 import { owned } from './prizes'
 import { beaten, levels, progress, save } from './progress'
+
+/** What's left, unless one of them is too big for whatever's left by then. */
+const leftBy = (from: number, off: number[]) => {
+  const left = from - off.reduce((sum, n) => sum + n, 0)
+  return left < 0 ? null : left
+}
 
 export async function startBones(root: HTMLElement) {
   const t = words()
@@ -61,13 +66,15 @@ export async function startBones(root: HTMLElement) {
     retry: () => game.next(),
   })
   const canvas = el('canvas')
-  const hint = el('div', { class: 'shell-pull', hidden: true }, icon('hand'))
+  const arrow = pointer()
+  const lesson = sumPicture()
   const sum = sumBoard()
   const call = bigButton({ id: 'call', icon: 'play', label: t.bones.go, onPress: () => game.call() })
   const corner = el('div', { class: 'bones-call', hidden: true }, call)
   sum.element.classList.add('bones-sum')
+  lesson.element.classList.add('bones-sum')
   call.disabled = true
-  shell.world.append(canvas, hint, sum.element, corner)
+  shell.world.append(canvas, sum.element, lesson.element, corner, arrow.element)
 
   // Behind the loading screen, in case this browser can't draw in 3D.
   const game: BonesGame = await shell.load(
@@ -82,12 +89,17 @@ export async function startBones(root: HTMLElement) {
           if (phase !== 'play') sum.set(null)
         },
         goal: (left) => shell.setGoal(String(left), t.bones.goal(left)),
-        ready: (ready) => {
-          call.disabled = !ready
+        big(big) {
+          corner.classList.toggle('away', big === 'away')
+          call.disabled = big === 'off' || big === 'away'
+          if (big === 'faster') setIconButton(call, 'faster', t.bones.faster)
+          else setIconButton(call, 'play', t.bones.go)
         },
         news(news) {
           if (!news) sum.set(null)
           else if (news.kind === 'start') sum.set({ sum: '', total: '', note: t.bones.say.start })
+          else if (news.kind === 'power') sum.set({ sum: t.bones.power, total: '' })
+          else if (news.kind === 'plus') sum.set({ sum: t.bones.plus(news.n), total: String(news.total), look: true })
           else if (news.kind === 'big') sum.set({ sum: '', total: '', note: t.bones.big(news.archer) })
           else {
             const { from, off, left, kind } = news
@@ -151,24 +163,35 @@ export async function startBones(root: HTMLElement) {
     }
   })
 
-  /** In the first round, a hand shows how archers are moved. It only changes its mind between moves. */
-  let turn = 0
-  let nudge = false
-  hint.addEventListener('animationiteration', () => {
-    turn++
-    nudge = game.stuck
-  })
+  /** What the arrow is pointing at. It's only said out loud when it changes. */
+  let shown = ''
   const showHow = () => {
-    if (hint.hidden) nudge = game.stuck
-    const way = game.hint(turn, nudge)
-    hint.hidden = !way
-    if (!way) return
-    const a = game.stage.onPage(way.from.x, way.from.y, way.from.z)
-    const b = game.stage.onPage(way.to.x, way.to.y, way.to.z)
-    hint.style.left = `${a.x}px`
-    hint.style.top = `${a.y}px`
-    hint.style.setProperty('--pull-from', '0px')
-    hint.style.setProperty('--pull-to', `${b.x - a.x}px, ${b.y - a.y}px`)
+    const { guide } = game
+    const taught = game.lesson
+    const off = taught?.archers.filter((n) => n !== null) ?? []
+    lesson.set(
+      taught && {
+        from: taught.foe,
+        off: taught.archers,
+        // Once every place is full. There's nothing to show if an arrow would bounce off.
+        total: off.length === taught.archers.length ? leftBy(taught.foe, off) : null,
+        label: t.bones.lesson(taught.foe, off),
+      },
+    )
+    if (!guide) {
+      arrow.set(null)
+      shown = ''
+      return
+    }
+    const { step, at, archer } = guide
+    const above = ({ x, y, width }: DOMRect) => ({ x: x + width / 2, y: y - 6 })
+    const { x, y } = at ? game.stage.onPage(at.x, at.y, at.z) : above(call.getBoundingClientRect())
+    arrow.set({ x, y, text: step === 'power' ? '' : t.bones.teach[step] })
+    const now = `${step} ${archer ?? ''}`
+    if (now === shown) return
+    shown = now
+    if (step === 'pick') speak(t.bones.say.pick(archer!))
+    else if (step !== 'power') speak(t.bones.say[step])
   }
   run({
     stage: game.stage,

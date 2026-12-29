@@ -91,6 +91,48 @@ export function sumBoard() {
   }
 }
 
+/**
+ * A sum drawn with the same shapes as the numbers in the game: whoever is coming in a circle, and everybody who
+ * takes some off in a shield. An empty shield still needs somebody.
+ */
+export function sumPicture() {
+  const element = el('div', { class: 'ui-sum-picture', role: 'img', hidden: true })
+  return {
+    element,
+    /** `total` is left out until there's something to say. Null puts it away. `label` is the same in words. */
+    set(sum: { from: number; off: (number | null)[]; total: number | null; label: string } | null) {
+      element.hidden = !sum
+      if (!sum) return
+      element.setAttribute('aria-label', sum.label)
+      element.replaceChildren(
+        el('b', { class: 'from' }, String(sum.from)),
+        ...sum.off.flatMap((n) => [
+          '−',
+          el('b', { class: n === null ? 'off empty' : 'off' }, n === null ? '' : String(n)),
+        ]),
+        ...(sum.total === null ? [] : ['=', el('b', { class: 'total' }, String(sum.total))]),
+      )
+    },
+  }
+}
+
+/** A big gold arrow that bounces over whatever to press next, with a word on it. */
+export function pointer() {
+  const word = el('b')
+  const element = el('div', { class: 'ui-pointer', role: 'status', hidden: true }, word, icon('arrow'))
+  return {
+    element,
+    /** Where the tip goes, in pixels. Null puts it away. */
+    set(at: { x: number; y: number; text: string } | null) {
+      element.hidden = !at
+      if (!at) return
+      if (word.textContent !== at.text) word.textContent = at.text
+      element.style.left = `${at.x}px`
+      element.style.top = `${at.y}px`
+    },
+  }
+}
+
 /** A thought bubble with a picture of what somebody needs. */
 export function thought() {
   const image = el('img', { alt: '', width: '256', height: '256', draggable: 'false' })

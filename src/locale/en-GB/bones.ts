@@ -12,12 +12,22 @@ const prizes: Record<PrizeName, string> = {
 export const bones = {
   title: 'Stop the Bones',
   about:
-    'Skeletons with numbers march along a path to your child’s castle. Your child chooses which archers stand beside it. Each archer takes their number off everybody who passes, and a skeleton is only beaten by reaching exactly nothing. An arrow that’s too big bounces off. The archers who beat one gang never beat the next, so there’s always something to work out, and choosing the biggest numbers doesn’t win. The next gang only creeps along until your child is ready.',
+    'Skeletons with numbers march along a path to your child’s castle. Your child chooses which archers stand beside it. Each archer takes their number off everybody who passes, and a skeleton is only beaten by reaching exactly nothing. An arrow that’s too big bounces off. The archers who beat one gang never beat the next, so there’s always something to work out, and choosing the biggest numbers doesn’t win. After each wave, your child picks an archer to make twice as strong. The next gang waits, then creeps along until your child is ready. It speeds up once the right archers are waiting for it.',
   twos: 'Taking away one or two numbers',
   threes: 'Taking away up to three numbers',
   level: (to: number, gangs: boolean) => (gangs ? `Within ${to}, with gangs to plan for` : `Within ${to}`),
   goal: (n: number) => `${n} more to stop`,
   go: 'Go',
+  faster: 'Go faster',
+  /** Over a big arrow that points at what to tap. */
+  teach: { pick: 'Tap!', put: 'Here!', go: 'Go!' },
+  power: 'Power up!',
+  /** Read out by screen readers. */
+  lesson: (from: number, off: number[]) => `Take ${off.length ? off.join(' and ') : 'some'} away from ${from}`,
+  /** How much more somebody would get. */
+  more: (n: number) => `+${n}`,
+  /** Followed by the total. */
+  plus: (n: number) => `${n} + ${n} =`,
   won: ['Bones bonked!', 'Bye bye, king!', 'You did it!'],
   left: (n: number) => `${n} more to bonk!`,
   /** Followed by what's left. */
@@ -29,6 +39,11 @@ export const bones = {
   pow: ['POW!', 'BONK!', 'BASH!', 'ZAP!'],
   say: {
     start: 'Stop the bones!',
+    pick: (n: number) => `Tap number ${n}!`,
+    put: 'Now tap here!',
+    go: 'Now press go!',
+    power: 'Power up! Who will you pick?',
+    plus: (n: number, total: number) => `${n} add ${n} is ${total}! Double power!`,
     sum: (from: number, off: number, left: number) => `${from} take away ${off} is ${left}`,
     prize: (name: PrizeName) => `You won a hat! ${prizes[name]}`,
     left: (n: number) => `${n} more to bonk. Have another go!`,

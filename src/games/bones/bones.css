@@ -21,6 +21,9 @@
   right: max(14px, env(safe-area-inset-right));
   bottom: max(22px, env(safe-area-inset-bottom));
 }
+.bones-call.away {
+  visibility: hidden;
+}
 .bones-call[hidden] {
   display: none;
 }

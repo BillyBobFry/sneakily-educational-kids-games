@@ -1,5 +1,5 @@
-import type { Random } from '../../random'
-import { beats, lineUps, makePlan, Siege, type Level } from './siege'
+import { seeded, type Random } from '../../random'
+import { beats, lineUps, makePlan, Siege, type Level, type Plan } from './siege'
 
 /** Pretend players, who play whole rounds in pretend real time. Only the tests use this. */
 
@@ -9,12 +9,16 @@ export interface Player {
   move: number
   /** Who they want in each place for the gang that's coming, given everybody that could go there. */
   choose: (gang: number[], siege: Siege, random: Random) => number[]
+  /** Who they make stronger. Anybody, if it doesn't say. */
+  strengthen?: (offers: number[]) => number
   /** Never touches anything after the first gang of a wave. */
   lazy?: boolean
   /** Never calls anybody on. */
   dawdles?: boolean
   /** Looks at what's left after the first arrow, and finds the same number for the next place. */
   matches?: boolean
+  /** Tries anybody, waits to see whether the gang runs, and tries somebody else if it doesn't. */
+  guesses?: boolean
 }
 
 const anybody = (siege: Siege, random: Random) => {
@@ -38,16 +42,23 @@ export const players = {
   careful: { think: 8, move: 3, choose: mostly(0.87), dawdles: true },
   learning: { think: 4, move: 2, choose: mostly(0.7) },
   random: { think: 0.5, move: 0.5, choose: (_, siege, random) => anybody(siege, random) },
-  biggest: { think: 0.5, move: 0.5, choose: biggest },
+  biggest: { think: 0.5, move: 0.5, choose: biggest, strengthen: (offers) => Math.max(...offers) },
   lazy: { think: 2, move: 1, choose: mostly(1), lazy: true },
+  guesser: {
+    think: 0.5,
+    move: 0.5,
+    choose: (_, siege, random) => anybody(siege, random),
+    dawdles: true,
+    guesses: true,
+  },
   matcher: { think: 0.3, move: 0.3, choose: (_, siege, random) => anybody(siege, random), matches: true },
 } satisfies Record<string, Player>
 
 const STEP = 0.05
 
 /** Plays a round. No knights left means they lost. */
-export function playRound(level: Level, player: Player, random: Random) {
-  const siege = new Siege(level, makePlan(level, random))
+export function playRound(level: Level, player: Player, random: Random, plan = makePlan(level, random)) {
+  const siege = new Siege(level, plan)
   /** What's still to be done about each gang. */
   let thinking = { gang: -1, time: 0, want: [] as number[] }
   let moving = 0
@@ -66,6 +77,10 @@ export function playRound(level: Level, player: Player, random: Random) {
 
   let seconds = 0
   for (; seconds < 1200 && !siege.over; seconds += STEP) {
+    if (siege.choosing) {
+      const { offers } = siege
+      siege.strengthen(player.strengthen?.(offers) ?? offers[Math.floor(random() * offers.length)])
+    }
     if (!siege.marching) {
       // As long as they like, so this takes no time at all.
       const next = siege.walkers.filter((walker) => walker.gang === siege.walkers[0].gang)
@@ -106,14 +121,29 @@ export function playRound(level: Level, player: Player, random: Random) {
         }
       }
     }
+    const { wait } = siege
     siege.update(STEP)
+    if (player.guesses && siege.marching && siege.wait > wait) {
+      planned.delete(siege.coming!)
+      thinking.gang = -1
+    }
   }
   return { guards: siege.over === 'won' ? siege.guards : 0, seconds }
 }
 
+/** Making a round takes longer than playing one, so everybody plays the same ones. */
+const POOL = 60
+const pools = new Map<Level, Plan[]>()
+const pool = (level: Level) => {
+  const made = pools.get(level) ?? Array.from({ length: POOL }, (_, i) => makePlan(level, seeded(i * 31 + 7)))
+  pools.set(level, made)
+  return made
+}
+
 /** How often a player wins, from 0 to 1. */
 export function winRate(level: Level, player: Player, random: Random, rounds = 150) {
+  const plans = pool(level)
   let wins = 0
-  for (let i = 0; i < rounds; i++) if (playRound(level, player, random).guards > 0) wins++
+  for (let i = 0; i < rounds; i++) if (playRound(level, player, random, plans[i % POOL]).guards > 0) wins++
   return wins / rounds
 }

@@ -24,7 +24,7 @@ This holds at every age and level. Children of the same age read very differentl
 
 **UX-208 Show, don't explain.** Teach a game by letting the player do the first thing, with a moving hint if they wait. No tutorial screens and no paragraphs. Play begins within two taps of opening a game.
 
-**UX-209 Never give the answer away.** The interface treats every choice alike. No colour, size, order, sound or glow may hint at which choice is better, because that would replace the thinking. A nudge is fine once the player has had several seconds to notice for themselves.
+**UX-209 Never give the answer away.** The interface treats every choice alike. No colour, size, order, sound or glow may hint at which choice is better, because that would replace the thinking. A nudge is fine once the player has had several seconds to notice for themselves. So is showing the whole answer for the first turn or two that somebody ever plays, because that teaches how the game works.
 
 ## Kindness
 
@@ -84,7 +84,7 @@ This holds at every age and level. Children of the same age read very differentl
 
 ## Motion
 
-**UX-25 Lively, with a reason.** Bounce, confetti and flying skeletons belong in the game and in rewards. In the shell, motion only shows where to press or what has just changed, and takes under half a second. Only two things may loop: the big button on the title screen, and a hint for a player who has stopped.
+**UX-25 Lively, with a reason.** Bounce, confetti and flying skeletons belong in the game and in rewards. In the shell, motion only shows where to press or what has just changed, and takes under half a second. Only two things may loop: the big button on the title screen, and a hint for a player who has stopped or is being shown how to play.
 
 **UX-26 Reduced motion.** When the device asks for less motion, the shell keeps still and hints slow down. Nothing flashes more than three times a second, ever.
 

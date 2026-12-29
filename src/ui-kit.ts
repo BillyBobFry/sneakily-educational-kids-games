@@ -8,10 +8,12 @@ import { createDialog } from './ui/dialog'
 import {
   banner,
   goalBadge,
+  pointer,
   pictureCard,
   progressBar,
   starRow,
   sumBoard,
+  sumPicture,
   thought,
   wordmark,
   wordTiles,
@@ -69,6 +71,14 @@ const goal = goalBadge('castle')
 goal.set('12', 'The castle needs 12')
 const sum = sumBoard()
 sum.set({ sum: '7 − 5 =', total: '2', note: '2 left!' })
+const pictured = sumPicture()
+pictured.set({ from: 7, off: [3, null], total: null, label: 'Take 3 away from 7' })
+const finished = sumPicture()
+finished.set({ from: 7, off: [3, 4], total: 0, label: 'Take 3 and 4 away from 7' })
+const arrow = pointer()
+arrow.set({ x: 60, y: 120, text: 'Tap!' })
+const pointed = el('div', {}, arrow.element)
+pointed.style.cssText = 'position: relative; width: 120px; height: 120px'
 const bar = progressBar('Loading')
 bar.set(0.6)
 
@@ -160,6 +170,9 @@ document
       wordmark('Knight Bridge'),
       banner('You did it!'),
       sum.element,
+      pictured.element,
+      finished.element,
+      pointed,
     ),
     section(
       'Picture card',

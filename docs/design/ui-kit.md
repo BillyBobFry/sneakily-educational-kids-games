@@ -24,6 +24,8 @@ The screens around a game are in `src/shell/`, which is built from the kit. [Bui
 | `pictureCard` | A game to choose on the front page |
 | `wordTiles` | A short word, with the letter that the player is changing in gold. `madeUp` makes it wobble, with a note that it isn't a real word |
 | `sumBoard` | What the player has just worked out, with how far off it was, on top of a game |
+| `sumPicture` | A sum drawn with the shapes that numbers have in the game, for showing how to play. An empty shield still needs somebody |
+| `pointer` | A big bouncing arrow over what to press next, with a word on it. Only for showing how to play, or for a player who has stopped (UX-25) |
 | `thought` | A picture of what somebody in the game needs |
 | `goalBadge`, `starRow`, `progressBar` | What to aim for, how it went, and loading |
 | `icon` | Every pictogram, from `icons.ts` |

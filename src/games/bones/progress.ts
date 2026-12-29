@@ -11,6 +11,8 @@ const store = saved('stop-the-bones', {
   wins: 0,
   /** How many levels they've had the prize for. */
   beaten: 0,
+  /** Whether they've been shown how to play, all the way to winning. */
+  taught: false,
   /** How the player's archers look. See prizes.ts. */
   colour: 0,
   skin: 0,
@@ -54,5 +56,5 @@ export function won(): { levelUp: boolean; prize?: Prize } {
 }
 
 export function resetProgress() {
-  save({ ...firstLevel, curriculum: settings.data.curriculum, wins: 0, beaten: 0, helmet: 0 })
+  save({ ...firstLevel, curriculum: settings.data.curriculum, wins: 0, beaten: 0, taught: false, helmet: 0 })
 }

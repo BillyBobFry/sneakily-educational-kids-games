@@ -4,6 +4,9 @@
  */
 const paths = {
   play: '<path d="M7 4.6v14.8c0 1 1.1 1.6 2 1.1l11.5-7.4c.8-.5.8-1.7 0-2.2L9 3.5c-.9-.5-2 .1-2 1.1z" fill="currentColor"/>',
+  /** Hurries up something that's already going. */
+  faster:
+    '<path d="M3 5.4v13.2c0 .9 1 1.400 1.700.9l7.300-5.600v4.700c0 .9 1 1.400 1.700.9l8.200-6.600c.6-.5.6-1.300 0-1.800l-8.200-6.600c-.7-.5-1.700 0-1.700.9v4.700L4.700 4.500C4 4 3 4.500 3 5.400z" fill="currentColor"/>',
   retry:
     '<path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5M19.8 3v5h-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
   home: '<path d="M4 11.5 12 4.5l8 7M6.5 10v9h11v-9" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -38,6 +41,9 @@ const paths = {
   skull:
     '<path d="M12 2.500c-5.200 0-9 3.500-9 8.300 0 3 1.500 5 3.500 6.200v3.500c0 .6.400 1 1 1h9c.6 0 1-.4 1-1V17c2-1.200 3.500-3.200 3.500-6.200 0-4.800-3.800-8.300-9-8.300z" fill="currentColor"/><circle cx="8.300" cy="11.500" r="2.300" fill="#2b2140"/><circle cx="15.700" cy="11.500" r="2.300" fill="#2b2140"/><path d="M12 14.500v1.500M10 18.500v3M14 18.500v3" stroke="#2b2140" stroke-width="1.600" stroke-linecap="round"/>',
   bow: '<path d="M7 3c9 1 13 5 14 14" fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round"/><path d="m7 3 14 14" stroke="currentColor" stroke-width="1.300"/><path d="M4 20 18 6M4 20l.5-4M4 20l4-.5M18.500 5.500l-4.500.8 3.700 3.700z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  /** Points down at something to press. */
+  arrow:
+    '<path d="M8.500 2.500h7v9h5L12 21.500 3.500 11.500h5z" fill="currentColor" stroke="#2b2140" stroke-width="2.200" stroke-linejoin="round"/>',
   close: '<path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>',
   newTab:
     '<path d="M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',

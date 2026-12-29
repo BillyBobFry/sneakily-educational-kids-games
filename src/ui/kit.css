@@ -399,12 +399,108 @@ svg {
     scale: 1.35;
   }
 }
+
+/* The same shapes as the numbers in the game, see world/label.ts. */
+.ui-sum-picture {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: max-content;
+  padding: 7px 12px;
+  border-radius: 34px;
+  background: var(--veil-strong);
+  color: var(--paper);
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+.ui-sum-picture[hidden] {
+  display: none;
+}
+.ui-sum-picture b {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding-top: 3px;
+}
+.ui-sum-picture .from {
+  border: 3px solid var(--paper);
+  border-radius: 50%;
+  background: var(--ink);
+}
+.ui-sum-picture .off {
+  border-radius: 6px 6px 50% 50%;
+  background: var(--paper);
+  color: var(--ink);
+}
+.ui-sum-picture .empty {
+  border: 3px dashed var(--paper);
+  background: none;
+}
+.ui-sum-picture .total {
+  color: var(--sun);
+  font-size: 1.4em;
+}
+
+/* Gold means "press this next". The tip is exactly where it's told to be. */
+.ui-pointer {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  translate: -50% -100%;
+  color: var(--sun);
+  pointer-events: none;
+  animation: ui-point 0.8s ease-in-out infinite;
+}
+.ui-pointer[hidden] {
+  display: none;
+}
+.ui-pointer b {
+  color: var(--paper);
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 0.9;
+  white-space: nowrap;
+  -webkit-text-stroke: 9px var(--ink);
+  paint-order: stroke fill;
+}
+.ui-pointer svg {
+  width: 64px;
+  height: 64px;
+}
+@keyframes ui-point {
+  50% {
+    transform: translateY(-14px);
+  }
+}
+
 @media (orientation: landscape) and (max-height: 520px) {
   .ui-sum {
     font-size: 32px;
   }
   .ui-sum.long {
     font-size: 24px;
+  }
+  .ui-pointer b {
+    font-size: 28px;
+  }
+  .ui-pointer svg {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+@media (max-width: 380px), (orientation: landscape) and (max-height: 520px) {
+  .ui-sum-picture {
+    gap: 3px;
+    padding: 5px 9px;
+    font-size: 24px;
+  }
+  .ui-sum-picture b {
+    width: 35px;
+    height: 35px;
   }
 }
 
@@ -708,6 +804,9 @@ svg {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ui-pointer {
+    animation-duration: 3s;
+  }
   .ui-stars .on,
   .ui-pill.up,
   .ui-sum.look b,
