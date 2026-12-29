@@ -1,0 +1,216 @@
+/* The look of every control. See /ui-kit.html for all of them in one place. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+svg { display: block; width: 100%; height: 100%; }
+.ui-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---- Buttons ---- */
+
+.ui-round, .ui-big, .ui-pill, .ui-tile, .ui-text-button {
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+:is(.ui-tile, .ui-text-button, .ui-link, .ui-field select, .ui-check input):focus-visible {
+  outline: 4px solid var(--ink);
+  outline-offset: 3px;
+}
+/* These sit on top of a game, so the ring is white against their own dark edge. */
+:is(.ui-round, .ui-big, .ui-pill):focus-visible { outline: 5px solid var(--paper); }
+.ui-round, .ui-big, .ui-tile { display: grid; place-items: center; flex: none; }
+.ui-round, .ui-big, .ui-pill, .ui-tile { transition: translate 0.08s, box-shadow 0.08s; }
+
+.ui-round {
+  width: var(--target);
+  height: var(--target);
+  padding: 11px;
+  border: var(--edge);
+  border-radius: 50%;
+  background: linear-gradient(var(--paper) 45%, var(--paper-shade));
+  box-shadow: inset 0 3px 0 var(--paper), 0 5px 0 var(--ink);
+}
+.ui-round:active { translate: 0 4px; box-shadow: inset 0 3px 0 var(--paper), 0 1px 0 var(--ink); }
+
+.ui-big {
+  width: 116px;
+  height: 116px;
+  padding: 25px;
+  border: 5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--gold-round);
+  box-shadow: inset 0 5px 0 var(--gold-light), inset 0 -7px 0 var(--gold-dark), 0 9px 0 var(--ink);
+  color: var(--paper);
+}
+.ui-big:active { translate: 0 7px; box-shadow: inset 0 5px 0 var(--gold-light), inset 0 -7px 0 var(--gold-dark), 0 2px 0 var(--ink); }
+.ui-big svg { overflow: visible; filter: drop-shadow(0 3px 0 #a14c00); }
+.ui-big path { stroke: var(--gold-ink); stroke-width: 1.6; paint-order: stroke fill; stroke-linejoin: round; }
+.ui-big path[fill='none'] { stroke: var(--paper); stroke-width: 3.4; }
+
+/* A plain label when it can't be pressed, and a button when it can (UX-58). */
+.ui-pill {
+  padding: 3px 14px 1px;
+  border-radius: 28px;
+  background: var(--veil-strong);
+  color: var(--paper);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.ui-pill:disabled { pointer-events: none; }
+.ui-pill:enabled {
+  min-height: 56px;
+  padding: 3px 22px 1px;
+  border: var(--edge);
+  background: linear-gradient(var(--paper) 45%, var(--paper-shade));
+  box-shadow: inset 0 3px 0 var(--paper), 0 5px 0 var(--ink);
+  color: var(--ink);
+  font-size: 23px;
+}
+.ui-pill:enabled:active { translate: 0 4px; box-shadow: inset 0 3px 0 var(--paper), 0 1px 0 var(--ink); }
+@media (max-width: 350px) { .ui-pill:enabled { padding-inline: 13px; font-size: 20px; } }
+/* It has just gone up. */
+.ui-pill.up { background: var(--gold); animation: ui-pop 0.5s var(--spring); }
+
+.ui-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 12px 0 22px; }
+.ui-tile {
+  height: 84px;
+  padding: 4px 0 0;
+  border: var(--edge);
+  border-radius: 22px;
+  background: linear-gradient(var(--paper) 45%, var(--paper-shade));
+  box-shadow: 0 5px 0 var(--ink);
+  font-size: 42px;
+  font-weight: 800;
+  line-height: 1;
+}
+.ui-tile:enabled:active { translate: 0 4px; box-shadow: 0 1px 0 var(--ink); }
+.ui-tile[aria-current] { background: var(--gold); }
+.ui-tile:disabled { border-color: #2b214033; background: var(--paper-quiet); box-shadow: none; color: var(--line); cursor: default; }
+.ui-tile svg { width: 34px; height: 34px; }
+
+.ui-text-button { min-height: 56px; padding: 8px 20px; border-radius: 28px; }
+.ui-text-button.quiet { background: var(--paper-quiet); }
+.ui-text-button.main { background: var(--sun); font-size: 20px; font-weight: 800; }
+.ui-text-button:active { box-shadow: inset 0 0 0 3px var(--ink); }
+
+/* ---- Words and pictures on top of a game ---- */
+
+.ui-wordmark, .ui-banner {
+  margin: 0;
+  color: var(--paper);
+  font-weight: 800;
+  text-align: center;
+  -webkit-text-stroke: 14px var(--ink);
+  paint-order: stroke fill;
+}
+.ui-banner { font-size: clamp(38px, 11vw, 68px); line-height: 1; }
+.ui-wordmark {
+  font-size: clamp(64px, 21vw, 104px);
+  line-height: 0.82;
+  filter: drop-shadow(0 7px 0 #1b1230) drop-shadow(0 12px 14px #1b123055);
+}
+.ui-wordmark span { position: relative; display: block; rotate: -4deg; }
+/* The outline is on the word itself, with a shaded copy on top. */
+.ui-wordmark span::after {
+  content: attr(data-word);
+  position: absolute;
+  inset: 0;
+  -webkit-text-stroke: 0;
+  color: transparent;
+  background: linear-gradient(#fff 38%, #b9d3ff 82%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.ui-wordmark span:last-child { color: var(--sun); }
+.ui-wordmark span:last-child::after { background-image: linear-gradient(#fff3a0 20%, #ffc21f 55%, #ff8f0f 88%); }
+
+.ui-goal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 20px 0 14px;
+  border: 3px solid var(--sun);
+  border-radius: 28px;
+  background: var(--night);
+  box-shadow: 0 0 0 3px var(--ink), 0 6px 0 3px var(--ink);
+  color: var(--paper);
+  font-size: 36px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.ui-goal svg { width: 32px; color: var(--sun); }
+.ui-goal b { translate: 0 3px; }
+
+.ui-stars { display: flex; justify-content: center; }
+.ui-stars i { width: 76px; height: 76px; color: #2b214066; }
+.ui-stars i:nth-child(2) { translate: 0 -12px; }
+.ui-stars .on {
+  color: var(--sun);
+  filter: drop-shadow(0 4px 0 #c98a00);
+  animation: ui-pop 0.4s calc(0.15s + var(--i) * 0.22s) var(--spring) backwards;
+}
+@keyframes ui-pop { from { transform: scale(0) rotate(-60deg); } }
+
+.ui-progress { width: 220px; height: 26px; padding: 4px; border: 4px solid var(--ink); border-radius: 15px; background: var(--paper); }
+.ui-progress b { display: block; width: 0; height: 100%; border-radius: 8px; background: var(--gold); transition: width 0.2s; }
+
+/* ---- Dialogs and fields ---- */
+
+.ui-dialog {
+  width: min(460px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: 28px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.4;
+}
+.ui-dialog::backdrop { background: var(--veil); }
+.ui-dialog-body { display: flex; flex-direction: column; padding: 24px; }
+.ui-dialog h2 { margin: 0 0 6px; font-size: 30px; font-weight: 800; line-height: 1.1; }
+.ui-dialog p { margin: 0 0 14px; }
+.ui-dialog .ui-text-button + .ui-text-button { margin-top: 12px; }
+.ui-dialog:has(.ui-tiles) { width: min(360px, calc(100vw - 28px)); }
+.ui-dialog:has(.ui-tiles) h2 { text-align: center; }
+.ui-small { font-size: 15px; }
+
+.ui-link { display: inline-block; padding: 11px 0; color: var(--link); }
+.ui-links { display: flex; flex-wrap: wrap; column-gap: 20px; }
+.ui-link svg { display: inline-block; width: 0.95em; height: 0.95em; margin-left: 0.2em; vertical-align: -0.1em; }
+
+.ui-field select {
+  width: 100%;
+  min-height: var(--target-grown-up);
+  margin: 2px 0 14px;
+  padding: 0 12px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+}
+.ui-check { display: flex; align-items: center; gap: 10px; min-height: var(--target-grown-up); margin-bottom: 8px; }
+.ui-check input { width: 24px; height: 24px; accent-color: var(--link); }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .ui-big { width: 84px; height: 84px; padding: 20px; }
+  .ui-wordmark { font-size: 72px; -webkit-text-stroke-width: 11px; }
+  .ui-banner { font-size: 44px; }
+  .ui-stars i { width: 60px; height: 60px; }
+  .ui-tiles { grid-template-columns: repeat(6, 1fr); }
+  .ui-tile { height: 72px; }
+  .ui-dialog:has(.ui-tiles) { width: min(560px, calc(100vw - 28px)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-stars .on, .ui-pill.up { animation: none; }
+  .ui-round, .ui-big, .ui-pill, .ui-tile, .ui-progress b { transition: none; }
+}

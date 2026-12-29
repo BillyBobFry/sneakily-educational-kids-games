@@ -1,0 +1,64 @@
+import '@fontsource/baloo-2/latin-600.css'
+import '@fontsource/baloo-2/latin-800.css'
+import './ui/tokens.css'
+import './ui/kit.css'
+import './ui-kit.css'
+import { bigButton, pillButton, roundButton, setSwatch, textButton, tileButton } from './ui/buttons'
+import { createDialog } from './ui/dialog'
+import { banner, goalBadge, progressBar, starRow, wordmark } from './ui/display'
+import { el, type Child } from './ui/dom'
+import { checkField, newTabLink, selectField } from './ui/fields'
+import { icon, iconNames, type IconName } from './ui/icons'
+
+/** Every control in every state, for checking by eye. Words here are samples, so they aren't in the locale. */
+
+const nothing = () => {}
+const section = (title: string, about: string, look: 'sky' | 'paper', ...content: Child[]) =>
+  el('section', {}, el('h2', {}, title), el('p', {}, about), el('div', { class: `sample ${look}` }, ...content))
+
+const round = (name: IconName, swatch?: string) => {
+  const button = roundButton({ icon: name, label: name, onPress: nothing })
+  if (swatch) setSwatch(button, swatch)
+  return button
+}
+const pill = (text: string, state?: 'disabled' | 'up') => {
+  const button = pillButton({ onPress: nothing })
+  button.textContent = text
+  button.disabled = state === 'disabled'
+  if (state === 'up') button.classList.add('up')
+  return button
+}
+const tile = (n: number, state?: 'current' | 'locked') =>
+  tileButton({ text: String(n), label: `Level ${n}`, current: state === 'current', locked: state === 'locked', onPress: nothing })
+
+const goal = goalBadge('castle')
+goal.set('12', 'The castle needs 12')
+const bar = progressBar('Loading')
+bar.set(0.6)
+
+const select = selectField({ label: 'Level', id: 'kit-select', onChange: nothing })
+select.fill([{ value: 'a', text: 'Automatic' }, { group: 'Year 1', choices: [{ value: 'b', text: '1. Adding' }] }], 'a')
+const on = checkField({ label: 'Spoken help', id: 'kit-on', onChange: nothing })
+on.set(true)
+const off = checkField({ label: 'Something that is off', id: 'kit-off', onChange: nothing })
+
+const dialog = createDialog({
+  title: 'Choose a level',
+  content: [el('div', { class: 'ui-tiles' }, tile(1), tile(2, 'current'), tile(3, 'locked'))],
+  close: { text: 'Close', look: 'quiet' },
+})
+
+document.querySelector('main')!.append(
+  el('h1', {}, 'UI Kit'),
+  el('p', {}, 'Everything around the games is built from these. Tab through the page to check the focus rings.'),
+  section('Big button', 'The one thing to do next. At most one on a screen.', 'sky', bigButton({ icon: 'play', label: 'Play', onPress: nothing }), bigButton({ icon: 'retry', label: 'Try again', onPress: nothing })),
+  section('Round button', 'Everything else a child can press. Always an icon.', 'sky', round('home'), round('sound'), round('mute'), round('settings'), round('colour', '#e63950'), round('face', '#c98a5b'), round('helmet'), round('sword')),
+  section('Pill', 'A short fact. A plain label while it can’t be pressed, a button when it can, and gold when it has just gone up.', 'sky', pill('Level 3', 'disabled'), pill('Level 3'), pill('Level 4', 'up')),
+  section('Tiles', 'A grid of choices: open, current and locked.', 'paper', el('div', { class: 'ui-tiles' }, tile(1), tile(2, 'current'), tile(3, 'locked'))),
+  section('Goal, stars and progress', 'What to aim for, how it went, and how long to wait.', 'sky', goal.element, starRow(3, '3 out of 3 stars'), starRow(1, '1 out of 3 stars'), bar.element),
+  section('Words over a game', 'Outlined, so they can be read on any picture.', 'sky', wordmark('Knight Bridge'), banner('You did it!')),
+  section('Dialog', 'Closes with its button, Escape or a tap outside.', 'paper', textButton({ text: 'Open a dialog', look: 'main', onPress: dialog.open }), textButton({ text: 'Quiet button', look: 'quiet', onPress: nothing })),
+  section('For grown-ups', 'Fields and links. Never on a child’s screen.', 'paper', select.element, on.element, off.element, newTabLink({ text: 'Licences and credits', href: 'licences.txt', opensNewTab: '(opens in a new tab)' })),
+  section('Icons', 'One picture for each meaning.', 'paper', ...iconNames.map((name) => el('figure', {}, el('i', {}, icon(name)), el('figcaption', {}, name)))),
+  dialog.element,
+)

@@ -1,6 +1,8 @@
 import '@fontsource/baloo-2/latin-600.css'
 import '@fontsource/baloo-2/latin-800.css'
-import './style.css'
+import './ui/tokens.css'
+import './ui/kit.css'
+import './shell/shell.css'
 import { startBridge } from './games/bridge/ui'
 
 // Gate labels are drawn onto textures, so the font has to be ready first.

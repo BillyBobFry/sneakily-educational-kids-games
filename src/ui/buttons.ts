@@ -1,0 +1,71 @@
+import { el } from './dom'
+import { icon, type IconName } from './icons'
+
+interface IconButton {
+  icon: IconName
+  /** Read out by screen readers, because the button itself has no words. */
+  label: string
+  onPress: () => void
+  id?: string
+}
+
+function iconButton(look: string, { icon: name, label, onPress, id }: IconButton) {
+  const button = el('button', { type: 'button', class: look, id, 'aria-label': label }, icon(name))
+  button.addEventListener('click', onPress)
+  return button
+}
+
+/** The small white buttons: home, sound, settings and choices such as a helmet. */
+export const roundButton = (options: IconButton) => iconButton('ui-round', options)
+
+/** The big yellow button: the one thing to do next. At most one on a screen (UX-12). */
+export const bigButton = (options: IconButton) => iconButton('ui-big', options)
+
+export function setIconButton(button: HTMLButtonElement, name: IconName, label: string) {
+  button.replaceChildren(icon(name))
+  button.setAttribute('aria-label', label)
+}
+
+/** Colours a `colour` or `face` icon to show the current choice. */
+export function setSwatch(element: HTMLElement, colour: string) {
+  element.style.setProperty('--swatch', colour)
+}
+
+/** Shows a short fact, such as the level. It only looks like a button while it is one. */
+export function pillButton({ onPress, id }: { onPress: () => void; id?: string }) {
+  const button = el('button', { type: 'button', class: 'ui-pill', id })
+  button.addEventListener('click', onPress)
+  return button
+}
+
+/** One of a grid of choices. A locked tile shows a padlock and can't be pressed. */
+export function tileButton(options: {
+  text: string
+  label: string
+  current: boolean
+  locked: boolean
+  onPress: () => void
+}) {
+  const { text, label, current, locked, onPress } = options
+  const button = el(
+    'button',
+    {
+      type: 'button',
+      class: 'ui-tile',
+      'aria-label': label,
+      'aria-current': current ? 'true' : undefined,
+      disabled: locked,
+    },
+    locked ? icon('lock') : text,
+  )
+  button.addEventListener('click', onPress)
+  return button
+}
+
+/** A button with words, for dialogs. `main` is the one that finishes the job. */
+export function textButton(options: { text: string; look: 'main' | 'quiet'; onPress: () => void; id?: string }) {
+  const { text, look, onPress, id } = options
+  const button = el('button', { type: 'button', class: `ui-text-button ${look}`, id }, text)
+  button.addEventListener('click', onPress)
+  return button
+}

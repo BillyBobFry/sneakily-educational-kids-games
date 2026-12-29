@@ -476,7 +476,7 @@ export class BridgeGame {
     for (const x of [-4, 0, 4]) this.effects.burst(x, 3, this.castleZ + 4, 50, 9)
     const lines = this.locale.say.won
     const cheer = lines[wins % lines.length]
-    speak(levelUp ? `${cheer} ${this.locale.bridge.level(currentLevel() + 1)}!` : cheer)
+    speak(levelUp ? `${cheer} ${this.locale.shell.level(currentLevel() + 1)}!` : cheer)
     this.setPhase('won', { stars: earned, missing: 0, reward, levelUp })
   }
 

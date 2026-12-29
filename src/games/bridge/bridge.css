@@ -1,0 +1,50 @@
+/* Things drawn over the bridge itself. Everything around the game is in ui/ and shell/. */
+.shell-world canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+.bridge-count {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 64px;
+  font-weight: 800;
+  line-height: 0.9;
+  color: var(--paper);
+  -webkit-text-stroke: 12px var(--ink);
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+.bridge-count span { display: block; }
+
+.bridge-hint {
+  position: absolute;
+  bottom: max(3vh, 20px);
+  left: 50%;
+  width: 84px;
+  height: 84px;
+  margin-left: -42px;
+  pointer-events: none;
+  animation: bridge-point 2.4s ease-in-out infinite;
+}
+@keyframes bridge-point {
+  0%, 100% { transform: translateX(min(-25vw, -80px)); }
+  15% { transform: translateX(min(-25vw, -80px)) scale(0.8); }
+  50% { transform: translateX(max(25vw, 80px)); }
+  65% { transform: translateX(max(25vw, 80px)) scale(0.8); }
+}
+
+.bridge-missing {
+  display: grid;
+  grid-template-columns: repeat(5, 40px);
+  gap: 4px 0;
+}
+.bridge-missing i { width: 40px; height: 44px; color: #ffffffcc; }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .bridge-count { font-size: 48px; }
+  .bridge-missing { grid-template-columns: repeat(10, 26px); }
+  .bridge-missing i { width: 26px; height: 30px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bridge-hint { animation-duration: 5s; }
+}

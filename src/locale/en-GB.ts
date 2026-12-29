@@ -12,28 +12,34 @@ export const enGB = {
   gate: { double: 'double' },
   /** Comic-book words for fights. Short, easy to sound out, and fun to shout. */
   pow: ['CLANG!', 'BASH!', 'POW!', 'CLASH!', 'BONK!', 'WHACK!'],
-  bridge: {
-    title: 'Knight Bridge',
+  /** Words shared by every game. */
+  shell: {
     play: 'Play',
     loading: 'Loading',
-    next: 'Next castle',
+    next: 'Next',
     retry: 'Try again',
     home: 'Home',
-    colour: 'Change colour',
-    skin: 'Change face',
-    helmet: 'Change helmet',
-    sword: 'Change sword',
     soundOn: 'Turn sound on',
     soundOff: 'Turn sound off',
-    castleNeeds: (n: number) => `The castle needs ${n}`,
     level: (n: number) => `Level ${n}`,
     levelLocked: (n: number) => `Level ${n}, locked`,
     chooseLevel: 'Choose a level',
     close: 'Close',
+    stars: (n: number) => `${n} out of 3 stars`,
+    opensNewTab: '(opens in a new tab)',
+  },
+  bridge: {
+    title: 'Knight Bridge',
+    about:
+      'Your child leads an army of knights, picking the gate that makes it biggest. Ten knights join up to make a giant, so 23 looks like two giants and three knights. In a fight, each skeleton knocks out one knight.',
+    colour: 'Change colour',
+    skin: 'Change face',
+    helmet: 'Change helmet',
+    sword: 'Change sword',
+    castleNeeds: (n: number) => `The castle needs ${n}`,
     won: 'You did it!',
     reward: { helmet: 'New helmet!', sword: 'New sword!' },
     missing: (n: number) => `${n} more needed!`,
-    starsLabel: (n: number) => `${n} out of 3 stars`,
   },
   say: {
     count: (n: number) => `${n}!`,
@@ -51,8 +57,6 @@ export const enGB = {
     step: (n: number, label: string) => `${n}. ${label}`,
     automatic: 'Automatic (goes up as they play)',
     voice: 'Spoken help',
-    about:
-      'Your child leads an army of knights, picking the gate that makes it biggest. Ten knights join up to make a giant, so 23 looks like two giants and three knights. In a fight, each skeleton knocks out one knight.',
     privacy: 'No ads, no accounts, no tracking. Progress is saved only on this device. Like most websites, our host (Vercel) may log visitors’ internet addresses for security.',
     openSource: 'Free and open source',
     credits: 'Licences and credits',

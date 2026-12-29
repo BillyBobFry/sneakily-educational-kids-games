@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest'
+import { enGB } from '../locale/en-GB'
+import tokens from './tokens.css?raw'
+
+/** Checks for the UX principles that a machine can check. See docs/design/ux-principles.md. */
+
+const games = import.meta.glob<string>('../games/**/*.{ts,css}', { query: '?raw', import: 'default', eager: true })
+const css = import.meta.glob<string>(['../games/**/*.css', '../shell/*.css'], { query: '?raw', import: 'default', eager: true })
+
+const find = (files: Record<string, string>, pattern: RegExp) =>
+  Object.entries(files).flatMap(([path, source]) =>
+    source.split('\n').flatMap((line, i) => (pattern.test(line) ? [`${path}:${i + 1} ${line.trim()}`] : [])),
+  )
+
+describe('UX-37: controls come from the kit', () => {
+  it('finds the games to check', () => {
+    expect(Object.keys(games).length).toBeGreaterThan(5)
+    expect(Object.values(css).join('').length).toBeGreaterThan(1000)
+  })
+
+  it('has no home-made controls or icons in games', () => {
+    expect(find(games, /<(button|dialog|select|input|svg)\b|(createElement|el)\(\s*['"](button|dialog|select|input|a)['"]/)).toEqual([])
+  })
+
+  it('has no restyled controls in games', () => {
+    expect(Object.entries(css).filter(([path]) => path.includes('/games/')).filter(([, source]) => /\.ui-/.test(source))).toEqual([])
+  })
+})
+
+/** Every piece of text in the locale, calling messages with a sample number. */
+function words(value: unknown): string[] {
+  if (typeof value === 'string') return [value]
+  if (typeof value === 'function') {
+    try {
+      return words(value(3))
+    } catch {
+      return [] // Needs more than a number.
+    }
+  }
+  return value && typeof value === 'object' ? Object.values(value).flatMap(words) : []
+}
+
+describe('UX-31: en-GB punctuation', () => {
+  it('has no em dashes or emoji', () => {
+    const all = words(enGB)
+    expect(all.length).toBeGreaterThan(30)
+    expect(all.filter((text) => /—|\p{Extended_Pictographic}/u.test(text))).toEqual([])
+  })
+})
+
+describe('UX-36: text can be read against its background', () => {
+  const colour = (name: string) => {
+    const hex = tokens.match(new RegExp(`--${name}: (#[0-9a-f]+);`))?.[1]
+    if (!hex) throw new Error(`No colour called ${name}`)
+    return hex.length === 4 ? hex.replace(/[0-9a-f]/g, '$&$&') : hex
+  }
+  const brightness = (hex: string) => {
+    const [r, g, b] = [1, 3, 5]
+      .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const contrast = (a: string, b: string) => {
+    const [light, dark] = [brightness(colour(a)), brightness(colour(b))].sort((x, y) => y - x)
+    return (light + 0.05) / (dark + 0.05)
+  }
+
+  it.each([
+    ['ink', 'paper', 4.5],
+    ['ink', 'paper-quiet', 4.5],
+    ['ink', 'sun', 4.5],
+    ['ink-soft', 'paper-quiet', 4.5],
+    ['link', 'paper', 4.5],
+    ['line', 'paper', 3],
+    ['ink', 'sky', 4.5],
+  ])('%s on %s', (text, background, least) => {
+    expect(contrast(text, background)).toBeGreaterThanOrEqual(least)
+  })
+})

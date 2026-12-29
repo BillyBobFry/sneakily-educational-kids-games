@@ -1,0 +1,40 @@
+/* Every shared colour, size and shape. Games and the shell use these, never raw colours. */
+:root {
+  --ink: #2b2140;
+  --ink-soft: #5b5170;
+  --paper: #fff;
+  --paper-shade: #dfe6f7;
+  --paper-quiet: #efeaf8;
+  --line: #8a8299;
+  --night: linear-gradient(#4a3a78, #2b2140);
+  --veil: #2b2140aa;
+  --veil-strong: #2b2140cc;
+
+  /* The gold family means "press this next" or "you earned this". */
+  --sun: #ffd23f;
+  --gold: linear-gradient(#ffe066, #ffa81f);
+  --gold-round: radial-gradient(circle at 50% 18%, #ffef9e, #ffc92e 42%, #ff9d12);
+  --gold-light: #fff8d2;
+  --gold-dark: #e07c05;
+  --gold-ink: #7c3a00;
+
+  --link: #1259a0;
+  --sky: #8fd8f7;
+  --sky-glow: radial-gradient(#a9e4ff, #4fa9ee);
+
+  /* What a child presses, and what a grown-up presses (UX-23). */
+  --target: 58px;
+  --target-grown-up: 48px;
+
+  --edge: 3px solid var(--ink);
+  --spring: cubic-bezier(0.2, 1.8, 0.4, 1);
+
+  /* Distances from the screen's edges, clear of notches. */
+  --top: max(14px, env(safe-area-inset-top));
+  --left: max(16px, env(safe-area-inset-left));
+  --right: max(16px, env(safe-area-inset-right));
+
+  font-family: 'Baloo 2', ui-rounded, 'Arial Rounded MT Bold', sans-serif;
+  font-weight: 600;
+  color: var(--ink);
+}
