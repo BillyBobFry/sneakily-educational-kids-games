@@ -1,0 +1,19 @@
+/* Where things go in Skeleton Slash. The controls themselves are in ui/. */
+.shell-world canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* Just under the number to make. */
+.slash-health {
+  position: absolute;
+  top: calc(var(--top) + 68px);
+  left: 50%;
+  width: 116px;
+  transform: translateX(-50%);
+}
+.slash-health[hidden] {
+  display: none;
+}

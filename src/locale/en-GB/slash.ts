@@ -1,0 +1,20 @@
+export const slash = {
+  title: 'Skeleton Slash',
+  about:
+    'Skeletons march towards your child’s knights, and the king at the back shows a number. Your child slashes through skeletons that add up to it exactly, by drawing a line through them or tapping them. Longer slashes do more damage. Going over makes the skeletons hop closer, so guessing doesn’t win.',
+  levels: 'Numbers that add up to a total',
+  level: (from: number, to: number) => (from === to ? `Making ${to}` : `Making ${from} to ${to}`),
+  goal: (n: number) => `Make ${n}`,
+  health: 'How strong the king still is',
+  left: (n: number) => `${n} more to bonk!`,
+  won: ['King bonked!', 'Bye bye, king!', 'What a slash!'],
+  pow: ['SLASH!', 'POW!', 'BONK!', 'WHACK!'],
+  say: {
+    start: (n: number) => `Make ${n}!`,
+    change: (n: number) => `Now make ${n}!`,
+    count: (n: number) => `${n}`,
+    made: (numbers: number[]) => `${numbers.join(' and ')} makes ${numbers.reduce((sum, n) => sum + n, 0)}!`,
+    over: (n: number) => `${n}! Too many!`,
+    left: (n: number) => `${n} more to bonk. Have another go!`,
+  },
+}

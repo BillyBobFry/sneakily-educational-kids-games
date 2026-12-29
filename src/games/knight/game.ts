@@ -31,8 +31,8 @@ import {
   type Spot,
 } from './arena'
 import { Army, type Doing } from './army'
-import { buildIsland } from './island'
-import { Label } from './label'
+import { buildIsland } from '../../world/island'
+import { Label } from '../../world/label'
 import { Trails } from './trails'
 import { levels, progress, won } from './progress'
 
@@ -192,7 +192,7 @@ export class KnightGame {
     const { scene, renderer } = this.stage
     this.art = art
     this.outdoors = new Outdoors(scene, renderer, art)
-    buildIsland(this.outdoors, art, seeded(4))
+    buildIsland(this.outdoors, art, seeded(4), { radius: RADIUS })
     this.effects = new Effects(words().knight.pow, art.props)
     scene.add(art.group, this.effects.group, this.things, this.trails.mesh, this.labels)
     this.toTitle()
