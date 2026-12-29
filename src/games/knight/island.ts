@@ -29,11 +29,11 @@ function groundTexture(random: Random) {
   g.fillRect(0, 0, size, size)
   for (let i = 0; i < 70; i++)
     blob(random() * size, random() * size, 20 + random() * 60, i % 2 ? '#7fd159' : '#5bb03f', 0.5)
-  blob(size / 2, size / 2, unit * 8.4, '#c9b06a', 0.55)
-  blob(size / 2, size / 2, unit * 8, '#ead9a0', 1)
+  blob(size / 2, size / 2, unit * RADIUS * 0.8, '#c9b06a', 0.55)
+  blob(size / 2, size / 2, unit * RADIUS * 0.77, '#ead9a0', 1)
   for (let i = 0; i < 90; i++) {
     const a = random() * Math.PI * 2
-    const far = Math.sqrt(random()) * unit * 7.4
+    const far = Math.sqrt(random()) * unit * RADIUS * 0.72
     blob(
       size / 2 + Math.cos(a) * far,
       size / 2 + Math.sin(a) * far,
@@ -42,9 +42,9 @@ function groundTexture(random: Random) {
       0.6,
     )
   }
-  for (let i = 0; i < 130; i++) {
+  for (let i = 0; i < 170; i++) {
     const a = random() * Math.PI * 2
-    const far = unit * (8.8 + random() * 2.2)
+    const far = unit * RADIUS * (0.84 + random() * 0.22)
     blob(
       size / 2 + Math.cos(a) * far,
       size / 2 + Math.sin(a) * far,
@@ -76,8 +76,8 @@ export function buildIsland(outdoors: Outdoors, art: Art, random: Random) {
 
   const spots: Record<string, Spot[]> = { tree0: [], tree1: [], boulders: [], fence: [] }
   // From one side round the back to the other. The front stays open, because that's where we look from.
-  for (let i = 0; i <= 22; i++) {
-    const a = Math.PI * (0.94 + (i / 22) * 1.12)
+  for (let i = 0; i <= 30; i++) {
+    const a = Math.PI * (0.94 + (i / 30) * 1.12)
     const far = RADIUS + 0.45 + random() * 0.4
     const spot = { x: Math.cos(a) * far, z: Math.sin(a) * far, turn: random() * 6.3 }
     // Leaves a gap for the boss.

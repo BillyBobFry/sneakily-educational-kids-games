@@ -173,11 +173,6 @@ export class Army {
     })
   }
 
-  /** Whether any of them is this close to somebody. */
-  touches({ x, z }: Spot, room: number) {
-    return this.units.some((unit) => Math.hypot(unit.x - x, unit.z - z) < room + (unit.horse ? 0.7 : 0.35))
-  }
-
   /** Where the next one stands behind the leader, as across and back. */
   private slots() {
     const horses = this.units.filter((unit) => unit.horse).length

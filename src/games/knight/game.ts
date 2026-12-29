@@ -14,6 +14,7 @@ import {
   chests,
   clash,
   FIRST,
+  guardFor,
   levelAt,
   missing,
   opened,
@@ -29,6 +30,7 @@ import {
 import { Army, type Doing } from './army'
 import { buildIsland } from './island'
 import { Label } from './label'
+import { Trails } from './trails'
 import { levels, progress, won } from './progress'
 
 /** `duel` is the boss jumping in, when his army is full. */
@@ -80,6 +82,8 @@ interface Foe {
   time: number
   age: number
   label: Label
+  /** Bounces over anyone who needs stopping. */
+  alert?: Label
   /** Can't be bumped into again until this runs out. */
   rest: number
 }
@@ -107,6 +111,8 @@ const CHESTS_EVERY = 15
 const CHESTS_STAY = 8.5
 /** Seconds before a skeleton nobody has fought gives up and goes. */
 const PATIENCE = 11
+/** Seconds to notice that the army is bigger than the boss, before being told. */
+const NOTICE = 5
 /** Stronger skeletons take more hits. */
 const hits = (foe: Foe) => (foe.boss ? 7 : foe.strength < 4 ? 1 : foe.strength < 10 ? 2 : 3)
 
@@ -124,10 +130,11 @@ export class KnightGame {
   private outdoors!: Outdoors
   private effects!: Effects
   private army?: Army
-  private readonly myLabel = new Label('me', 1.6)
+  private readonly myLabel = new Label('me', 2)
   private readonly labels = new THREE.Group()
   private readonly things = new THREE.Group()
   private readonly floats: Float[] = []
+  private readonly trails = new Trails()
   private lineUp = emptyLineUp()
   private readonly random = seeded(Math.floor(Math.random() * 1e9))
 
@@ -143,6 +150,8 @@ export class KnightGame {
   private nextCharge = 0
   /** How many times in a row the boss has won. His army then fills up more slowly. */
   private losses = 0
+  /** How long the army has been bigger than the boss. */
+  private ready = 0
 
   private shown = 0
   private shownTimer = 0
@@ -178,7 +187,7 @@ export class KnightGame {
     this.outdoors = new Outdoors(scene, renderer, art)
     buildIsland(this.outdoors, art, seeded(4))
     this.effects = new Effects(words().knight.pow, art.props)
-    scene.add(art.group, this.effects.group, this.things, this.labels)
+    scene.add(art.group, this.effects.group, this.things, this.trails.mesh, this.labels)
     this.toTitle()
     this.placeCamera(0)
     this.stage.cut()
@@ -191,6 +200,7 @@ export class KnightGame {
     this.strength = this.shown = FIRST
     this.battle = this.bumped = this.aim = this.pointer = this.duel = null
     this.begun = false
+    this.ready = 0
     this.played = this.pairs = this.counted = 0
     this.nextStranger = 0
     this.nextRecruit = 1.5
@@ -242,8 +252,10 @@ export class KnightGame {
 
   private addFoe(strength: number, { x, z }: Spot, { boss = false, guard = false, march = false } = {}): Foe {
     // The boss's own look the same as him, so it's clear whose side they're about to join.
-    const label = new Label(boss ? 'boss' : march ? 'recruit' : 'foe', boss ? 2.2 : 1.4)
+    const label = new Label(boss ? 'boss' : march ? 'recruit' : 'foe', boss ? 2.8 : 1.75)
+    const alert = march || boss ? new Label('alert', 1.5) : undefined
     this.labels.add(label.sprite)
+    if (alert) this.labels.add(alert.sprite)
     const foe: Foe = {
       kind: boss ? 'brute' : 'foe',
       figure: boss ? dressBrute(this.art, true) : dressFoe(this.art, Math.floor(Math.random() * 9)),
@@ -264,6 +276,7 @@ export class KnightGame {
       time: Math.random() * 6,
       age: Math.random() * 5,
       label,
+      alert,
       rest: 0,
     }
     this.foes.push(foe)
@@ -300,7 +313,7 @@ export class KnightGame {
       this.random,
     )
     // Clear of the boss, and not on anybody's toes.
-    const spot = this.farFrom([this.me, BOSS, { x: 0, z: -5 }, ...crowd, ...this.boxes], 3)
+    const spot = this.farFrom([this.me, BOSS, { x: 0, z: -8 }, ...crowd, ...this.boxes], 4.5)
     const foe = this.addFoe(strength, spot)
     if (this.begun) this.climbOut(foe)
   }
@@ -314,6 +327,9 @@ export class KnightGame {
 
   private arrivals(dt: number) {
     if (!this.begun) return
+    const before = this.ready
+    this.ready = this.strength > this.boss.strength ? before + dt : 0
+    if (before < NOTICE && this.ready >= NOTICE) speak(words().knight.say.ready)
     this.played += dt
     this.nextStranger -= dt
     if (this.nextStranger < 0 && this.crowd().length < this.level.crowd) {
@@ -341,20 +357,23 @@ export class KnightGame {
 
   private addChests() {
     const { knight } = words()
-    const pair = chests(this.strength, this.random)
-    const z = this.random() * 5 - 3
+    const pair = chests(this.strength, this.level, this.random)
+    // Either side of the player, so that both are in view.
+    const clamp = (n: number, most: number) => Math.max(-most, Math.min(most, n))
+    const middle = clamp(this.me.x, 5)
+    const z = clamp(this.me.z - 2 - this.random() * 2, 6)
     const guard = pair.guarded
     pair.prizes.forEach((prize, i) => {
-      const spot = { x: i ? 4.4 : -4.4, z }
+      const spot = { x: middle + (i ? 4.2 : -4.2), z }
       const mesh = this.art.props.one('box')
-      const label = new Label('chest', 1.75)
+      const label = new Label('chest', 2.1)
       this.things.add(mesh)
       this.labels.add(label.sprite)
       this.boxes.push({ ...spot, prize, mesh, label, state: 'shut', time: 0 })
       this.effects.poof(spot.x, 0.8, spot.z, 1.3)
       if (i === guard) {
-        const strength = this.strength + 1 + Math.floor(this.random() * Math.max(2, this.strength * 0.25))
-        this.climbOut(this.addFoe(strength, { x: spot.x * 0.68, z: z + 1.4 }, { guard: true }))
+        const strength = guardFor(this.strength, this.level, this.random)
+        this.climbOut(this.addFoe(strength, { x: spot.x + (i ? -1.6 : 1.6), z: z + 1.5 }, { guard: true }))
       }
     })
     sfx.pick()
@@ -371,7 +390,7 @@ export class KnightGame {
   }
 
   private float(text: string, x: number, y: number, z: number) {
-    const label = new Label('chest', 1.3)
+    const label = new Label('chest', 1.7)
     this.labels.add(label.sprite)
     this.floats.push({ words: text, label, x, y, z, time: 0 })
   }
@@ -427,7 +446,9 @@ export class KnightGame {
     this.count(dt)
     this.lineUp = emptyLineUp()
     this.moveArmy(dt)
+    this.trails.begin()
     for (const foe of this.foes) this.moveFoe(foe, dt)
+    this.trails.end()
     this.foes = this.foes.filter((foe) => foe.state !== 'gone')
     this.moveBoxes(dt)
     this.moveFloats(dt)
@@ -467,12 +488,10 @@ export class KnightGame {
     for (const box of this.boxes) {
       if (box.state === 'shut' && Math.hypot(box.x - me.x, box.z - me.z) < 1.35) this.open(box)
     }
-    const reach = this.army!.leader?.horse ? 0.9 : 0.6
     for (const foe of this.foes) {
       if (foe.state !== 'alive' || foe.rest > 0) continue
-      const near = Math.hypot(foe.x - me.x, foe.z - me.z) < reach + 0.42 * foe.size
-      // Someone charging can hit anybody, not only the leader.
-      if (near || (foe.mood === 'charge' && this.army!.touches(foe, 0.3))) {
+      // Only the leader can bump into anyone, however many are behind him.
+      if (Math.hypot(foe.x - me.x, foe.z - me.z) < 0.6 + 0.42 * foe.size) {
         this.meet(foe)
         break
       }
@@ -656,7 +675,12 @@ export class KnightGame {
 
   private vanish(foe: Foe) {
     foe.state = 'gone'
+    this.unlabel(foe)
+  }
+
+  private unlabel(foe: Foe) {
     this.labels.remove(foe.label.sprite)
+    if (foe.alert) this.labels.remove(foe.alert.sprite)
   }
 
   /** His army is full, so he jumps in and there's one last fight. Whoever has more wins. */
@@ -815,7 +839,7 @@ export class KnightGame {
       else this.think(foe, dt)
     }
     if (foe.state === 'gone') {
-      this.labels.remove(foe.label.sprite)
+      this.unlabel(foe)
       return
     }
     figure.x = foe.x
@@ -825,11 +849,20 @@ export class KnightGame {
     figure.update(dt)
     this.lineUp[foe.kind].push(figure)
     foe.label.sprite.visible = foe.state === 'alive' && this.phase !== 'title'
+    if (foe.alert)
+      foe.alert.sprite.visible =
+        foe.label.sprite.visible && (!foe.boss || (this.phase === 'fight' && this.ready >= NOTICE))
+    if (foe.mood === 'march' && foe.label.sprite.visible) this.trails.add(foe, BOSS, this.time)
     if (foe.state !== 'alive') return
     let up = foe.y + 2.05 * foe.size + (foe.boss ? 1.1 : 0.65)
     // The boss is at the back, so on a short screen his number would be behind the buttons (UX-206).
     if (foe.boss) while (up > 1.5 && this.stage.onPage(foe.x, up, foe.z).y < TOP) up -= 0.1
     foe.label.show(String(foe.strength), foe.x, up, foe.z)
+    if (!foe.alert) return
+    const hop = Math.abs(Math.sin(this.time * 5 + foe.home.x))
+    // Beside the boss's number, because there's no room above it.
+    const [side, over, size] = foe.boss ? [2.1, 0, 1.6] : [0, 1.5, 1]
+    foe.alert.show(words().knight.alert, foe.x + side, up + over + hop * 0.35, foe.z, size + hop * 0.12)
   }
 
   private fly(foe: Foe, dt: number) {
@@ -951,7 +984,7 @@ export class KnightGame {
   /** Anybody might have a go, whether or not they'd win, so the number has to be read each time (UX-209). */
   private maybeCharge(foe: Foe, gap: number, dt: number) {
     this.nextCharge -= dt / Math.max(1, this.foes.length)
-    if (gap > 6.5 || foe.age < 1.5 || this.nextCharge > 0) return
+    if (gap > 6 || foe.age < 1.5 || this.nextCharge > 0) return
     const charging = this.foes.filter((other) => other.mood === 'charge' || other.mood === 'spot').length
     if (charging >= this.level.chargers) return
     this.nextCharge = 1.6 + Math.random() * 1.6
@@ -971,7 +1004,7 @@ export class KnightGame {
     const marching = foe.mood === 'march'
     for (const other of this.foes) {
       if (other === foe || other.state !== 'alive' || (marching && other.boss)) continue
-      push(other.x, other.z, other.boss ? 3.8 : 2)
+      push(other.x, other.z, other.boss ? 4 : 2.6)
     }
     for (const box of this.boxes) if (box.state === 'shut') push(box.x, box.z, 2.3)
     this.stayOn(foe, 0.7)
@@ -1031,10 +1064,7 @@ export class KnightGame {
     } else if (this.phase === 'fight') {
       // Tilted up enough that the boss's number clears the buttons along the top.
       const back = (upright ? 0 : 3.2) + this.army!.spread * 1.6
-      stage.look(
-        [me.x * 0.8, 10.4 + back, me.z * 0.88 + 8.2 + back],
-        [me.x * 0.8, 0.4, me.z * 0.88 - (upright ? 4.8 : 5.2)],
-      )
+      stage.look([me.x * 0.86, 13.6 + back, me.z * 0.9 + 10.4 + back], [me.x * 0.86, 0.4, me.z * 0.9 - 5.6])
     } else {
       // Low down, with both armies in view for the last fight.
       const ending = this.phase !== 'duel'

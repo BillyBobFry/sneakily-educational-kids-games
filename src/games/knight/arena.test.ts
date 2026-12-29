@@ -6,6 +6,7 @@ import {
   chests,
   clash,
   FIRST,
+  guardFor,
   LEVELS,
   missing,
   opened,
@@ -18,34 +19,44 @@ import {
 const strengths = Array.from({ length: 98 }, (_, i) => i + WEAKEST)
 
 describe('stranger', () => {
-  it('always leaves somebody to beat and somebody to run from', () => {
+  it('always leaves plenty to beat, and somebody to run from until the army has outgrown them', () => {
     const random = seeded(1)
     for (const level of LEVELS)
       for (const strength of strengths) {
         const crowd: number[] = []
         while (crowd.length < level.crowd) crowd.push(stranger(strength, crowd, level, random))
-        expect(crowd.filter((n) => clash(strength, n) === 'win').length).toBeGreaterThanOrEqual(1)
-        expect(crowd.filter((n) => clash(strength, n) === 'lose').length).toBeGreaterThanOrEqual(2)
+        const stronger = crowd.filter((n) => clash(strength, n) === 'lose').length
+        expect(crowd.length - stronger).toBeGreaterThanOrEqual(3)
+        expect(stronger > 0).toBe(strength < level.biggest)
         expect(Math.min(...crowd)).toBeGreaterThanOrEqual(1)
+        expect(Math.max(...crowd)).toBeLessThanOrEqual(level.biggest)
       }
   })
 
-  it('only sends numbers a small army could soon beat', () => {
-    const random = seeded(2)
-    const sent = Array.from({ length: 500 }, () => stranger(FIRST, [1, 2], LEVELS[0], random))
-    expect(Math.max(...sent)).toBeLessThanOrEqual(FIRST * 3)
+  it('is never stronger than the boss', () => {
+    for (const { boss, biggest } of LEVELS) expect(biggest).toBeLessThan(boss)
   })
 })
 
 describe('recruit', () => {
-  it('can usually be stopped, but not always', () => {
+  it('can always be stopped', () => {
     const random = seeded(3)
-    for (const level of LEVELS) {
-      const sent = Array.from({ length: 400 }, () => recruit(10, level, random))
-      const share = sent.filter((n) => n < 10).length / sent.length
-      expect(share).toBeGreaterThan(0.6)
-      expect(share).toBeLessThan(0.9)
-    }
+    const sent = LEVELS.flatMap((level) =>
+      strengths.map((strength) => clash(strength, recruit(strength, level, random))),
+    )
+    expect(new Set(sent)).toEqual(new Set(['win']))
+  })
+})
+
+describe('guardFor', () => {
+  it('is a risk, but no bigger than anybody else', () => {
+    const random = seeded(7)
+    for (const level of LEVELS)
+      for (const strength of strengths.filter((n) => n < level.biggest)) {
+        const guard = guardFor(strength, level, random)
+        expect(guard).toBeGreaterThan(strength)
+        expect(guard).toBeLessThanOrEqual(level.biggest)
+      }
   })
 })
 
@@ -53,7 +64,7 @@ describe('chests', () => {
   const random = seeded(4)
   const sent = strengths.flatMap((strength) =>
     Array.from({ length: 30 }, () => {
-      const { prizes, guarded } = chests(strength, random)
+      const { prizes, guarded } = chests(strength, LEVELS[1], random)
       const worth = prizes.map((prize) => opened(strength, prize))
       return { prizes, guarded, worth, doubles: prizes.some((prize) => prize.double) }
     }),

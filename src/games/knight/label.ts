@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { drawBadge } from '../../world/badge'
 
 /** Whose number it is. They differ in shape as well as colour (UX-36). */
-export type Kind = 'me' | 'foe' | 'recruit' | 'boss' | 'chest'
+export type Kind = 'me' | 'foe' | 'recruit' | 'boss' | 'chest' | 'alert'
 /** The most numbers to keep drawings of. */
 const KEPT = 90
 
@@ -29,6 +29,7 @@ function draw(kind: Kind, words: string) {
       foe: ['#2b2140', '#ffffff', '#ffffff'],
       recruit: ['#5b3a9e', '#ffc233', '#ffffff'],
       chest: ['#ffffff', '#2b2140', '#2b2140'],
+      alert: ['#ff5a36', '#ffffff', '#ffffff'],
     }[kind]
     g.beginPath()
     if (kind === 'me') {
@@ -47,11 +48,12 @@ function draw(kind: Kind, words: string) {
         const far = i % 2 ? 98 : 114
         g.lineTo(128 + Math.sin(a) * far, 128 + Math.cos(a) * far)
       }
+    else if (kind === 'alert') g.roundRect(72, 20, 112, 216, 52)
     else g.roundRect(16, 56, wide - 32, 144, 50)
     if (kind === 'recruit') g.closePath()
     g.lineJoin = 'round'
     g.lineWidth = 30
-    g.strokeStyle = kind === 'foe' || kind === 'recruit' ? '#2b2140' : '#ffffff'
+    g.strokeStyle = kind === 'foe' || kind === 'recruit' || kind === 'alert' ? '#2b2140' : '#ffffff'
     g.stroke()
     g.lineWidth = 16
     g.strokeStyle = edge
@@ -86,7 +88,7 @@ export class Label {
     private size: number,
   ) {
     this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true, toneMapped: false }))
-    this.sprite.renderOrder = { me: 30, chest: 8, boss: 7, foe: 6, recruit: 6 }[kind]
+    this.sprite.renderOrder = { me: 30, alert: 9, chest: 8, boss: 7, recruit: 7, foe: 6 }[kind]
   }
 
   /** `swell` makes it bounce when it changes. */
