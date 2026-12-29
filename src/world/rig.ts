@@ -143,6 +143,14 @@ export class Rig {
 
   private world = new Float32Array(64 * 12)
 
+  /** Where a bone was the last time anything was solved. */
+  whereWas(bone: string, out: THREE.Matrix4) {
+    const i = this.names.indexOf(bone)
+    if (i < 0) throw new Error(`No bone called ${bone}`)
+    const [a, b, c, d, e, f, g, h, j, k, l, m] = this.world.subarray(i * 12, i * 12 + 12)
+    return out.set(a, b, c, d, e, f, g, h, j, k, l, m, 0, 0, 0, 1)
+  }
+
   /**
    * Works out where every bone ends up, and writes three rows of a matrix for
    * each into `out`, ready for the graphics card.

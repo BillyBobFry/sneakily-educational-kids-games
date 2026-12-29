@@ -33,6 +33,37 @@ export function goalBadge(name: IconName) {
   }
 }
 
+/** A short word in big tiles, with one letter that the player is changing. */
+export function wordTiles() {
+  const element = el('div', { class: 'ui-word', role: 'img' })
+  return {
+    element,
+    /** `changing` counts from 0. `changed` is whether the player has picked a new letter for it. */
+    set(word: string, { changing, changed }: { changing: number; changed: boolean }) {
+      element.setAttribute('aria-label', word)
+      element.replaceChildren(
+        ...word
+          .split('')
+          .map((letter, i) =>
+            el('b', { class: i !== changing ? undefined : changed ? 'changing changed' : 'changing' }, letter),
+          ),
+      )
+    },
+  }
+}
+
+/** A thought bubble with a picture of what somebody needs. */
+export function thought() {
+  const image = el('img', { alt: '', width: '256', height: '256', draggable: 'false' })
+  const element = el('div', { class: 'ui-thought' }, image, el('i'), el('i'))
+  return {
+    element,
+    set(picture: string) {
+      image.src = picture
+    },
+  }
+}
+
 export function progressBar(label: string) {
   const fill = el('b')
   const element = el(

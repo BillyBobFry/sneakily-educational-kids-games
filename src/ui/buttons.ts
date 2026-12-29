@@ -62,6 +62,20 @@ export function tileButton(options: {
   return button
 }
 
+/** One letter to choose. Choosing it again changes nothing. */
+export function letterButton({ letter, label, onPress }: { letter: string; label: string; onPress: () => void }) {
+  const button = el('button', { type: 'button', class: 'ui-letter', 'aria-label': label }, letter)
+  button.addEventListener('click', onPress)
+  return {
+    element: button,
+    /** Letters can be `spent`, which turns them off. */
+    set({ chosen, spent }: { chosen: boolean; spent: boolean }) {
+      button.disabled = spent
+      button.setAttribute('aria-pressed', String(chosen))
+    },
+  }
+}
+
 /** A button with words, for dialogs. `main` is the one that finishes the job. */
 export function textButton(options: { text: string; look: 'main' | 'quiet'; onPress: () => void; id?: string }) {
   const { text, look, onPress, id } = options

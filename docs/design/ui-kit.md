@@ -16,11 +16,14 @@ The screens around a game are in `src/shell/`, which is built from the kit. [Bui
 | `roundButton` | Everything else a child can press |
 | `pillButton` | A short fact that can sometimes be pressed, such as the level |
 | `tileButton` | One of a grid of choices, open or locked |
+| `letterButton` | One letter to choose. All look alike until one is chosen or spent (UX-209). |
 | `textButton` | Buttons in dialogs: `main` finishes, `quiet` is anything else |
 | `createDialog` | Any panel over a page. It closes with an icon for children, or a word for grown-ups. |
 | `selectField`, `checkField`, `newTabLink` | Grown-ups' settings only |
 | `wordmark`, `banner` | A game's name, and words on top of a game |
 | `pictureCard` | A game to choose on the front page |
+| `wordTiles` | A short word, with the letter that the player is changing in gold |
+| `thought` | A picture of what somebody in the game needs |
 | `goalBadge`, `starRow`, `progressBar` | What to aim for, how it went, and loading |
 | `icon` | Every pictogram, from `icons.ts` |
 

@@ -22,11 +22,13 @@ What a game should be like is in the [product specification](product-spec.md) an
 | File | What it does |
 | --- | --- |
 | `art.ts` | The catalogue of all the art. A game names what it needs, and only that is downloaded. |
-| `stage.ts` | The canvas, camera, sharpness on slow phones, and the loop that runs the game |
+| `stage.ts` | The canvas, camera, sharpness on slow phones, pictures of models, and the loop that runs the game |
 | `outdoors.ts` | Sky, sun, sea, foam and clouds, in several colour themes |
 | `figure.ts` | One character: where it is, what it wears and what it's doing |
 | `props.ts` | Things that aren't characters, one at a time or by the hundred |
 | `effects.ts` | Confetti, dust, splashes, sparks and comic-book bangs |
+| `actor.ts` | A character in a scene, with whatever it's holding or wearing |
+| `script.ts` | Scenes written as a story: do this, wait, then do that |
 | `skeletons.ts`, `looks.ts`, `badge.ts` | The skeletons' costumes, the player's choices of colour and face, and a number on a shield |
 
 ## Adding a game
@@ -66,4 +68,4 @@ The game decides when to show the result, so that its own ending can finish firs
 | `scenery/` | Sets of scenery, such as everything for the bridge |
 | `things/` | Single objects, one to a file, such as `cat.glb`. Any game can use them. |
 
-Add characters and scenery to the catalogue in `src/world/art.ts`. Things need no entry. The scripts that make the art are in `art/`, and [README.md](../README.md#art) says how to run them.
+Add characters and scenery to the catalogue in `src/world/art.ts`. Things need no entry. The name of a thing is the word for it. The scripts that make the art are in `art/`, and [README.md](../README.md#art) says how to run them.

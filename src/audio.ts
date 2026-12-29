@@ -107,6 +107,45 @@ export const sfx = {
     for (let i = 0; i < 9; i++)
       tone({ from: 130 - i * 5, to: 80, length: 0.05, type: 'sawtooth', volume: 0.5, delay: i * 0.055 })
   },
+  /** A shimmer going up, for a spell on its way. */
+  spell: () => {
+    for (let i = 0; i < 7; i++)
+      tone({ from: 700 * 1.19 ** i, length: 0.16, type: 'triangle', volume: 0.35, delay: i * 0.045 })
+  },
+  pop: () => {
+    tone({ from: 260, to: 900, length: 0.12, volume: 0.8 })
+    noise(0.06, 3000, 0.4)
+  },
+  boing: () => tone({ from: 180, to: 520, length: 0.22, type: 'triangle', volume: 0.7 }),
+  whoosh: () => noise(0.45, 900, 0.9),
+  splash: () => noise(0.5, 2400, 0.8),
+  zap: () => {
+    tone({ from: 1800, to: 90, length: 0.3, type: 'sawtooth', volume: 0.5 })
+    noise(0.35, 5000, 0.9)
+  },
+  honk: () => {
+    for (const delay of [0, 0.22])
+      for (const from of [392, 494]) tone({ from, length: 0.16, type: 'square', volume: 0.25, delay })
+  },
+  meow: () => {
+    tone({ from: 520, to: 880, length: 0.16, type: 'sawtooth', volume: 0.25 })
+    tone({ from: 880, to: 430, length: 0.32, type: 'sawtooth', volume: 0.25, delay: 0.15 })
+  },
+  squeak: () => {
+    for (const delay of [0, 0.12, 0.26]) tone({ from: 1700, to: 2300, length: 0.08, volume: 0.35, delay })
+  },
+  oink: () => {
+    for (const delay of [0, 0.2]) tone({ from: 150, to: 240, length: 0.13, type: 'sawtooth', volume: 0.45, delay })
+  },
+  snore: () => {
+    tone({ from: 70, to: 110, length: 0.6, type: 'sawtooth', volume: 0.35 })
+    tone({ from: 900, to: 500, length: 0.5, volume: 0.15, delay: 0.7 })
+  },
+  /** A big silly laugh. */
+  laugh: () => {
+    for (let i = 0; i < 5; i++)
+      tone({ from: 230 - i * 14, to: 150 - i * 8, length: 0.13, type: 'sawtooth', volume: 0.45, delay: i * 0.17 })
+  },
   star: (i: number) => tone({ from: 660 * 1.26 ** i, length: 0.4, type: 'triangle' }),
 }
 

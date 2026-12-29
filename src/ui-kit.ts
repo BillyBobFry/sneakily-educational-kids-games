@@ -3,9 +3,9 @@ import '@fontsource/baloo-2/latin-800.css'
 import './ui/tokens.css'
 import './ui/kit.css'
 import './ui-kit.css'
-import { bigButton, pillButton, roundButton, setSwatch, textButton, tileButton } from './ui/buttons'
+import { bigButton, letterButton, pillButton, roundButton, setSwatch, textButton, tileButton } from './ui/buttons'
 import { createDialog } from './ui/dialog'
-import { banner, goalBadge, pictureCard, progressBar, starRow, wordmark } from './ui/display'
+import { banner, goalBadge, pictureCard, progressBar, starRow, thought, wordmark, wordTiles } from './ui/display'
 import { el, type Child } from './ui/dom'
 import { checkField, newTabLink, selectField } from './ui/fields'
 import { icon, iconNames, type IconName } from './ui/icons'
@@ -37,6 +37,21 @@ const tile = (n: number, state?: 'current' | 'locked') =>
     onPress: nothing,
   })
 
+const letter = (text: string, state?: 'chosen' | 'spent') => {
+  const button = letterButton({ letter: text, label: `Letter ${text}`, onPress: nothing })
+  button.set({ chosen: state === 'chosen', spent: state === 'spent' })
+  return button.element
+}
+const word = (text: string, changed: boolean) => {
+  const tiles = wordTiles()
+  tiles.set(text, { changing: 0, changed })
+  return tiles.element
+}
+const bubble = thought()
+bubble.set('art/knight-bridge.webp')
+const waiting = bigButton({ icon: 'wand', label: 'Cast the spell', onPress: nothing })
+waiting.disabled = true
+
 const goal = goalBadge('castle')
 goal.set('12', 'The castle needs 12')
 const bar = progressBar('Loading')
@@ -67,10 +82,12 @@ document
     el('p', {}, 'Everything around the games is built from these. Tab through the page to check the focus rings.'),
     section(
       'Big button',
-      'The one thing to do next. At most one on a screen.',
+      'The one thing to do next. At most one on a screen. The last one is waiting for something else first.',
       'sky',
       bigButton({ icon: 'play', label: 'Play', onPress: nothing }),
       bigButton({ icon: 'retry', label: 'Try again', onPress: nothing }),
+      bigButton({ icon: 'wand', label: 'Cast the spell', onPress: nothing }),
+      waiting,
     ),
     section(
       'Round button',
@@ -82,6 +99,7 @@ document
       round('settings'),
       round('colour', '#e63950'),
       round('face', '#c98a5b'),
+      round('wizard', '#8b46d6'),
       round('helmet'),
       round('sword'),
     ),
@@ -99,6 +117,17 @@ document
       'paper',
       el('div', { class: 'ui-tiles' }, tile(1), tile(2, 'current'), tile(3, 'locked')),
     ),
+    section(
+      'Letters',
+      'Letters to choose from: open, chosen and already tried. They change the gold letter of the word.',
+      'sky',
+      letter('c'),
+      letter('h', 'chosen'),
+      letter('z', 'spent'),
+      word('bat', false),
+      word('hat', true),
+    ),
+    section('Thought bubble', 'A picture of what somebody needs.', 'sky', bubble.element),
     section(
       'Goal, stars and progress',
       'What to aim for, how it went, and how long to wait.',

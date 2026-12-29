@@ -44,6 +44,7 @@ const kaykit = { sheet: 'kaykit', roughness: 0.9, rim: 0.35 }
 /** Sets of things that stand still, in `public/art/scenery/`. */
 const scenery = {
   bridge: kaykit,
+  forest: kaykit,
   tools: kaykit,
 } satisfies Record<string, SetSpec>
 

@@ -2,7 +2,7 @@
  * Makes the finished models smaller to download, by storing everything except
  * positions with fewer digits. Run it after rebuilding any art.
  *
- *   node art/slim.mjs [part of a file name]
+ *   node art/slim.mjs [part of a file or folder name]
  */
 import { globSync, statSync } from 'node:fs'
 import { NodeIO } from '@gltf-transform/core'
@@ -11,7 +11,7 @@ import { quantize, resample, weld } from '@gltf-transform/functions'
 
 const io = new NodeIO().registerExtensions([KHRMeshQuantization])
 const folder = new URL('../public/art/', import.meta.url).pathname
-for (const file of globSync(`${folder}*/*${process.argv[2] ?? ''}*.glb`)) {
+for (const file of globSync(`${folder}*/*.glb`).filter((f) => f.slice(folder.length).includes(process.argv[2] ?? ''))) {
   const before = statSync(file).size
   const doc = await io.read(file)
   await doc.transform(

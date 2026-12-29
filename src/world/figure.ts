@@ -18,8 +18,9 @@ const position = new THREE.Vector3()
 const rotation = new THREE.Quaternion()
 const euler = new THREE.Euler(0, 0, 0, 'YXZ')
 const size = new THREE.Vector3()
+const scratch = new Float32Array(64 * 12)
 
-/** One character on the bridge: where it is, what it wears and what it is doing. */
+/** One character: where it is, what it wears and what it is doing. */
 export class Figure {
   x = 0
   y = 0
@@ -119,8 +120,14 @@ export class Figure {
     }
   }
 
-  /** Writes this frame's bones and colours for the graphics card. */
-  write(out: Float32Array, start: number) {
+  /** Puts something where a bone is, such as a hat on a head, without changing its size. */
+  carry(bone: string, thing: THREE.Object3D, lift = 0) {
+    this.rig.solve(this.pose, this.root(), scratch, 0)
+    this.rig.whereWas(bone, pivot).decompose(thing.position, thing.quaternion, size)
+    thing.position.add(size.set(0, lift, 0).applyQuaternion(thing.quaternion))
+  }
+
+  private root() {
     const { rig } = this
     const { middle } = rig
     const scale = this.scale * rig.unit
@@ -135,7 +142,13 @@ export class Figure {
       root.multiply(pivot.makeRotationFromEuler(euler.set(this.tumble, 0, this.twist)))
       root.multiply(pivot.makeTranslation(0, -middle, 0))
     }
-    rig.solve(this.pose, root, out, start)
+    return root
+  }
+
+  /** Writes this frame's bones and colours for the graphics card. */
+  write(out: Float32Array, start: number) {
+    const { rig } = this
+    rig.solve(this.pose, this.root(), out, start)
     const o = start + rig.bones * 12
     this.team.toArray(out, o)
     out[o + 3] = this.flash

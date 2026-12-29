@@ -1,6 +1,6 @@
 /**
  * Every pictogram on the site, drawn on a 24 by 24 grid. Icons follow the text
- * colour, except `colour` and `face`, which show a choice in `--swatch`.
+ * colour, except `colour`, `face` and `wizard`, which show a choice in `--swatch`.
  */
 const paths = {
   play: '<path d="M7 4.6v14.8c0 1 1.1 1.6 2 1.1l11.5-7.4c.8-.5.8-1.7 0-2.2L9 3.5c-.9-.5-2 .1-2 1.1z" fill="currentColor"/>',
@@ -19,6 +19,13 @@ const paths = {
   mute: '<path d="M4 9.5v5h3.5l5 4v-13l-5 4z" fill="currentColor"/><path d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
   settings:
     '<path d="M4 7h9m5 0h2M4 17h2m5 0h9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="15.5" cy="7" r="2.5" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="8.5" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="2.6"/>',
+  /** Cast a spell. */
+  wand: '<path d="M4.6 21.4 2.6 19.4 13.2 8.8l2 2z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m17 1.6 1.4 3.7 3.9.2-3 2.5 1 3.8-3.3-2.1-3.3 2.1 1-3.8-3-2.5 3.9-.2z" fill="currentColor"/>',
+  /** One spell, for counting how many are left. */
+  spell:
+    '<path d="M12 1.5c.9 6 3.6 8.7 10 10.5-6.4 1.8-9.1 4.5-10 10.5-.9-6-3.6-8.7-10-10.5 6.4-1.8 9.1-4.5 10-10.500z" fill="currentColor"/>',
+  wizard:
+    '<path d="M12.8 1.8 18 15.500H6z" fill="var(--swatch)" stroke="#2b2140" stroke-width="2" stroke-linejoin="round"/><ellipse cx="12" cy="17" rx="10" ry="3.6" fill="var(--swatch)" stroke="#2b2140" stroke-width="2"/><path d="m11.8 8 .8 1.9 2 .2-1.5 1.3.5 2-1.8-1.1-1.8 1.1.5-2L9 10.100l2-.2z" fill="#ffd23f"/>',
   lock: '<path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.6"/><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/>',
   castle: '<path d="M3 21V6h3.5v2.5h3V6h5v2.5h3V6H21v15h-6.5v-4a2.5 2.5 0 0 0-5 0v4z" fill="currentColor"/>',
   star: '<path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',

@@ -84,6 +84,33 @@ export class Stage {
     return { x: ((this.point.x + 1) / 2) * clientWidth, y: ((1 - this.point.y) / 2) * clientHeight }
   }
 
+  /** A picture of one thing on white, to show on the page. */
+  picture(thing: THREE.Object3D, size = 256) {
+    const scene = new THREE.Scene()
+    scene.background = new THREE.Color('#ffffff')
+    scene.add(thing, new THREE.HemisphereLight('#ffffff', '#c9c4e0', 2.2))
+    const sun = new THREE.DirectionalLight('#fff3df', 2.6)
+    sun.position.set(-3, 6, 5)
+    scene.add(sun)
+    const { center, radius } = new THREE.Box3().setFromObject(thing).getBoundingSphere(new THREE.Sphere())
+    const camera = new THREE.OrthographicCamera(-radius, radius, radius, -radius, 0.1, radius * 20)
+    camera.position
+      .set(3, 2.2, 4)
+      .normalize()
+      .multiplyScalar(radius * 6)
+      .add(center)
+    camera.lookAt(center)
+    this.renderer.setPixelRatio(1)
+    this.renderer.setSize(size, size, false)
+    this.renderer.render(scene, camera)
+    // Has to be copied before the browser next draws, or the picture is gone.
+    const copy = document.createElement('canvas')
+    copy.width = copy.height = size
+    copy.getContext('2d')!.drawImage(this.canvas, 0, 0)
+    this.resize()
+    return copy.toDataURL()
+  }
+
   /** Trades sharpness for smoothness on slower phones. */
   lowerQuality() {
     if (this.pixelRatio > 1) {

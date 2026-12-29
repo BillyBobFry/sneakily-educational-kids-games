@@ -90,7 +90,8 @@ export class Effects {
   )
   private sprites = new Sprites()
   private arrows: { from: Spot; to: Spot; time: number; onHit: () => void }[] = []
-  private arrowMesh: THREE.InstancedMesh
+  /** Only in games that load arrows. */
+  private arrowMesh?: THREE.InstancedMesh
   private slashes = Array.from({ length: 5 }, () => {
     const sprite = new THREE.Sprite()
     return { sprite, life: 0, size: 1 }
@@ -102,9 +103,11 @@ export class Effects {
   private nextPow = 0
 
   constructor(words: string[], props: Props) {
-    const arrow = props.shape('arrow')
-    this.arrowMesh = new THREE.InstancedMesh(arrow.geometry, arrow.material, 30)
-    this.arrowMesh.castShadow = true
+    if (props.has('arrow')) {
+      const arrow = props.shape('arrow')
+      this.arrowMesh = new THREE.InstancedMesh(arrow.geometry, arrow.material, 30)
+      this.arrowMesh.castShadow = true
+    }
     this.group.add(this.sprites.mesh)
     this.words = words.map((word, i) =>
       burstTexture(word, ['#ff9a5c', '#ffd84a', '#6fd0ff'][i % 3], ['#e8234f', '#f5760a', '#1f6fe0'][i % 3]),
@@ -118,7 +121,7 @@ export class Effects {
     })
     const color = new THREE.Color()
     for (let i = 0; i < CAPACITY; i++) this.confetti.setColorAt(i, color.set(colors[i % colors.length]))
-    for (const mesh of [this.confetti, this.arrowMesh]) {
+    for (const mesh of this.meshes()) {
       mesh.frustumCulled = false
       mesh.count = 0
       this.group.add(mesh)
@@ -130,6 +133,61 @@ export class Effects {
       s.sprite.renderOrder = 9
       this.group.add(s.sprite)
     }
+  }
+
+  private meshes() {
+    return this.arrowMesh ? [this.confetti, this.arrowMesh] : [this.confetti]
+  }
+
+  /** Twinkles that drift off in every direction. */
+  sparkle(x: number, y: number, z: number, n: number, size = 1, tints = ['#fff7c0', '#ff9df0', '#8fe3ff']) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2
+      const out = Math.random() * 1.6 * size
+      this.sprites.add(SPARK, x, y, z, tints[i % tints.length], {
+        vx: Math.cos(a) * out,
+        vy: Math.sin(a) * out + 0.4,
+        vz: (Math.random() - 0.5) * out,
+        drag: 1.5,
+        life: 0.35 + Math.random() * 0.4,
+        from: 0.26 * size,
+        to: 0.06,
+      })
+    }
+  }
+
+  /** The cloud that something appears out of. */
+  poof(x: number, y: number, z: number, size = 1, tint = '#f3e6ff') {
+    this.sprites.add(RING, x, y, z, '#ffffff', { from: 0.2 * size, to: 1.5 * size, life: 0.35 })
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2
+      const out = (1.6 + Math.random() * 1.6) * size
+      this.sprites.add(PUFF, x, y, z, i % 3 ? tint : '#ffffff', {
+        vx: Math.cos(a) * out,
+        vy: Math.sin(a) * out + 0.5,
+        vz: (Math.random() - 0.3) * out,
+        drag: 4,
+        life: 0.4 + Math.random() * 0.3,
+        from: 0.2 * size,
+        to: (0.35 + Math.random() * 0.25) * size,
+      })
+    }
+    this.sparkle(x, y, z, 10, size * 1.5)
+  }
+
+  /** One puff on its way somewhere: wind, water, smoke or fog. */
+  drift(from: Spot, speed: Spot, tint: string, { size = 0.3, life = 0.6, fall = 0, alpha = 0.9 } = {}) {
+    this.sprites.add(PUFF, from.x, from.y, from.z, tint, {
+      vx: speed.x,
+      vy: speed.y,
+      vz: speed.z,
+      drag: 0.4,
+      fall,
+      life,
+      from: size * 0.6,
+      to: size * 1.2,
+      alpha,
+    })
   }
 
   slash(x: number, y: number, z: number, size: number) {
@@ -144,11 +202,11 @@ export class Effects {
     this.arrows.push({ from, to, time: 0, onHit })
   }
 
-  splash(x: number, z: number) {
+  splash(x: number, z: number, y = -3) {
     for (let i = 0; i < 16; i++) {
       const a = Math.random() * Math.PI * 2
       const out = 0.6 + Math.random() * 2.2
-      this.sprites.add(PUFF, x, -3, z, i % 3 ? '#ffffff' : '#aeeeff', {
+      this.sprites.add(PUFF, x, y, z, i % 3 ? '#ffffff' : '#aeeeff', {
         vx: Math.cos(a) * out,
         vz: Math.sin(a) * out,
         vy: 4 + Math.random() * 5,
@@ -159,7 +217,7 @@ export class Effects {
         to: 0.12,
       })
     }
-    this.sprites.add(RING, x, -3, z, '#ffffff', { from: 0.3, to: 1.9, life: 0.6 })
+    this.sprites.add(RING, x, y, z, '#ffffff', { from: 0.3, to: 1.9, life: 0.6 })
   }
 
   /** A little dust, kicked up by running feet or a hard landing. */
@@ -271,8 +329,15 @@ export class Effects {
       this.confetti.setMatrixAt(i, dummy.matrix)
     })
 
+    this.drawArrows()
+    for (const mesh of this.meshes()) mesh.instanceMatrix.needsUpdate = true
+  }
+
+  private drawArrows() {
+    const { arrowMesh, dummy } = this
+    if (!arrowMesh) return
     dummy.scale.setScalar(1)
-    this.arrowMesh.count = Math.min(30, this.arrows.length)
+    arrowMesh.count = Math.min(30, this.arrows.length)
     this.arrows.slice(0, 30).forEach(({ from, to, time }, i) => {
       const at = (t: number) =>
         [
@@ -283,8 +348,7 @@ export class Effects {
       dummy.position.set(...at(time))
       dummy.lookAt(...at(time + 0.05))
       dummy.updateMatrix()
-      this.arrowMesh.setMatrixAt(i, dummy.matrix)
+      arrowMesh.setMatrixAt(i, dummy.matrix)
     })
-    for (const mesh of [this.confetti, this.arrowMesh]) mesh.instanceMatrix.needsUpdate = true
   }
 }

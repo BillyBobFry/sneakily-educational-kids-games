@@ -25,6 +25,7 @@ svg {
 .ui-big,
 .ui-pill,
 .ui-tile,
+.ui-letter,
 .ui-text-button {
   border: 0;
   color: inherit;
@@ -37,7 +38,7 @@ svg {
   outline-offset: 3px;
 }
 /* These sit on top of a game, so the ring is white against their own dark edge. */
-:is(.ui-round, .ui-big, .ui-pill, .ui-card):focus-visible {
+:is(.ui-round, .ui-big, .ui-pill, .ui-letter, .ui-card):focus-visible {
   outline: 5px solid var(--paper);
 }
 .ui-round,
@@ -50,7 +51,8 @@ svg {
 .ui-round,
 .ui-big,
 .ui-pill,
-.ui-tile {
+.ui-tile,
+.ui-letter {
   transition:
     translate 0.08s,
     box-shadow 0.08s;
@@ -93,6 +95,18 @@ svg {
     inset 0 5px 0 var(--gold-light),
     inset 0 -7px 0 var(--gold-dark),
     0 2px 0 var(--ink);
+}
+/* Nothing to do yet. It keeps its place, but stops looking like a button (UX-27, UX-58). */
+.ui-big:disabled {
+  border-color: #ffffff59;
+  background: #2b214059;
+  box-shadow: none;
+  color: #ffffff8c;
+  cursor: default;
+}
+.ui-big:disabled :is(svg, path, path[fill='none']) {
+  filter: none;
+  stroke: none;
 }
 .ui-big svg {
   overflow: visible;
@@ -186,6 +200,45 @@ svg {
 .ui-tile svg {
   width: 34px;
   height: 34px;
+}
+
+/* Letters to choose from. All alike, so nothing hints at which to pick (UX-209). */
+.ui-letter {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 62px;
+  height: 66px;
+  padding: 2px 0 0;
+  border: var(--edge);
+  border-radius: 18px;
+  background: linear-gradient(var(--paper) 45%, var(--paper-shade));
+  box-shadow:
+    inset 0 3px 0 var(--paper),
+    0 5px 0 var(--ink);
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+}
+.ui-letter:enabled:active,
+.ui-letter[aria-pressed='true'] {
+  translate: 0 4px;
+  box-shadow:
+    inset 0 3px 0 var(--paper),
+    0 1px 0 var(--ink);
+}
+/* You are here. */
+.ui-letter[aria-pressed='true'] {
+  background: var(--gold);
+}
+/* Already tried. */
+.ui-letter:disabled {
+  border-style: dashed;
+  border-color: #ffffff8c;
+  background: #2b214059;
+  box-shadow: none;
+  color: #ffffffa6;
+  cursor: default;
 }
 
 .ui-text-button {
@@ -308,6 +361,76 @@ svg {
 }
 .ui-goal b {
   translate: 0 3px;
+}
+
+/* A word to read, with the letter that can change in gold. */
+.ui-word {
+  display: flex;
+  gap: 6px;
+  width: max-content;
+}
+.ui-word b {
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 84px;
+  padding-top: 4px;
+  border: 4px solid var(--ink);
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: 0 6px 0 var(--ink);
+  font-size: 64px;
+  font-weight: 800;
+  line-height: 1;
+}
+.ui-word .changing {
+  background: linear-gradient(#fff6cf, #ffe48a);
+  box-shadow:
+    0 0 0 5px var(--sun),
+    0 6px 0 5px var(--ink);
+}
+.ui-word .changed {
+  background: var(--gold);
+  animation: ui-drop 0.22s var(--spring);
+}
+@keyframes ui-drop {
+  from {
+    transform: translateY(-26px) scale(1.15);
+  }
+}
+
+.ui-thought {
+  position: relative;
+  width: 118px;
+  height: 100px;
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.ui-thought img {
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+  border-radius: 50%;
+  object-fit: contain;
+}
+/* The little bubbles leading down to whoever is thinking. */
+.ui-thought i {
+  position: absolute;
+  top: 92%;
+  right: 20%;
+  width: 22px;
+  height: 20px;
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.ui-thought i:last-child {
+  top: 116%;
+  right: 10%;
+  width: 14px;
+  height: 13px;
+  border-width: 3px;
 }
 
 .ui-stars {
@@ -449,6 +572,13 @@ svg {
   accent-color: var(--link);
 }
 
+@media (max-width: 374px) {
+  .ui-thought {
+    width: 88px;
+    height: 74px;
+  }
+}
+
 @media (orientation: landscape) and (max-height: 520px) {
   .ui-big {
     width: 84px;
@@ -466,6 +596,16 @@ svg {
     width: 60px;
     height: 60px;
   }
+  .ui-word b {
+    width: 54px;
+    height: 60px;
+    border-radius: 16px;
+    font-size: 46px;
+  }
+  .ui-thought {
+    width: 92px;
+    height: 78px;
+  }
   .ui-tiles {
     grid-template-columns: repeat(6, 1fr);
   }
@@ -482,13 +622,15 @@ svg {
 
 @media (prefers-reduced-motion: reduce) {
   .ui-stars .on,
-  .ui-pill.up {
+  .ui-pill.up,
+  .ui-word .changed {
     animation: none;
   }
   .ui-round,
   .ui-big,
   .ui-pill,
   .ui-tile,
+  .ui-letter,
   .ui-card,
   .ui-progress b {
     transition: none;

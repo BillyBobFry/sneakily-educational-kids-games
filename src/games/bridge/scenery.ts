@@ -1,11 +1,13 @@
 import * as THREE from 'three'
 import type { Random } from '../../random'
 import type { Art } from '../../world/art'
-import { SEA, type Outdoors } from '../../world/outdoors'
+import { SEA, type Outdoors, type Sky } from '../../world/outdoors'
 import type { Spot } from '../../world/props'
 
 export const BRIDGE_HALF_WIDTH = 3.75
 const TILE = 4
+/** The time of day moves on as the player wins. */
+const skies: Sky[] = ['day', 'sunset', 'night']
 
 /** The bridge, the castle's island and everything in the sea around them. */
 export class Scenery {
@@ -20,7 +22,7 @@ export class Scenery {
 
   /** Builds the bridge from z = 12 down to the castle island. */
   build(castleZ: number, themeIndex: number, r: Random) {
-    this.outdoors.setTheme(themeIndex)
+    this.outdoors.setSky(skies[themeIndex % skies.length])
     const { props } = this.art
     for (const child of this.level.children.slice()) {
       this.level.remove(child)

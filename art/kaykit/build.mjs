@@ -150,7 +150,8 @@ export function flame(size, cell) {
 
 /**
  * Each item is [model, x, y, z, scale, turn, look] where the scale can be three
- * numbers. A look has a tint, and how much it glows.
+ * numbers. A look has a tint, how much it glows, and `swap`, which repaints one
+ * cell of the colour sheet as another, such as { '9,2': [3, 1] } for purple leaves.
  */
 export async function build(name, items, { reach = 1, ground = null, strength = 0.75, solid = null } = {}) {
   const all = { position: [], normal: [], uv: [], index: [] }
@@ -171,7 +172,12 @@ export async function build(name, items, { reach = 1, ground = null, strength = 
       all.normal.push(...v.fromArray(g.normal, i).applyMatrix3(n).normalize())
       looks.push(look)
     }
-    all.uv.push(...g.uv)
+    for (let i = 0; i < g.uv.length; i += 2) {
+      const [across, down] = [g.uv[i] * 16, g.uv[i + 1] * 4]
+      const [column, row] = [Math.floor(across), Math.floor(down)]
+      const [c, r] = look.swap?.[`${column},${row}`] ?? [column, row]
+      all.uv.push((c + across - column) / 16, (r + down - row) / 4)
+    }
     for (const i of g.index) all.index.push(base + i)
   }
   if (solid) solid(all)

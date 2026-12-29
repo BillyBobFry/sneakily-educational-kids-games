@@ -20,8 +20,9 @@ interface Theme {
   from: [number, number, number]
 }
 
-const themes: Theme[] = [
-  {
+/** Skies to choose from. */
+const skies = {
+  day: {
     top: '#1f7fe0',
     middle: '#5fbdf5',
     horizon: '#dff6ff',
@@ -35,7 +36,7 @@ const themes: Theme[] = [
     rim: '#eaf8ff',
     from: [-0.55, 1, 0.5],
   },
-  {
+  sunset: {
     top: '#6a4fc0',
     middle: '#ff8f78',
     horizon: '#ffe3ae',
@@ -49,7 +50,7 @@ const themes: Theme[] = [
     rim: '#ffd9a8',
     from: [-0.8, 0.75, 0.35],
   },
-  {
+  night: {
     top: '#141a56',
     middle: '#3f4bb0',
     horizon: '#a99bf0',
@@ -63,7 +64,24 @@ const themes: Theme[] = [
     rim: '#a9c4ff',
     from: [-0.45, 1, 0.4],
   },
-]
+  /** Just after dark, with a glow still behind the hills. Spooky, but not frightening. */
+  dusk: {
+    top: '#1b1650',
+    middle: '#6d3fa8',
+    horizon: '#ff9d8a',
+    sea: '#4b3a9c',
+    shallow: '#c98af0',
+    deep: '#241a66',
+    sun: '#ffd9c2',
+    light: 3.1,
+    bounce: '#7a5ab8',
+    ambient: 1.7,
+    rim: '#ffb6e0',
+    from: [-0.7, 0.9, 0.55],
+  },
+} satisfies Record<string, Theme>
+
+export type Sky = keyof typeof skies
 
 /** The height of the sea. */
 export const SEA = -3.2
@@ -300,14 +318,13 @@ export class Outdoors {
     this.ripples.value.dispose()
   }
 
-  private themed = -1
+  private current: Sky | null = null
 
   /** Lights everything, including reflections on metal, to match the sky. */
-  setTheme(index: number) {
-    const i = index % themes.length
-    if (i === this.themed) return
-    this.themed = i
-    const theme = themes[i]
+  setSky(name: Sky) {
+    if (name === this.current) return
+    this.current = name
+    const theme: Theme = skies[name]
     this.scene.fog!.color.set(theme.horizon)
     this.direction.set(...theme.from)
     const sky = this.sky.material.uniforms
@@ -352,6 +369,13 @@ export class Outdoors {
     this.scene.environment = generator.fromScene(room, 0.03, 1, 400).texture
     this.scene.environmentIntensity = 0.55
     generator.dispose()
+  }
+
+  /** A stretch of the same water, for a river or a pond. */
+  water(width: number, length: number) {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, length).rotateX(-Math.PI / 2), this.sea.material)
+    mesh.renderOrder = this.sea.renderOrder
+    return mesh
   }
 
   /** Rings of foam where land meets the sea. */

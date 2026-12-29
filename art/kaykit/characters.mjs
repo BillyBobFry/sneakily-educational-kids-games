@@ -41,6 +41,9 @@ const mageCells = {
   '3,0': [0, 0, 1, 0],
   '4,0': [0, 0, 1, 0],
   '3,1': [0, 0, 1, 0],
+  '2,1': [1, 0, 0, 0],
+  '1,2': [1, 0, 0, 0],
+  '4,3': [1, 0, 0, 0],
   '6,2': [0, 0, 0, 0.7],
 }
 const skeletonCells = {
@@ -304,6 +307,10 @@ await character({
     '0,1': ['#ffffff', '#6f6f86'],
     '1,1': ['#ffffff', '#6f6f86'],
     '7,1': ['#a9a9bb', '#4d4d60'],
+    // The cape is a darker shade of the robe, so that it stands out from behind.
+    '2,1': ['#9a9ab0', '#4a4a60'],
+    '1,2': ['#9a9ab0', '#4a4a60'],
+    '4,3': ['#f4f4ff', '#8f8fa6'],
     '6,2': ['#f6ff9a', '#25d0a0'],
   },
   parts: {
