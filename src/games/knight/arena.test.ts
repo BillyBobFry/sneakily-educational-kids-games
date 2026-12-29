@@ -6,14 +6,16 @@ import {
   chests,
   clash,
   FIRST,
+  gain,
   guardFor,
   LEVELS,
   missing,
-  opened,
   recruit,
   starsFor,
   stranger,
+  weakened,
   WEAKEST,
+  type Choice,
 } from './arena'
 
 const strengths = Array.from({ length: 98 }, (_, i) => i + WEAKEST)
@@ -62,33 +64,49 @@ describe('guardFor', () => {
 
 describe('chests', () => {
   const random = seeded(4)
-  const sent = strengths.flatMap((strength) =>
-    Array.from({ length: 30 }, () => {
-      const { prizes, guarded } = chests(strength, LEVELS[1], random)
-      const worth = prizes.map((prize) => opened(strength, prize))
-      return { prizes, guarded, worth, doubles: prizes.some((prize) => prize.double) }
-    }),
+  const sent = LEVELS.flatMap((level) =>
+    strengths.flatMap((strength) =>
+      Array.from({ length: 12 }, () => {
+        const pair = chests(strength, level, undefined, random)
+        const worth = pair.prizes.map((prize) => gain(strength, prize))
+        return { ...pair, strength, worth, best: worth[0] > worth[1] ? 0 : 1 }
+      }),
+    ),
   )
+  const of = (choice: Choice) => sent.filter((pair) => pair.choice === choice)
 
-  it('are never two of the same', () => {
-    const plain = sent.filter(({ doubles }) => !doubles)
-    expect(plain.filter(({ worth: [a, b] }) => a === b)).toEqual([])
+  it('are always worth something, and never the same', () => {
+    const growing = sent.filter(({ choice }) => choice !== 'boss')
+    expect(growing.filter(({ worth: [a, b] }) => a === b || a < 1 || b < 1)).toEqual([])
   })
 
-  it('put the guard by the bigger number', () => {
-    const wrong = sent.filter(({ guarded, worth }) => guarded !== undefined && worth[guarded] !== Math.max(...worth))
-    expect(wrong).toEqual([])
+  it('are never the same choice twice running', () => {
+    const again = strengths.map((strength) => chests(strength, LEVELS[0], 'ten', random).choice)
+    // A big army on the first level has only one choice left, so it's allowed there.
+    expect(again.slice(0, 10)).toEqual(Array.from({ length: 10 }, () => 'double'))
+    expect(again.every(Boolean)).toBe(true)
   })
 
-  it('make doubling sometimes better and sometimes worse', () => {
-    const doubled = sent.filter(({ doubles }) => doubles)
-    const better = doubled.filter(({ prizes, worth }) => {
-      const [a, b] = worth
-      return prizes[0].double ? a > b : b > a
-    })
-    const share = better.length / doubled.length
-    expect(share).toBeGreaterThan(0.25)
-    expect(share).toBeLessThan(0.85)
+  it('put the guard by either one, so that it never gives the answer away', () => {
+    const guarded = sent.filter((pair) => pair.guarded !== undefined)
+    const better = guarded.filter((pair) => pair.guarded === pair.best)
+    expect(better.length / guarded.length).toBeGreaterThan(0.4)
+    expect(better.length / guarded.length).toBeLessThan(0.6)
+  })
+
+  it.each(['double', 'ten', 'sum'] as const)('make %s sometimes better and sometimes worse', (choice) => {
+    const pairs = of(choice)
+    const better = pairs.filter(({ prizes, best }) => prizes[best].kind === choice)
+    expect(better.length / pairs.length).toBeGreaterThan(0.3)
+    expect(better.length / pairs.length).toBeLessThan(0.7)
+  })
+
+  it('never leave the boss with nobody', () => {
+    expect([25, 9, 3].map((boss) => weakened(boss, 9))).toEqual([16, WEAKEST, WEAKEST])
+  })
+
+  it('make up the next ten', () => {
+    expect([7, 10, 17, 20].map((n) => n + gain(n, { kind: 'ten' }))).toEqual([10, 20, 20, 30])
   })
 })
 

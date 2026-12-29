@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { drawBadge } from '../../world/badge'
 
 /** Whose number it is. They differ in shape as well as colour (UX-36). */
-export type Kind = 'me' | 'foe' | 'recruit' | 'boss' | 'chest' | 'alert'
+export type Kind = 'me' | 'foe' | 'recruit' | 'boss' | 'chest' | 'against' | 'alert'
 /** The most numbers to keep drawings of. */
 const KEPT = 90
 
@@ -20,7 +20,7 @@ function draw(kind: Kind, words: string) {
   const canvas = document.createElement('canvas')
   if (kind === 'boss') drawBadge(canvas, words)
   else {
-    const wide = kind === 'chest' ? 384 : 256
+    const wide = kind === 'chest' || kind === 'against' ? 384 : 256
     canvas.width = wide
     canvas.height = 256
     const g = canvas.getContext('2d')!
@@ -29,6 +29,8 @@ function draw(kind: Kind, words: string) {
       foe: ['#2b2140', '#ffffff', '#ffffff'],
       recruit: ['#5b3a9e', '#ffc233', '#ffffff'],
       chest: ['#ffffff', '#2b2140', '#2b2140'],
+      // About the boss, so it looks like his.
+      against: ['#5b3a9e', '#ffc233', '#ffffff'],
       alert: ['#ff5a36', '#ffffff', '#ffffff'],
     }[kind]
     g.beginPath()
@@ -53,20 +55,40 @@ function draw(kind: Kind, words: string) {
     if (kind === 'recruit') g.closePath()
     g.lineJoin = 'round'
     g.lineWidth = 30
-    g.strokeStyle = kind === 'foe' || kind === 'recruit' || kind === 'alert' ? '#2b2140' : '#ffffff'
+    g.strokeStyle =
+      kind === 'foe' || kind === 'recruit' || kind === 'alert' || kind === 'against' ? '#2b2140' : '#ffffff'
     g.stroke()
     g.lineWidth = 16
     g.strokeStyle = edge
     g.stroke()
     g.fillStyle = face
     g.fill()
-    const size =
-      kind === 'chest' ? (words.length > 3 ? 92 : 124) : words.length > 2 ? 108 : words.length > 1 ? 138 : 164
+    const size = wide > 256 ? (words.length > 3 ? 112 : 124) : words.length > 2 ? 108 : words.length > 1 ? 138 : 164
     g.font = `800 ${size}px "Baloo 2", sans-serif`
     g.textAlign = 'center'
     g.textBaseline = 'middle'
     g.fillStyle = ink
-    g.fillText(words, wide / 2, 128 + size * 0.07, wide - 64)
+    if (kind === 'against') {
+      g.fillText(words, wide / 2 + 56, 128 + size * 0.07, 190)
+      // His crown.
+      g.beginPath()
+      for (const [x, y] of [
+        [58, 92],
+        [84, 118],
+        [108, 80],
+        [132, 118],
+        [158, 92],
+        [150, 166],
+        [66, 166],
+      ])
+        g.lineTo(x, y)
+      g.closePath()
+      g.lineWidth = 8
+      g.strokeStyle = '#ffc233'
+      g.stroke()
+      g.fillStyle = '#ffc233'
+      g.fill()
+    } else g.fillText(words, wide / 2, 128 + size * 0.07, wide - 64)
   }
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
@@ -88,7 +110,7 @@ export class Label {
     private size: number,
   ) {
     this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true, toneMapped: false }))
-    this.sprite.renderOrder = { me: 30, alert: 9, chest: 8, boss: 7, recruit: 7, foe: 6 }[kind]
+    this.sprite.renderOrder = { me: 30, alert: 9, chest: 8, against: 8, boss: 7, recruit: 7, foe: 6 }[kind]
   }
 
   /** `swell` makes it bounce when it changes. */
@@ -101,6 +123,6 @@ export class Label {
     }
     const size = this.size * swell
     this.sprite.position.set(x, y, z)
-    this.sprite.scale.set(this.kind === 'chest' ? size * 1.5 : size, size, 1)
+    this.sprite.scale.set(this.kind === 'chest' || this.kind === 'against' ? size * 1.5 : size, size, 1)
   }
 }

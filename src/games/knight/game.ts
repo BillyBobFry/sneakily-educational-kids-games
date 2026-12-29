@@ -12,12 +12,15 @@ import {
   beaten,
   BOSS,
   chests,
+  gain,
+  nextTen,
+  weakened,
+  type Choice,
   clash,
   FIRST,
   guardFor,
   levelAt,
   missing,
-  opened,
   RADIUS,
   recruit,
   START,
@@ -89,6 +92,8 @@ interface Foe {
 }
 interface Box extends Spot {
   prize: Prize
+  /** What it said when it was opened or taken away. */
+  words?: string
   mesh: THREE.Mesh
   label: Label
   state: 'shut' | 'open' | 'leaving'
@@ -107,8 +112,8 @@ const RUN = 5.6
 /** How far down the page the boss's number has to stay, to be clear of the buttons. */
 const TOP = 134
 /** Seconds between pairs of chests, and how long they stay. */
-const CHESTS_EVERY = 15
-const CHESTS_STAY = 8.5
+const CHESTS_EVERY = 11
+const CHESTS_STAY = 9
 /** Seconds before a skeleton nobody has fought gives up and goes. */
 const PATIENCE = 11
 /** Seconds to notice that the army is bigger than the boss, before being told. */
@@ -146,7 +151,9 @@ export class KnightGame {
   private nextStranger = 0
   private nextRecruit = 0
   private nextChests = 0
-  private pairs = 0
+  private lastChoice?: Choice
+  /** How many times each kind of choice has been read out. */
+  private readonly heard = new Map<Choice, number>()
   private nextCharge = 0
   /** How many times in a row the boss has won. His army then fills up more slowly. */
   private losses = 0
@@ -201,10 +208,11 @@ export class KnightGame {
     this.battle = this.bumped = this.aim = this.pointer = this.duel = null
     this.begun = false
     this.ready = 0
-    this.played = this.pairs = this.counted = 0
+    this.played = this.counted = 0
+    this.lastChoice = undefined
     this.nextStranger = 0
     this.nextRecruit = 1.5
-    this.nextChests = 7
+    this.nextChests = 5
     this.nextCharge = 3
     Object.assign(this.me, START, { y: 0, vx: 0, vz: 0, yaw: Math.PI })
 
@@ -357,7 +365,8 @@ export class KnightGame {
 
   private addChests() {
     const { knight } = words()
-    const pair = chests(this.strength, this.level, this.random)
+    const pair = chests(this.strength, this.level, this.lastChoice, this.random)
+    this.lastChoice = pair.choice
     // Either side of the player, so that both are in view.
     const clamp = (n: number, most: number) => Math.max(-most, Math.min(most, n))
     const middle = clamp(this.me.x, 5)
@@ -366,7 +375,7 @@ export class KnightGame {
     pair.prizes.forEach((prize, i) => {
       const spot = { x: middle + (i ? 4.2 : -4.2), z }
       const mesh = this.art.props.one('box')
-      const label = new Label('chest', 2.1)
+      const label = new Label(prize.kind === 'boss' ? 'against' : 'chest', 2.1)
       this.things.add(mesh)
       this.labels.add(label.sprite)
       this.boxes.push({ ...spot, prize, mesh, label, state: 'shut', time: 0 })
@@ -377,16 +386,45 @@ export class KnightGame {
       }
     })
     sfx.pick()
-    // Said a couple of times, for anyone who can't read "double" yet. After that it would be nagging.
-    if (this.pairs++ < 2) {
-      const [a, b] = pair.prizes.map((prize) => (prize.double ? knight.double : knight.say.plus(prize.plus)))
+    // Said the first couple of times, for anyone who can't read it yet. After that it would be nagging.
+    const heard = this.heard.get(pair.choice) ?? 0
+    this.heard.set(pair.choice, heard + 1)
+    if (heard < 2) {
+      const [a, b] = pair.prizes.map((prize) => this.sayPrize(prize))
       speak(knight.say.choose(a, b))
     }
   }
 
   private prizeWords(prize: Prize) {
     const { knight } = words()
-    return prize.double ? knight.double : knight.plus(prize.plus)
+    switch (prize.kind) {
+      case 'plus':
+        return knight.plus(prize.n)
+      case 'sum':
+        return knight.sum(prize.a, prize.b)
+      case 'double':
+        return knight.double
+      case 'ten':
+        return knight.ten(nextTen(this.strength))
+      case 'boss':
+        return knight.minus(prize.n)
+    }
+  }
+
+  private sayPrize(prize: Prize) {
+    const { double, say } = words().knight
+    switch (prize.kind) {
+      case 'plus':
+        return say.plus(prize.n)
+      case 'sum':
+        return say.sum(prize.a, prize.b)
+      case 'double':
+        return double
+      case 'ten':
+        return say.ten(nextTen(this.strength))
+      case 'boss':
+        return say.against(prize.n)
+    }
   }
 
   private float(text: string, x: number, y: number, z: number) {
@@ -628,23 +666,34 @@ export class KnightGame {
 
   private open(box: Box) {
     const { me } = this
+    const { prize } = box
+    const { knight } = words()
     const from = this.strength
+    const more = gain(from, prize)
+    // What it says stays as it was, even though the army has grown.
+    box.words = this.prizeWords(prize)
     box.state = 'open'
     box.time = 0
-    this.strength = opened(from, box.prize)
+    // Only one of them, so the other goes up in a puff of smoke.
+    this.clearBoxes()
+    this.strength += more
     this.from = { x: box.x, z: box.z }
     this.effects.burst(box.x, 1, box.z, 40, 5)
     this.effects.sparkle(me.x, 1.5, me.z, 24, 2.4)
     this.stage.shake(0.15)
     sfx.giant()
-    if (box.prize.double) speak(words().knight.say.doubled(from, this.strength))
-    // Only one of them, so the other goes up in a puff of smoke.
-    this.clearBoxes()
+    if (more) this.float(knight.plus(more), box.x, 2.6, box.z)
+    // Working it out comes first, and then hearing the answer.
+    if (prize.kind === 'double') speak(knight.say.doubled(from, this.strength))
+    else if (prize.kind === 'sum') speak(knight.say.added(prize.a, prize.b))
+    else if (prize.kind === 'ten') speak(knight.say.made(more, this.strength))
+    else if (prize.kind === 'boss') this.weaken(prize.n)
   }
 
   private clearBoxes() {
     for (const box of this.boxes) {
       if (box.state !== 'shut') continue
+      box.words ??= this.prizeWords(box.prize)
       box.state = 'leaving'
       box.time = 0
       this.effects.poof(box.x, 0.7, box.z, 1.4)
@@ -668,9 +717,21 @@ export class KnightGame {
     else if (full > 0.75) speak(words().knight.say.nearly)
   }
 
+  /** Some of his army runs away. */
+  private weaken(n: number) {
+    const { boss } = this
+    boss.strength = weakened(boss.strength, n)
+    boss.figure.play('hit', { loop: false, restart: true, fade: 0.05 })
+    boss.figure.flash = 1
+    this.effects.pow(boss.x, 2, boss.z, 3.4)
+    this.float(words().knight.minus(n), boss.x + 1.8, 3, boss.z + 1)
+    this.events.boss(boss.strength, this.bossFull())
+    speak(words().knight.say.weakened(n, boss.strength))
+  }
+
   private bossFull() {
     const { boss, full } = this.level
-    return Math.min(1, (this.boss.strength - boss) / (full - boss))
+    return Math.max(0, Math.min(1, (this.boss.strength - boss) / (full - boss)))
   }
 
   private vanish(foe: Foe) {
@@ -1028,7 +1089,7 @@ export class KnightGame {
       mesh.rotation.z = shake
       mesh.scale.setScalar(1.55 * Math.max(0.01, left))
       mesh.scale.y *= 1 + Math.sin(this.time * 3 + x) * 0.04
-      label.show(this.prizeWords(box.prize), x, 2.35, z + 0.1, Math.max(0.01, left))
+      label.show(box.words ?? this.prizeWords(box.prize), x, 2.35, z + 0.1, Math.max(0.01, left))
       if (left > 0 || shut) continue
       this.things.remove(mesh)
       this.labels.remove(label.sprite)

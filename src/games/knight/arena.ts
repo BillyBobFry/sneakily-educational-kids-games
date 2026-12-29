@@ -35,15 +35,90 @@ export interface Level {
   charge: number
   /** The part of the army that runs away after losing a fight. */
   loss: number
+  /** The kinds of chests that land. */
+  choices: Choice[]
 }
+const ALL: Choice[] = ['double', 'ten', 'sum', 'boss']
 /** The first is easy to win, to find out what's going on. Each one after that needs a bit more thought. */
 export const LEVELS: Level[] = [
-  { boss: 20, full: 45, most: 4, biggest: 9, every: 5, march: 1.1, crowd: 5, chargers: 1, charge: 1.7, loss: 0.2 },
-  { boss: 25, full: 50, most: 5, biggest: 13, every: 4.6, march: 1.2, crowd: 5, chargers: 1, charge: 1.9, loss: 0.25 },
-  { boss: 32, full: 58, most: 6, biggest: 19, every: 4.1, march: 1.4, crowd: 6, chargers: 2, charge: 2.4, loss: 0.3 },
-  { boss: 40, full: 66, most: 7, biggest: 27, every: 3.6, march: 1.6, crowd: 6, chargers: 2, charge: 2.8, loss: 0.35 },
-  { boss: 48, full: 75, most: 8, biggest: 35, every: 3.2, march: 1.8, crowd: 7, chargers: 3, charge: 3.2, loss: 0.4 },
-  { boss: 56, full: 84, most: 9, biggest: 45, every: 2.9, march: 2, crowd: 8, chargers: 3, charge: 3.6, loss: 0.5 },
+  {
+    boss: 20,
+    full: 45,
+    most: 4,
+    biggest: 9,
+    every: 5,
+    march: 1.1,
+    crowd: 5,
+    chargers: 1,
+    charge: 1.7,
+    loss: 0.2,
+    choices: ['double', 'ten'],
+  },
+  {
+    boss: 25,
+    full: 50,
+    most: 5,
+    biggest: 13,
+    every: 4.6,
+    march: 1.2,
+    crowd: 5,
+    chargers: 1,
+    charge: 1.9,
+    loss: 0.25,
+    choices: ['double', 'ten', 'boss'],
+  },
+  {
+    boss: 32,
+    full: 58,
+    most: 6,
+    biggest: 19,
+    every: 4.1,
+    march: 1.4,
+    crowd: 6,
+    chargers: 2,
+    charge: 2.4,
+    loss: 0.3,
+    choices: ALL,
+  },
+  {
+    boss: 40,
+    full: 66,
+    most: 7,
+    biggest: 27,
+    every: 3.6,
+    march: 1.6,
+    crowd: 6,
+    chargers: 2,
+    charge: 2.8,
+    loss: 0.35,
+    choices: ALL,
+  },
+  {
+    boss: 48,
+    full: 75,
+    most: 8,
+    biggest: 35,
+    every: 3.2,
+    march: 1.8,
+    crowd: 7,
+    chargers: 3,
+    charge: 3.2,
+    loss: 0.4,
+    choices: ALL,
+  },
+  {
+    boss: 56,
+    full: 84,
+    most: 9,
+    biggest: 45,
+    every: 2.9,
+    march: 2,
+    crowd: 8,
+    chargers: 3,
+    charge: 3.6,
+    loss: 0.5,
+    choices: ALL,
+  },
 ]
 export const levelAt = (level: number) => LEVELS[Math.min(level, LEVELS.length - 1)]
 
@@ -70,32 +145,86 @@ export function stranger(strength: number, others: readonly number[], level: Lev
 /** Someone on the way to join the boss. Always worth stopping, so never too strong to. */
 export const recruit = (strength: number, level: Level, random: Random) => smaller(strength, level, random)
 
-export type Prize = { double: true } | { double: false; plus: number }
-export const opened = (strength: number, prize: Prize) => (prize.double ? strength * 2 : strength + prize.plus)
+export type Prize =
+  | { kind: 'plus'; n: number }
+  /** Two numbers to add up first. */
+  | { kind: 'sum'; a: number; b: number }
+  | { kind: 'double' }
+  /** Enough people to make the next ten, and so another horse. */
+  | { kind: 'ten' }
+  /** Takes some away from the boss, instead of adding any. */
+  | { kind: 'boss'; n: number }
 
+export const nextTen = (strength: number) => (Math.floor(strength / 10) + 1) * 10
+
+/** How many people a chest is worth to an army of this size. */
+export function gain(strength: number, prize: Prize) {
+  switch (prize.kind) {
+    case 'plus':
+      return prize.n
+    case 'sum':
+      return prize.a + prize.b
+    case 'double':
+      return strength
+    case 'ten':
+      return nextTen(strength) - strength
+    case 'boss':
+      return 0
+  }
+}
+
+/** What the boss has left after losing some. There's always a boss to fight. */
+export const weakened = (boss: number, n: number) => Math.max(WEAKEST, boss - n)
+
+/** The kinds of choice there are. Each is worth working out, because neither chest is always better. */
+export type Choice = 'double' | 'ten' | 'sum' | 'boss'
 /** Two chests that land together. Opening one makes the other vanish. */
 export interface Pair {
+  choice: Choice
   prizes: [Prize, Prize]
   /** Which one somebody strong is standing by, if either. */
   guarded?: 0 | 1
 }
 
-export function chests(strength: number, { biggest }: Level, random: Random): Pair {
-  const plus = (n: number): Prize => ({ double: false, plus: n })
-  const swap = random() < 0.5
-  // Which is better depends on how many you have when you get there.
-  if (strength <= 16 && random() < 0.55) {
-    const prizes: [Prize, Prize] = [{ double: true }, plus(Math.max(2, Math.round(strength * (0.6 + random() * 0.9))))]
-    return { prizes: swap ? [prizes[1], prizes[0]] : prizes }
+/** Doubling a big army would be the end of the contest, and is a hard sum besides. */
+const MOST_TO_DOUBLE = 20
+
+export function chests(strength: number, { biggest, choices }: Level, last: Choice | undefined, random: Random): Pair {
+  const suit = choices.filter((choice) => choice !== 'double' || strength <= MOST_TO_DOUBLE)
+  const fresh = suit.filter((choice) => choice !== last)
+  const able = fresh.length ? fresh : suit
+  const choice = able[Math.floor(random() * able.length)]
+  /** Close enough to a number to need working out, but far enough from it to matter. */
+  const near = (n: number, by: number): Prize => {
+    if (n > 1 && random() < 0.5) return { kind: 'plus', n: n - whole(random, Math.min(2, n - 1), Math.min(by, n - 1)) }
+    return { kind: 'plus', n: n + whole(random, 2, by) }
   }
-  // A few for nothing, or more if you dare. For a big army that's whole horses.
-  const few = strength > 16 ? whole(random, 3, 6) : whole(random, 1, 3)
-  const more = strength > 16 ? 10 : few + whole(random, 3, 5)
-  const guarded = strength < biggest ? (swap ? 1 : 0) : undefined
-  return { prizes: swap ? [plus(few), plus(more)] : [plus(more), plus(few)], guarded }
+  const pair = (): [Prize, Prize] => {
+    switch (choice) {
+      case 'double':
+        return [{ kind: 'double' }, near(strength, Math.max(3, Math.round(strength * 0.6)))]
+      case 'ten':
+        return [{ kind: 'ten' }, near(gain(strength, { kind: 'ten' }), 6)]
+      case 'sum': {
+        const a = whole(random, 2, 6)
+        const b = whole(random, 2, 6)
+        return [{ kind: 'sum', a, b }, near(a + b, 5)]
+      }
+      case 'boss':
+        return [
+          { kind: 'boss', n: whole(random, 3, 10) },
+          { kind: 'plus', n: whole(random, 3, 10) },
+        ]
+    }
+  }
+  const prizes = pair()
+  if (random() < 0.5) prizes.reverse()
+  if (choice === 'boss' || strength >= biggest || random() < 0.6) return { choice, prizes }
+  // By either of them, because always guarding the better one would give the answer away.
+  return { choice, prizes, guarded: random() < 0.5 ? 0 : 1 }
 }
 
-/** Who stands by the bigger number. Strong enough to be a risk, but no stronger than anyone else. */
+/** Who stands by a guarded chest. Strong enough to be a risk, but no stronger than anyone else. */
 export const guardFor = (strength: number, { biggest }: Level, random: Random) =>
   Math.min(biggest, strength + whole(random, 1, Math.max(2, strength * 0.3)))
 
