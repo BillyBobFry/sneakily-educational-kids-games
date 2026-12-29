@@ -39,7 +39,7 @@ Mistakes have funny, low-stakes consequences that make a child want another go a
 
 ### 5. Forgiving, and rarely rushed
 
-A child who mostly understands should mostly win. One mistake should never lose a level by itself. Games wait for the player to decide rather than running out the clock. A game built on a chase, such as Number Knight, can hurry them along as part of its story (UX-201).
+A child who mostly understands should mostly win. One mistake should never lose a level by itself. Games wait for the player to decide rather than running out the clock. A game built on a chase or a battle, such as Skeleton Slash, can hurry them along as part of its story (UX-201).
 
 ### 6. A world to play in
 
@@ -175,10 +175,8 @@ Your hero has a strength number, and so does each monster in the tower. Beat a w
 
 | Game | Idea | Teaches |
 | --- | --- | --- |
-| Dig Dog Dig | A dog digs for bones and picks between crates by reading the word on them, then digs up the letters that free an animal. A rough version is at `dig-dog-dig.html`, and nothing links to it yet. | Reading and spelling short words |
 | Skeleton Slash | Skeletons with numbers march towards your knights. Slash through some that add up to the king's number exactly, by drawing a line or tapping, and they all fly into him. Anybody with nobody to add up with gets a partner next, so there are always pairs to find, until the later levels bring in adding three. The number stays the same for a whole round. A swipe counts only if the whole of it makes the number, and a wrong one shows the sum beside the number and how far off it was. Going over makes everybody hop closer, so guessing loses. They slow to a creep near the knights, because the challenge is the adding and not the speed. The first win on each level gives a new helmet or sword. Built, and on the front page. | Number bonds to 10 and 20, then adding three numbers |
 | Tower defence | Skeletons march along a path, and you choose which archers to place so that their hits bring each number to exactly nothing | Taking away, planning |
-| Number Knight | Lead an army whose number is its strength, with a horse for every ten people. Beat smaller numbers to add them to yours, and run from bigger ones. Skeletons keep marching off to join the boss, so there's always a choice: stop them, open a chest, or fight him before his army is full. Chests land in pairs, and neither side is always better: double or +8, +5 +4 or +8, up to the next ten or +4, more for you or fewer for the boss. Parked: a rough version is at `number-knight.html`, but once the army is big the numbers stop mattering. | Comparing, adding, doubling, tens and ones |
 | Hungry fish | Eat smaller fish to grow and avoid bigger ones, at a slow or turn-based pace | Comparing, number sense; good for younger children |
 | Monster cannon | Pick a number to launch a monster at a castle, then adjust from where it lands | Number lines, estimating |
 | Train bridge | Fill a gap with planks of different lengths, then send the train across | Number bonds |
@@ -188,6 +186,8 @@ Your hero has a strength number, and so does each monster in the tower. Beat a w
 ### Set aside
 
 - **Space Invaders style shooter:** the fun comes from aim and reflexes, which conflicts with "knowledge wins, not dexterity".
+- **Dig Dog Dig**, digging for bones and the letters of short words: a rough version was built and removed. With nobody to fight and nothing to lose, it wasn't exciting.
+- **Number Knight**, running about an arena to grow an army before the boss does: a rough version was built and removed. Once the army was big, the numbers stopped mattering. Check that a player who ignores the numbers gets nowhere, at every stage of a game and not only at the start.
 
 ## Technology (Proposed)
 

@@ -146,12 +146,6 @@ export const sfx = {
     for (let i = 0; i < 5; i++)
       tone({ from: 230 - i * 14, to: 150 - i * 8, length: 0.13, type: 'sawtooth', volume: 0.45, delay: i * 0.17 })
   },
-  /** One scrabble of paws in earth. */
-  dig: () => noise(0.07, 500 + Math.random() * 700, 0.45),
-  knock: () => tone({ from: 230, to: 120, length: 0.07, type: 'square', volume: 0.3 }),
-  bark: () => {
-    for (const delay of [0, 0.17]) tone({ from: 420, to: 190, length: 0.1, type: 'sawtooth', volume: 0.5, delay })
-  },
   star: (i: number) => tone({ from: 660 * 1.26 ** i, length: 0.4, type: 'triangle' }),
 }
 

@@ -34,8 +34,6 @@ const paths = {
     '<path d="M5 21v-9a7 7 0 0 1 14 0v9z" fill="currentColor"/><path d="M7.5 12h9M12 9v8" stroke="#2b2140" stroke-width="2.2" stroke-linecap="round"/>',
   crown:
     '<path d="M3 7.5 7.6 11 12 4.5l4.4 6.5L21 7.5 19.2 17H4.8z" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4.8 20.4h14.4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
-  bone: '<path d="M8.3 12.9 6.6 14.6a2.9 2.9 0 1 0-1.9 4.7 2.9 2.9 0 1 0 4.7-1.9l1.7-1.7 4.6-4.6 1.7-1.7a2.9 2.9 0 1 0 1.9-4.7 2.9 2.9 0 1 0-4.7 1.9l-1.7 1.7z" fill="currentColor"/>',
-  paw: '<ellipse cx="12" cy="16" rx="5.4" ry="4.6" fill="currentColor"/><ellipse cx="5" cy="10.8" rx="2.1" ry="2.8" fill="currentColor"/><ellipse cx="9.6" cy="6.5" rx="2.2" ry="3" fill="currentColor"/><ellipse cx="14.4" cy="6.5" rx="2.2" ry="3" fill="currentColor"/><ellipse cx="19" cy="10.8" rx="2.1" ry="2.8" fill="currentColor"/>',
   close: '<path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>',
   newTab:
     '<path d="M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
