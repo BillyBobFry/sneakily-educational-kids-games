@@ -1,4 +1,4 @@
-"""Things that words can turn into: a cat, a van, a log and so on.
+"""Things that words can turn into: a cat, a van, a log and so on. Also a knight's horse.
 
 Each is a file of its own in public/art/things/, named for its word, so any
 game can load just the ones it needs. Colours are in the points of the model,
@@ -549,6 +549,45 @@ def grave():
     return parts
 
 
+def horse():
+    """A knight's horse in a blue coat. Its legs are separate so that it can gallop."""
+    coat, dark = paint("#c98a55", "#94572f"), paint("#5b3327", "#3b1f1c")
+    cloth, trim = paint("#2f7de1", "#1d56b4"), paint("#ffd23f", "#e18a14")
+    parts = [
+        egg((0.36, 0.8, 0.38), 20, 14, 2.4, (0, 0.05, 1.02), coat),
+        tube(curve([(0, -0.5, 1.12), (0, -0.82, 1.5), (0, -0.95, 1.86)], 5), [0.3, 0.29, 0.275, 0.26, 0.245, 0.235, 0.225, 0.215, 0.21, 0.205, 0.2], 12, coat, squash=1.25),
+        egg((0.21, 0.27, 0.25), 16, 11, 2.4, (0, -1.02, 1.98), coat),
+        egg((0.17, 0.26, 0.17), 14, 10, 2.5, (0, -1.32, 1.84), paint("#f3d9b8", "#d9ac80")),
+    ]
+    parts += eyes(0.185, -1.14, 2.05, 0.052)
+    parts += pair(lambda: ball(0.028, 8, 5, (0.075, -1.565, 1.87), size=(1, 0.5, 1.2), mat=dark))
+    parts += pair(lambda: plate([(-0.075, 0), (0.075, 0), (0.01, 0.25)], 0.07, coat, 0.012, loc=(0.12, -0.92, 2.17), turn=(0, 10, 0)))
+    # The mane, in lumps down the back of the neck.
+    for i in range(6):
+        t = i / 5
+        parts.append(egg((0.075, 0.15, 0.17), 10, 7, 2.2, (0, -0.84 + t * 0.52, 2.16 - t * 0.72), dark))
+    parts.append(egg((0.085, 0.13, 0.12), 10, 7, 2.2, (0, -1.1, 2.24), dark))
+    parts.append(tube(curve([(0, 0.8, 1.2), (0, 1.08, 1.22), (0, 1.22, 0.92), (0, 1.2, 0.55)], 4), [0.06, 0.08, 0.1, 0.12, 0.135, 0.145, 0.15, 0.15, 0.145, 0.13, 0.11, 0.08, 0.02], 9, dark))
+    # The coat hangs over the back, with a gold hem and a saddle on top.
+    parts.append(egg((0.41, 0.56, 0.4), 20, 12, 2.7, (0, 0.14, 1.06), cloth))
+    parts += pair(lambda: box((0.05, 0.94, 0.46), (0.39, 0.14, 0.86), (0, -5, 0), cloth, 0.02))
+    parts += pair(lambda: box((0.06, 0.98, 0.09), (0.41, 0.14, 0.62), (0, -5, 0), trim, 0.02))
+    parts += pair(lambda: plate(star(5, 0.15, 0.07), 0.03, paint(WHITE), loc=(0.425, 0.14, 0.9), turn=(0, 0, 90)))
+    parts.append(egg((0.25, 0.32, 0.1), 14, 8, 2.6, (0, 0.05, 1.45), paint("#8c4a2f", "#5e2c20")))
+    parts.append(box((0.38, 0.09, 0.2), (0, 0.34, 1.54), (-12, 0, 0), paint("#8c4a2f", "#5e2c20"), 0.035, 2))
+    # Reins and a noseband.
+    parts.append(ring(0.17, 0.026, 14, 6, (0, -1.27, 1.86), (90, 0, 0), mat=trim))
+    parts.append(ring(0.265, 0.045, 16, 6, (0, -0.62, 1.29), (42, 0, 0), size=(1, 1.25, 1), mat=trim))
+    return parts
+
+
+def horse_leg():
+    return [
+        tube([(0, 0, 0.12), (0, 0, -0.1), (0, 0.01, -0.36), (0, 0, -0.66)], [0.15, 0.15, 0.115, 0.115], 10, paint("#b97a48", "#94572f")),
+        cyl(0.15, 0.17, 0.125, sides=12, loc=(0, -0.01, -0.735), mat=paint("#5b3327", "#3b1f1c"), bevel=0.02),
+    ]
+
+
 THINGS = {
     "bones": [skull, ribs, grave],
     "bat": [bat], "cat": [cat], "hat": [hat], "rat": [rat],
@@ -557,10 +596,11 @@ THINGS = {
     "cap": [cap], "map": [map_], "nap": [nap, zed], "zap": [zap],
     "dog": [dog], "log": [log], "hog": [hog],
     "fox": [fox], "box": [box_],
+    "horse": [horse, horse_leg],
     "monsters": [monster0, monster1, monster2],
 }
 # Held or worn, so the ground isn't near.
-HELD = {"bat", "pan", "hat", "cap", "map", "zap", "fan_blades", "zed"}
+HELD = {"bat", "pan", "hat", "cap", "map", "zap", "fan_blades", "zed", "horse_leg"}
 
 
 def main(only):

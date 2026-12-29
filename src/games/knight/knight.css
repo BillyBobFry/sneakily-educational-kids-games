@@ -13,3 +13,28 @@
   --pull-from: -22vw;
   --pull-to: 22vw, 0;
 }
+
+/* Just under the boss's number, in the same place as it. */
+.knight-full {
+  position: absolute;
+  top: calc(var(--top) + 68px);
+  left: 50%;
+  width: 116px;
+  transform: translateX(-50%);
+}
+.knight-full[hidden] {
+  display: none;
+}
+.knight-full.nearly {
+  animation: knight-nearly 0.6s ease-in-out infinite alternate;
+}
+@keyframes knight-nearly {
+  to {
+    transform: translateX(-50%) scale(1.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .knight-full.nearly {
+    animation: none;
+  }
+}

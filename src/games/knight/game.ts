@@ -5,111 +5,161 @@ import { words } from '../../settings'
 import { emptyLineUp, type Art, type CharacterName, type Wanted } from '../../world/art'
 import { Effects } from '../../world/effects'
 import type { Figure } from '../../world/figure'
-import { colours, skins } from '../../world/looks'
 import { Outdoors } from '../../world/outdoors'
 import { dressBrute, dressFoe } from '../../world/skeletons'
 import { Stage } from '../../world/stage'
 import {
-  best,
+  beaten,
   BOSS,
-  bumpedTo,
-  CHESTS,
+  chests,
   clash,
-  helperFor,
-  makeArena,
+  FIRST,
+  levelAt,
+  missing,
   opened,
   RADIUS,
+  recruit,
   START,
   starsFor,
-  stuck,
-  type Arena,
-  type Chest,
+  stranger,
+  type Level,
+  type Prize,
+  type Spot,
 } from './arena'
+import { Army, type Doing } from './army'
 import { buildIsland } from './island'
 import { Label } from './label'
 import { levels, progress, won } from './progress'
 
-export type Phase = 'title' | 'fight' | 'won' | 'over'
+/** `duel` is the boss jumping in, when his army is full. */
+export type Phase = 'title' | 'fight' | 'duel' | 'won' | 'lost' | 'over'
+
+export type Ending = { won: true; stars: number; levelUp: boolean } | { won: false; missing: number }
 
 export interface Events {
   phase: (phase: Phase) => void
-  boss: (strength: number) => void
-  over: (stars: number, levelUp: boolean) => void
+  /** The boss's number, and how close he is to attacking, from 0 to 1. */
+  boss: (strength: number, full: number) => void
+  over: (ending: Ending) => void
 }
 
-export const wanted: Wanted = { characters: ['knight', 'foe', 'brute'], scenery: ['forest'], things: ['box'] }
+export const wanted: Wanted = {
+  characters: ['knight', 'foe', 'brute'],
+  scenery: ['forest'],
+  things: ['box', 'horse'],
+}
+
+type Mood =
+  /** Wandering about near home. */
+  | 'roam'
+  /** Has seen you, and is about to charge. A moment's warning. */
+  | 'spot'
+  | 'charge'
+  /** Getting its breath back. */
+  | 'tired'
+  /** On the way to join the boss. */
+  | 'march'
 
 interface Foe {
   kind: CharacterName
   figure: Figure
   strength: number
   boss: boolean
+  guard: boolean
   size: number
   x: number
-  z: number
   y: number
+  z: number
   vx: number
   vy: number
   vz: number
-  home: { x: number; z: number }
+  home: Spot
   state: 'alive' | 'flying' | 'gone'
+  mood: Mood
+  /** How long it has been in this mood, or in the air. */
   time: number
+  age: number
   label: Label
   /** Can't be bumped into again until this runs out. */
   rest: number
 }
-interface Box {
-  chest: Chest
+interface Box extends Spot {
+  prize: Prize
   mesh: THREE.Mesh
   label: Label
   state: 'shut' | 'open' | 'leaving'
   time: number
 }
+interface Float extends Spot {
+  words: string
+  label: Label
+  y: number
+  time: number
+}
 
-const UNIFORM = ['body', 'cape', 'tabard', 'skirt', 'shield0', 'banner']
 /** Seconds between one swing and the next. */
-const SWING = 0.3
-const RUN = 6.4
+const SWING = 0.26
+const RUN = 5.6
 /** How far down the page the boss's number has to stay, to be clear of the buttons. */
-const TOP = 112
+const TOP = 134
+/** Seconds between pairs of chests, and how long they stay. */
+const CHESTS_EVERY = 15
+const CHESTS_STAY = 8.5
+/** Seconds before a skeleton nobody has fought gives up and goes. */
+const PATIENCE = 11
 /** Stronger skeletons take more hits. */
-const hits = (foe: Foe) => (foe.boss ? 9 : foe.strength < 3 ? 1 : foe.strength < 6 ? 2 : foe.strength < 9 ? 3 : 4)
+const hits = (foe: Foe) => (foe.boss ? 7 : foe.strength < 4 ? 1 : foe.strength < 10 ? 2 : 3)
 
 export class KnightGame {
   phase: Phase = 'title'
   readonly stage: Stage
-  arena!: Arena
-  strength = 0
+  level!: Level
+  strength = FIRST
   foes: Foe[] = []
   boxes: Box[] = []
-  readonly me = { ...START, y: 0, vx: 0, vz: 0, yaw: 0, size: 1 }
+  boss!: Foe
+  readonly me = { ...START, y: 0, vx: 0, vz: 0, yaw: 0 }
 
   private art!: Art
   private outdoors!: Outdoors
   private effects!: Effects
-  private knight!: Figure
-  private readonly myLabel = new Label('me', 1.55)
+  private army?: Army
+  private readonly myLabel = new Label('me', 1.6)
   private readonly labels = new THREE.Group()
   private readonly things = new THREE.Group()
+  private readonly floats: Float[] = []
   private lineUp = emptyLineUp()
+  private readonly random = seeded(Math.floor(Math.random() * 1e9))
 
   private time = 0
-  private seed = Math.floor(Math.random() * 1e9)
   private freeze = 0
+  /** Nothing marches or charges until the player has made a move. */
+  private begun = false
+  private played = 0
+  private nextStranger = 0
+  private nextRecruit = 0
+  private nextChests = 0
+  private pairs = 0
+  private nextCharge = 0
+  /** How many times in a row the boss has won. His army then fills up more slowly. */
+  private losses = 0
+
   private shown = 0
   private shownTimer = 0
   private counted = 0
+  private horsed = false
   private swell = 0
-  private aim: { x: number; z: number } | null = null
+  /** Where new people run in from, or who sends them flying. */
+  private from: Spot = START
+  private aim: Spot | null = null
   private pointer: { x: number; y: number } | null = null
   private heldFor = 0
   private readonly keys = { x: 0, y: 0 }
   private battle: { foe: Foe; left: number; timer: number } | null = null
   private bumped: { time: number; vx: number; vz: number } | null = null
-  private wonAt = 0
+  private duel: { time: number; from: Spot; to: Spot } | null = null
+  private ended = 0
   private footstep = 0
-  private leftHand = false
-  private bossGone: Foe | null = null
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -128,8 +178,6 @@ export class KnightGame {
     this.outdoors = new Outdoors(scene, renderer, art)
     buildIsland(this.outdoors, art, seeded(4))
     this.effects = new Effects(words().knight.pow, art.props)
-    this.knight = art.figure('knight')
-    this.labels.add(this.myLabel.sprite)
     scene.add(art.group, this.effects.group, this.things, this.labels)
     this.toTitle()
     this.placeCamera(0)
@@ -138,61 +186,33 @@ export class KnightGame {
 
   // ---- Starting and finishing ----
 
-  private newArena() {
-    this.arena = makeArena(levels.current(), seeded(this.seed++))
-    const { start, foes, boss } = this.arena
-    this.strength = this.shown = this.counted = start
-    this.battle = this.bumped = this.aim = this.pointer = this.bossGone = null
-    Object.assign(this.me, START, { y: 0, vx: 0, vz: 0, yaw: Math.PI, size: this.fullSize() })
+  private newRound() {
+    this.level = levelAt(levels.current())
+    this.strength = this.shown = FIRST
+    this.battle = this.bumped = this.aim = this.pointer = this.duel = null
+    this.begun = false
+    this.played = this.pairs = this.counted = 0
+    this.nextStranger = 0
+    this.nextRecruit = 1.5
+    this.nextChests = 7
+    this.nextCharge = 3
+    Object.assign(this.me, START, { y: 0, vx: 0, vz: 0, yaw: Math.PI })
 
-    this.knight.wearing.clear()
+    this.army?.clear()
+    this.things.clear()
+    this.labels.clear()
+    this.floats.length = 0
+    this.labels.add(this.myLabel.sprite)
+    this.boxes = []
+    this.foes = []
     const helmet = progress.wins % this.art.choices('knight', 'helmet')
     const sword = progress.wins % this.art.choices('knight', 'sword')
-    for (const part of [...UNIFORM, `helmet${helmet}`, `crest${helmet}`, `sword${sword}`]) this.knight.wearing.add(part)
-    this.knight.team.set(colours[1])
-    this.knight.skin.set(skins[0])
-    this.knight.gold = false
-    this.knight.tumble = 0
-    this.knight.play('idle', { fade: 0 })
+    this.army = new Army(this.art, this.effects, this.things, helmet, sword)
+    this.army.set(FIRST, this.me, true)
 
-    this.labels.clear()
-    this.labels.add(this.myLabel.sprite)
-    this.foes = foes.map(({ strength, x, z }, i) => this.makeFoe(strength, x, z, i))
-    this.foes.push(this.makeFoe(boss, BOSS.x, BOSS.z, 0, true))
-
-    this.things.clear()
-    this.boxes = (Object.keys(CHESTS) as Chest[]).map((chest) => {
-      const mesh = this.art.props.one('box')
-      const label = new Label('chest', 1.75)
-      this.things.add(mesh)
-      this.labels.add(label.sprite)
-      return { chest, mesh, label, state: 'shut', time: 0 }
-    })
-    this.events.boss(boss)
-  }
-
-  private makeFoe(strength: number, x: number, z: number, i: number, boss = false): Foe {
-    const label = new Label(boss ? 'boss' : 'foe', boss ? 2.1 : 1.35)
-    this.labels.add(label.sprite)
-    return {
-      kind: boss ? 'brute' : 'foe',
-      figure: boss ? dressBrute(this.art, true) : dressFoe(this.art, i),
-      strength,
-      boss,
-      // Not by strength, so that the number has to be read (UX-209).
-      size: boss ? 2.5 : 1.4,
-      x,
-      z,
-      y: 0,
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      home: { x, z },
-      state: 'alive',
-      time: Math.random() * 6,
-      label,
-      rest: 0,
-    }
+    this.boss = this.addFoe(this.level.boss, BOSS, { boss: true })
+    while (this.crowd().length < this.level.crowd) this.addStranger()
+    this.events.boss(this.boss.strength, 0)
   }
 
   private go(phase: Phase) {
@@ -201,21 +221,159 @@ export class KnightGame {
   }
 
   toTitle() {
-    this.newArena()
-    // Facing us.
+    this.newRound()
     this.me.yaw = 0
     this.go('title')
   }
 
   play() {
+    this.me.yaw = Math.PI
     this.go('fight')
     sfx.bugle()
-    speak(words().knight.say.start(this.arena.boss))
+    speak(words().knight.say.start(this.boss.strength))
   }
 
   next() {
-    this.newArena()
+    this.newRound()
     this.play()
+  }
+
+  // ---- Who turns up ----
+
+  private addFoe(strength: number, { x, z }: Spot, { boss = false, guard = false, march = false } = {}): Foe {
+    // The boss's own look the same as him, so it's clear whose side they're about to join.
+    const label = new Label(boss ? 'boss' : march ? 'recruit' : 'foe', boss ? 2.2 : 1.4)
+    this.labels.add(label.sprite)
+    const foe: Foe = {
+      kind: boss ? 'brute' : 'foe',
+      figure: boss ? dressBrute(this.art, true) : dressFoe(this.art, Math.floor(Math.random() * 9)),
+      strength,
+      boss,
+      guard,
+      // Not by strength, so that the number has to be read (UX-209).
+      size: boss ? 2.2 : 1.3,
+      x,
+      z,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      home: { x, z },
+      state: 'alive',
+      mood: march ? 'march' : 'roam',
+      time: Math.random() * 6,
+      age: Math.random() * 5,
+      label,
+      rest: 0,
+    }
+    this.foes.push(foe)
+    return foe
+  }
+
+  private crowd() {
+    return this.foes.filter((foe) => foe.state === 'alive' && !foe.boss && !foe.guard && foe.mood !== 'march')
+  }
+
+  private farFrom(spots: Spot[], room: number, reach = RADIUS - 1.6): Spot {
+    let best: Spot = { x: 0, z: 0 }
+    let most = -1
+    for (let i = 0; i < 24; i++) {
+      const a = this.random() * Math.PI * 2
+      const out = Math.sqrt(this.random()) * reach
+      const spot = { x: Math.sin(a) * out, z: Math.cos(a) * out }
+      const near = Math.min(...spots.map((other) => Math.hypot(other.x - spot.x, other.z - spot.z)))
+      if (near > room) return spot
+      if (near > most) {
+        most = near
+        best = spot
+      }
+    }
+    return best
+  }
+
+  private addStranger() {
+    const crowd = this.crowd()
+    const strength = stranger(
+      this.strength,
+      crowd.map((foe) => foe.strength),
+      this.level,
+      this.random,
+    )
+    // Clear of the boss, and not on anybody's toes.
+    const spot = this.farFrom([this.me, BOSS, { x: 0, z: -5 }, ...crowd, ...this.boxes], 3)
+    const foe = this.addFoe(strength, spot)
+    if (this.begun) this.climbOut(foe)
+  }
+
+  private climbOut(foe: Foe) {
+    foe.rest = 0.5
+    foe.age = 0
+    this.effects.poof(foe.x, 0.8, foe.z, 1.2)
+    sfx.pop()
+  }
+
+  private arrivals(dt: number) {
+    if (!this.begun) return
+    this.played += dt
+    this.nextStranger -= dt
+    if (this.nextStranger < 0 && this.crowd().length < this.level.crowd) {
+      this.addStranger()
+      this.nextStranger = 2
+    }
+
+    this.nextRecruit -= dt
+    if (this.nextRecruit < 0) {
+      const side = this.random() < 0.5 ? -1 : 1
+      const a = side * (0.55 + this.random() * 0.8)
+      const spot = { x: Math.sin(a) * (RADIUS - 1), z: Math.cos(a) * (RADIUS - 1) }
+      this.climbOut(this.addFoe(recruit(this.strength, this.level, this.random), spot, { march: true }))
+      // Quicker and quicker, so that waiting about never pays.
+      const hurry = Math.max(0.55, 1 - this.played / 150)
+      this.nextRecruit = this.level.every * hurry * (1 + Math.min(3, this.losses) * 0.2)
+    }
+
+    this.nextChests -= dt
+    if (this.nextChests < 0) {
+      this.nextChests = CHESTS_EVERY
+      this.addChests()
+    }
+  }
+
+  private addChests() {
+    const { knight } = words()
+    const pair = chests(this.strength, this.random)
+    const z = this.random() * 5 - 3
+    const guard = pair.guarded
+    pair.prizes.forEach((prize, i) => {
+      const spot = { x: i ? 4.4 : -4.4, z }
+      const mesh = this.art.props.one('box')
+      const label = new Label('chest', 1.75)
+      this.things.add(mesh)
+      this.labels.add(label.sprite)
+      this.boxes.push({ ...spot, prize, mesh, label, state: 'shut', time: 0 })
+      this.effects.poof(spot.x, 0.8, spot.z, 1.3)
+      if (i === guard) {
+        const strength = this.strength + 1 + Math.floor(this.random() * Math.max(2, this.strength * 0.25))
+        this.climbOut(this.addFoe(strength, { x: spot.x * 0.68, z: z + 1.4 }, { guard: true }))
+      }
+    })
+    sfx.pick()
+    // Said a couple of times, for anyone who can't read "double" yet. After that it would be nagging.
+    if (this.pairs++ < 2) {
+      const [a, b] = pair.prizes.map((prize) => (prize.double ? knight.double : knight.say.plus(prize.plus)))
+      speak(knight.say.choose(a, b))
+    }
+  }
+
+  private prizeWords(prize: Prize) {
+    const { knight } = words()
+    return prize.double ? knight.double : knight.plus(prize.plus)
+  }
+
+  private float(text: string, x: number, y: number, z: number) {
+    const label = new Label('chest', 1.3)
+    this.labels.add(label.sprite)
+    this.floats.push({ words: text, label, x, y, z, time: 0 })
   }
 
   // ---- Controls ----
@@ -225,9 +383,10 @@ export class KnightGame {
       if (!this.pointer) this.heldFor = 0
       this.pointer = at
       this.aim = this.stage.onGround(at.x, at.y)
+      this.begun = true
     } else if (this.pointer) {
       this.pointer = null
-      // After a tap the knight carries on to that spot. After holding on, he stops with the finger.
+      // After a tap they carry on to that spot. After holding on, they stop with the finger.
       if (this.heldFor > 0.3) this.aim = null
     }
   }
@@ -235,7 +394,9 @@ export class KnightGame {
   steer(x: number, y: number) {
     this.keys.x = x
     this.keys.y = y
-    if (x || y) this.aim = null
+    if (!x && !y) return
+    this.aim = null
+    if (this.phase === 'fight') this.begun = true
   }
 
   get waiting() {
@@ -258,26 +419,20 @@ export class KnightGame {
       if (this.battle) this.fight(dt)
       else if (this.bumped) this.tumble(dt)
       else this.run(dt)
-    } else if (this.phase === 'won' && this.time - this.wonAt > 2.6) {
-      const stars = starsFor(this.strength, best(this.arena))
-      const levelUp = won()
-      this.go('over')
-      this.events.over(stars, levelUp)
-    }
+      // Everything else carries on, whatever the army is doing.
+      if (this.phase === 'fight') this.arrivals(dt)
+    } else if (this.phase === 'duel') this.faceBoss(dt)
+    else if ((this.phase === 'won' || this.phase === 'lost') && this.time - this.ended > 2.7) this.finish()
 
     this.count(dt)
     this.lineUp = emptyLineUp()
-    this.moveKnight(dt)
+    this.moveArmy(dt)
     for (const foe of this.foes) this.moveFoe(foe, dt)
     this.foes = this.foes.filter((foe) => foe.state !== 'gone')
     this.moveBoxes(dt)
+    this.moveFloats(dt)
     this.effects.update(dt)
     this.placeCamera(elapsed)
-  }
-
-  /** Grows from a small knight to nearly the size of the boss. */
-  private fullSize() {
-    return Math.min(2.7, 1.3 + (1.05 * Math.max(0, this.strength - this.arena.start)) / this.arena.boss)
   }
 
   private run(dt: number) {
@@ -302,30 +457,29 @@ export class KnightGame {
     const speed = Math.hypot(me.vx, me.vz)
     if (speed > 0.8) {
       this.turnTo(Math.atan2(me.vx, me.vz), dt)
-      this.knight.play('run', { fade: 0.12, speed: 1.35 / Math.sqrt(me.size) })
       this.footstep -= dt * speed
       if (this.footstep < 0) {
         this.footstep = 2.2
-        this.effects.dust(me.x, 0, me.z, 1, me.size)
+        this.effects.dust(me.x, 0, me.z, 1, 1.2)
       }
-    } else this.knight.play('idle', { fade: 0.18 })
+    }
 
     for (const box of this.boxes) {
-      if (box.state !== 'shut') continue
-      const at = CHESTS[box.chest]
-      if (Math.hypot(at.x - me.x, at.z - me.z) < 0.75 + me.size * 0.4) this.open(box)
+      if (box.state === 'shut' && Math.hypot(box.x - me.x, box.z - me.z) < 1.35) this.open(box)
     }
+    const reach = this.army!.leader?.horse ? 0.9 : 0.6
     for (const foe of this.foes) {
       if (foe.state !== 'alive' || foe.rest > 0) continue
-      const gap = Math.hypot(foe.x - me.x, foe.z - me.z)
-      if (gap < 0.45 * (me.size + foe.size)) {
+      const near = Math.hypot(foe.x - me.x, foe.z - me.z) < reach + 0.42 * foe.size
+      // Someone charging can hit anybody, not only the leader.
+      if (near || (foe.mood === 'charge' && this.army!.touches(foe, 0.3))) {
         this.meet(foe)
         break
       }
     }
   }
 
-  private stayOn(who: { x: number; z: number }, room: number) {
+  private stayOn(who: Spot, room: number) {
     const far = Math.hypot(who.x, who.z)
     if (far <= RADIUS - room) return
     who.x *= (RADIUS - room) / far
@@ -357,9 +511,9 @@ export class KnightGame {
     this.freeze = 0.07
     sfx.clang()
     foe.figure.play('chop', { loop: false, restart: true, fade: 0.04, speed: 2 })
-    foe.rest = 1.1
     const { knight } = words()
     if (outcome === 'same') {
+      foe.rest = 1.1
       this.bumped = { time: 0.45, vx: away.x * 6, vz: away.z * 6 }
       foe.x -= away.x * 0.8
       foe.z -= away.z * 0.8
@@ -367,17 +521,29 @@ export class KnightGame {
       this.effects.sparkle(at.x, 1.4, at.z, 14, 1.6)
       speak(knight.say.same)
     } else {
-      const power = foe.boss ? 13 : 9
-      this.bumped = { time: 0.95, vx: away.x * power, vz: away.z * power }
+      const left = beaten(this.strength, this.level)
+      this.bumped = { time: 0.95, vx: away.x * 10, vz: away.z * 10 }
       speak(knight.say.bigger(foe.strength, this.strength))
-      this.effects.pow(at.x, 1.1, at.z, 2.3)
-      this.strength = bumpedTo(this.strength, this.arena.start)
+      this.effects.pow(at.x, 1.1, at.z, 2.5)
+      if (left < this.strength) this.float(knight.minus(this.strength - left), me.x, 2.6, me.z)
+      this.strength = left
+      this.from = { x: foe.x, z: foe.z }
       sfx.boing()
-      this.helpIfStuck()
+      // Time to get away before anybody else has a go.
+      this.nextCharge = 5
+      for (const other of this.foes) {
+        other.rest = Math.max(other.rest, 1.8)
+        if (other.mood === 'charge' || other.mood === 'spot') this.feel(other, 'tired')
+      }
     }
+    if (foe.mood !== 'march') this.feel(foe, 'tired')
     this.aim = null
-    this.knight.flash = 1
-    this.knight.play('hit', { loop: false, restart: true, fade: 0.04 })
+    this.army!.flash()
+  }
+
+  private feel(foe: Foe, mood: Mood) {
+    foe.mood = mood
+    foe.time = 0
   }
 
   private fight(dt: number) {
@@ -392,13 +558,10 @@ export class KnightGame {
     }
     battle.left--
     battle.timer = SWING
-    this.leftHand = !this.leftHand
-    // Starts partway in, so that the sword lands straight away.
-    const clip = foe.boss && battle.left === 0 ? 'spin' : this.leftHand ? 'slash' : 'chop'
-    this.knight.play(clip, { loop: false, restart: true, fade: 0.05, speed: 2, from: 0.3 })
+    this.army!.strike()
     const at = { x: me.x + (foe.x - me.x) * 0.6, z: me.z + (foe.z - me.z) * 0.6 }
     const y = 1.1 * foe.size
-    this.effects.slash(at.x, y, at.z, 2.6 * me.size)
+    this.effects.slash(at.x, y, at.z, foe.boss ? 4.4 : 3)
     this.effects.impact(foe.x, y, foe.z, foe.boss ? 2.2 : 1.4)
     this.stage.shake(foe.boss ? 0.22 : 0.12)
     this.freeze = 0.045
@@ -412,9 +575,8 @@ export class KnightGame {
       return
     }
 
-    // The last hit sends them out to sea.
+    // The last hit sends them out to sea. The more you win by, the further the boss goes.
     const away = { x: Math.sin(me.yaw), z: Math.cos(me.yaw) }
-    // The more you win by, the further the boss goes.
     const power = foe.boss ? 9 + Math.min(16, (this.strength - foe.strength) * 0.4) : 11
     foe.state = 'flying'
     foe.time = 0
@@ -424,15 +586,15 @@ export class KnightGame {
     this.effects.pow(foe.x + away.x, 1.2 * foe.size, foe.z + away.z, foe.boss ? 4.6 : 2.5)
     this.freeze = foe.boss ? 0.16 : 0.07
     sfx.crash(foe.boss)
-    if (foe.boss) this.win(foe)
+    if (foe.boss) this.win()
     else {
+      this.float(words().knight.plus(foe.strength), foe.x, 1.8, foe.z)
       this.strength += foe.strength
-      this.effects.sparkle(me.x, 1.6, me.z, 8, 1.4, ['#ffd23f', '#fff7c0'])
-      this.helpIfStuck()
+      this.from = { x: foe.x, z: foe.z }
     }
   }
 
-  /** Knocked backwards, head over heels. */
+  /** Knocked backwards. */
   private tumble(dt: number) {
     const { me } = this
     const bumped = this.bumped!
@@ -443,23 +605,6 @@ export class KnightGame {
     bumped.vz *= Math.exp(-dt * 3.4)
     this.stayOn(me, 0.5)
     if (bumped.time < 0) this.bumped = null
-    else if (bumped.time < 0.45 && this.knight.progress >= 1) this.knight.play('dazed', { fade: 0.1 })
-  }
-
-  /** When nobody left can be beaten, a little one climbs out of the ground. */
-  private helpIfStuck() {
-    const alive = this.foes.filter((foe) => foe.state === 'alive' && !foe.boss)
-    const numbers = alive.map((foe) => foe.strength)
-    if (!stuck(this.strength, numbers, this.arena.boss)) return
-    const strength = helperFor(this.strength, Math.random)
-    const { me } = this
-    // On the far side of the middle, so that it doesn't land on anybody's toes.
-    const side = Math.atan2(-me.x, -me.z) + (Math.random() - 0.5)
-    const foe = this.makeFoe(strength, Math.sin(side) * 4.5, Math.cos(side) * 4.5, Math.floor(Math.random() * 9))
-    foe.rest = 0.6
-    this.foes.push(foe)
-    this.effects.poof(foe.x, 0.8, foe.z, 1.3)
-    sfx.pop()
   }
 
   private open(box: Box) {
@@ -467,14 +612,13 @@ export class KnightGame {
     const from = this.strength
     box.state = 'open'
     box.time = 0
-    this.strength = opened(from, box.chest, this.arena.plus)
-    this.knight.gold = true
-    const at = CHESTS[box.chest]
-    this.effects.burst(at.x, 1, at.z, 40, 5)
+    this.strength = opened(from, box.prize)
+    this.from = { x: box.x, z: box.z }
+    this.effects.burst(box.x, 1, box.z, 40, 5)
     this.effects.sparkle(me.x, 1.5, me.z, 24, 2.4)
     this.stage.shake(0.15)
     sfx.giant()
-    if (box.chest === 'double') speak(words().knight.say.doubled(from, this.strength))
+    if (box.prize.double) speak(words().knight.say.doubled(from, this.strength))
     // Only one of them, so the other goes up in a puff of smoke.
     this.clearBoxes()
   }
@@ -484,15 +628,104 @@ export class KnightGame {
       if (box.state !== 'shut') continue
       box.state = 'leaving'
       box.time = 0
-      const { x, z } = CHESTS[box.chest]
-      this.effects.poof(x, 0.7, z, 1.4)
+      this.effects.poof(box.x, 0.7, box.z, 1.4)
     }
   }
 
-  private win(boss: Foe) {
-    this.wonAt = this.time
-    this.bossGone = boss
-    this.battle = null
+  // ---- The boss ----
+
+  /** Another one for the boss's army, unless that makes it full. */
+  private join(foe: Foe) {
+    const { boss } = this
+    this.effects.poof(foe.x, 1, foe.z, 1.4, '#cdb8ff')
+    this.float(words().knight.plus(foe.strength), boss.x + 1.6, 3, boss.z + 1)
+    this.vanish(foe)
+    boss.strength += foe.strength
+    boss.figure.play('taunt', { loop: false, restart: true, fade: 0.1 })
+    sfx.charge()
+    const full = this.bossFull()
+    this.events.boss(boss.strength, full)
+    if (full >= 1) this.callOut()
+    else if (full > 0.75) speak(words().knight.say.nearly)
+  }
+
+  private bossFull() {
+    const { boss, full } = this.level
+    return Math.min(1, (this.boss.strength - boss) / (full - boss))
+  }
+
+  private vanish(foe: Foe) {
+    foe.state = 'gone'
+    this.labels.remove(foe.label.sprite)
+  }
+
+  /** His army is full, so he jumps in and there's one last fight. Whoever has more wins. */
+  private callOut() {
+    const { boss, me } = this
+    // Beside them, so that neither number is behind the other, and on the side with more room.
+    const to = { x: me.x + (me.x > 0 ? -3.9 : 3.9), z: me.z * 0.9 }
+    this.duel = { time: 0, from: { x: boss.x, z: boss.z }, to }
+    this.aim = this.pointer = this.battle = this.bumped = null
+    me.vx = me.vz = 0
+    this.clearBoxes()
+    for (const foe of this.foes) {
+      if (foe.boss || foe.state !== 'alive') continue
+      this.effects.poof(foe.x, 0.8, foe.z, 1.1)
+      this.vanish(foe)
+    }
+    this.go('duel')
+    sfx.bugle()
+    speak(words().knight.say.duel)
+  }
+
+  private faceBoss(dt: number) {
+    const { boss, me } = this
+    const duel = this.duel!
+    const before = duel.time
+    duel.time += dt
+    const { time, from, to } = duel
+    if (this.battle) {
+      this.fight(dt)
+      return
+    }
+    const t = Math.min(1, time / 0.9)
+    boss.x = from.x + (to.x - from.x) * t
+    boss.z = from.z + (to.z - from.z) * t
+    boss.y = Math.sin(t * Math.PI) * 4.5
+    this.turnTo(Math.atan2(to.x - me.x, to.z - me.z), dt, 9)
+    if (before < 0.9 && time >= 0.9) {
+      this.effects.dust(boss.x, 0, boss.z, 16, 2.4)
+      this.stage.shake(0.35)
+      sfx.crash(true)
+    }
+    // Long enough to compare the two numbers.
+    if (time < 2.3) return
+    if (clash(this.strength, boss.strength) === 'win') this.battle = { foe: boss, left: hits(boss), timer: 0 }
+    else this.lose()
+  }
+
+  private lose() {
+    const { boss, me, army } = this
+    this.ended = this.time
+    this.losses++
+    boss.figure.play('chop', { loop: false, restart: true, fade: 0.05, speed: 1.8 })
+    this.effects.impact(me.x, 1.3, me.z, 3)
+    this.effects.pow(me.x, 1.6, me.z, 4)
+    this.stage.shake(0.4)
+    this.freeze = 0.12
+    army!.scatter(boss)
+    army!.flash()
+    sfx.crash(true)
+    sfx.laugh()
+    this.go('lost')
+    const { knight } = words()
+    speak(knight.say.missing(missing(this.strength, boss.strength)))
+  }
+
+  private win() {
+    this.ended = this.time
+    this.losses = 0
+    this.battle = this.duel = null
     this.aim = this.pointer = null
     this.go('won')
     const { me } = this
@@ -513,131 +746,220 @@ export class KnightGame {
     }
   }
 
+  private finish() {
+    const ending: Ending =
+      this.phase === 'won'
+        ? { won: true, stars: starsFor(this.strength, this.boss.strength), levelUp: won() }
+        : { won: false, missing: missing(this.strength, this.boss.strength) }
+    this.go('over')
+    this.over = ending.won
+    this.events.over(ending)
+  }
+  /** Whether the round that has just finished was won. */
+  private over = false
+
   // ---- Moving everyone ----
 
-  /** The number on the shield counts up one at a time, so you can see it being added. */
+  /** The army changes one at a time, so you can see ten people turn into a horse. */
   private count(dt: number) {
     this.swell = Math.max(0, this.swell - dt * 5)
-    if (this.shown === this.strength) return
+    if (this.shown === this.strength || this.phase === 'lost' || this.phase === 'over') return
     this.shownTimer -= dt
     if (this.shownTimer > 0) return
-    const left = Math.abs(this.strength - this.shown)
-    this.shownTimer = Math.min(0.085, 0.7 / left)
     const up = this.strength > this.shown
     this.shown += up ? 1 : -1
     this.swell = 1
-    if (up) sfx.join(this.counted++ % 10)
+    const horse = this.army!.set(this.shown, this.from)
+    this.shownTimer = horse > 0 ? 0.3 : Math.min(0.09, 0.8 / (Math.abs(this.strength - this.shown) + 1))
+    if (horse > 0) {
+      this.horsed = true
+      sfx.giant()
+    } else if (up) sfx.join(this.counted++ % 10)
     else sfx.leave()
-    if (this.shown === this.strength) {
-      this.counted = 0
-      if (up && this.phase === 'fight') speak(words().knight.say.count(this.strength))
+    if (this.shown !== this.strength) return
+    if (up && this.phase === 'fight') {
+      const { say } = words().knight
+      speak(this.horsed ? say.horse(this.strength) : say.count(this.strength))
     }
+    this.counted = 0
+    this.horsed = false
   }
 
-  private moveKnight(dt: number) {
-    const { me, knight, bumped } = this
-    const pull = 1 - Math.exp(-dt * 6)
-    me.size += (this.fullSize() - me.size) * pull
-    if (this.phase === 'won' || this.phase === 'over') {
-      this.turnTo(0, dt, 6)
-      if (knight.progress >= 1 || knight.playing === 'cheer') knight.play('cheer', { fade: 0.2 })
-    }
-    knight.x = me.x
-    knight.z = me.z
-    // A little hop while tumbling backwards.
-    knight.y = bumped && bumped.time > 0.45 ? Math.sin(((0.95 - bumped.time) / 0.5) * Math.PI) * 1.1 : 0
-    knight.yaw = me.yaw
-    knight.scale = me.size
-    knight.stretch = 1 + this.swell * 0.12
-    knight.update(dt)
-    this.lineUp.knight.push(knight)
-    this.myLabel.sprite.visible = this.phase !== 'title'
-    this.myLabel.show(String(this.shown), me.x, knight.y + 2.05 * me.size + 0.75, me.z, 1 + this.swell * 0.35)
+  private moveArmy(dt: number) {
+    const { me, bumped, phase } = this
+    const army = this.army!
+    const over = phase === 'over'
+    const lost = phase === 'lost' || (over && !this.over)
+    const cheering = phase === 'won' || (over && this.over)
+    let doing: Doing = 'march'
+    if (cheering) doing = 'cheer'
+    else if (lost) doing = 'dazed'
+    else if (this.battle) doing = 'fight'
+    if (cheering || lost) this.turnTo(0, dt, 6)
+    // A hop while being knocked backwards.
+    me.y = bumped && bumped.time > 0.45 ? Math.sin(((0.95 - bumped.time) / 0.5) * Math.PI) * 0.9 : 0
+    army.update(dt, me, doing, this.lineUp, this.battle?.foe)
+    const label = this.myLabel
+    label.sprite.visible = phase !== 'title'
+    label.show(String(this.shown), me.x, army.tall + 0.75, me.z, 1 + this.swell * 0.3)
   }
 
   private moveFoe(foe: Foe, dt: number) {
-    const { me } = this
     const { figure } = foe
     foe.time += dt
+    foe.age += dt
     foe.rest = Math.max(0, foe.rest - dt)
-    if (foe.state === 'flying') {
-      if (foe.time < 0) {
-        figure.play('flinch', { fade: 0.1 })
-      } else {
-        foe.x += foe.vx * dt
-        foe.y += foe.vy * dt
-        foe.z += foe.vz * dt
-        foe.vy -= 17 * dt
-        figure.play('air', { fade: 0.05, speed: 3 })
-        figure.tumble = -foe.time * 10
-        // Off the island before coming down to sea level.
-        if (foe.y < 0 && Math.hypot(foe.x, foe.z) < RADIUS + 1.6) {
-          foe.y = 0
-          foe.vy = 6.5
-          this.effects.dust(foe.x, 0, foe.z, 7, 1.3)
-          sfx.boing()
-        }
-        if (foe.y < -3) {
-          this.effects.splash(foe.x, foe.z)
-          sfx.splash()
-          foe.state = 'gone'
-        }
-      }
-      foe.label.sprite.visible = false
-    } else {
-      const inBattle = this.battle?.foe === foe
-      const dx = me.x - foe.x
-      const dz = me.z - foe.z
-      const gap = Math.hypot(dx, dz)
-      // They come at you, whoever is stronger, but slowly, and never while you stop to think.
-      const coming =
-        !foe.boss && this.phase === 'fight' && gap < 3 && !this.waiting && !inBattle && !this.bumped && !foe.rest
-      const busy = figure.playing === 'hit' || figure.playing === 'chop'
-      let yaw = Math.atan2(dx, dz)
-      if (coming) {
-        foe.x += (dx / gap) * dt
-        foe.z += (dz / gap) * dt
-        if (!busy || figure.progress >= 1) figure.play('run', { fade: 0.2, speed: 0.75 })
-      } else {
-        // Otherwise they potter about near where they began.
-        const to = {
-          x: foe.home.x + Math.sin(foe.time * 0.35 + foe.home.z) * 0.9,
-          z: foe.home.z + Math.cos(foe.time * 0.28 + foe.home.x) * 0.9,
-        }
-        const far = Math.hypot(to.x - foe.x, to.z - foe.z)
-        const strolling = !foe.boss && !inBattle && far > 0.3 && gap > 2.4 && this.phase === 'fight'
-        if (strolling) {
-          foe.x += ((to.x - foe.x) / far) * 0.7 * dt
-          foe.z += ((to.z - foe.z) / far) * 0.7 * dt
-          if (gap > 5) yaw = Math.atan2(to.x - foe.x, to.z - foe.z)
-        }
-        if (!busy || figure.progress >= 1) {
-          if (strolling) figure.play('run', { fade: 0.25, speed: 0.45 })
-          else figure.play(foe.boss && gap < 6 ? 'taunt' : 'idle', { fade: 0.25 })
-        }
-      }
-      if (this.phase === 'title') yaw = 0
-      const turn = Math.atan2(Math.sin(yaw - figure.yaw), Math.cos(yaw - figure.yaw))
-      figure.yaw += turn * Math.min(1, dt * 7)
-      this.keepApart(foe)
-      foe.label.sprite.visible = this.phase !== 'title'
-      let up = 2.05 * foe.size + (foe.boss ? 1.1 : 0.65)
-      // The boss is at the back, so on a short screen his number would be behind the buttons (UX-206).
-      if (foe.boss) while (up > 1.5 && this.stage.onPage(foe.x, up, foe.z).y < TOP) up -= 0.1
-      foe.label.show(String(foe.strength), foe.x, up, foe.z)
+    if (foe.state === 'flying') this.fly(foe, dt)
+    else if (foe.state === 'alive') {
+      if (foe.boss) this.moveBoss(foe, dt)
+      else this.think(foe, dt)
+    }
+    if (foe.state === 'gone') {
+      this.labels.remove(foe.label.sprite)
+      return
     }
     figure.x = foe.x
     figure.y = foe.y
     figure.z = foe.z
     figure.scale = foe.size
     figure.update(dt)
-    if (foe.state !== 'gone') this.lineUp[foe.kind].push(figure)
-    else this.labels.remove(foe.label.sprite)
+    this.lineUp[foe.kind].push(figure)
+    foe.label.sprite.visible = foe.state === 'alive' && this.phase !== 'title'
+    if (foe.state !== 'alive') return
+    let up = foe.y + 2.05 * foe.size + (foe.boss ? 1.1 : 0.65)
+    // The boss is at the back, so on a short screen his number would be behind the buttons (UX-206).
+    if (foe.boss) while (up > 1.5 && this.stage.onPage(foe.x, up, foe.z).y < TOP) up -= 0.1
+    foe.label.show(String(foe.strength), foe.x, up, foe.z)
+  }
+
+  private fly(foe: Foe, dt: number) {
+    if (foe.time < 0) {
+      foe.figure.play('flinch', { fade: 0.1 })
+      return
+    }
+    foe.x += foe.vx * dt
+    foe.y += foe.vy * dt
+    foe.z += foe.vz * dt
+    foe.vy -= 17 * dt
+    foe.figure.play('air', { fade: 0.05, speed: 3 })
+    foe.figure.tumble = -foe.time * 10
+    // Off the island before coming down to sea level.
+    if (foe.y < 0 && Math.hypot(foe.x, foe.z) < RADIUS + 1.6) {
+      foe.y = 0
+      foe.vy = 6.5
+      this.effects.dust(foe.x, 0, foe.z, 7, 1.3)
+      sfx.boing()
+    }
+    if (foe.y < -3) {
+      this.effects.splash(foe.x, foe.z)
+      sfx.splash()
+      foe.state = 'gone'
+    }
+  }
+
+  private face(foe: Foe, yaw: number, dt: number) {
+    const { figure } = foe
+    const turn = Math.atan2(Math.sin(yaw - figure.yaw), Math.cos(yaw - figure.yaw))
+    figure.yaw += turn * Math.min(1, dt * 7)
+  }
+
+  private moveBoss(foe: Foe, dt: number) {
+    const { me } = this
+    // He grows with his army.
+    const size = 2.1 + this.bossFull() * 0.9
+    foe.size += (size - foe.size) * (1 - Math.exp(-dt * 5))
+    this.face(foe, this.phase === 'title' ? 0 : Math.atan2(me.x - foe.x, me.z - foe.z), dt)
+    const { figure } = foe
+    const busy = ['hit', 'chop', 'taunt'].includes(figure.playing) && figure.progress < 1
+    if (busy) return
+    if (this.phase === 'duel' && !this.battle) figure.play(foe.y > 0.1 ? 'air' : 'taunt', { fade: 0.15 })
+    else if (this.phase === 'lost' || this.phase === 'over') figure.play('taunt', { fade: 0.2 })
+    else figure.play('idle', { fade: 0.25 })
+  }
+
+  private think(foe: Foe, dt: number) {
+    const { me, level, phase } = this
+    const { figure } = foe
+    const dx = me.x - foe.x
+    const dz = me.z - foe.z
+    const gap = Math.hypot(dx, dz)
+    const active = phase === 'fight' && this.begun
+    const swinging = (figure.playing === 'hit' || figure.playing === 'chop') && figure.progress < 1
+    let yaw = phase === 'title' ? 0 : Math.atan2(dx, dz)
+    let speed = 0
+    let to: Spot | null = null
+
+    if (this.battle?.foe === foe) {
+      this.face(foe, yaw, dt)
+      if (!swinging) figure.play('idle', { fade: 0.2 })
+      return
+    }
+    if (active) {
+      if (foe.mood === 'march') {
+        to = { x: BOSS.x, z: BOSS.z + 1.4 }
+        speed = level.march
+        if (Math.hypot(to.x - foe.x, to.z - foe.z) < 0.9) {
+          this.join(foe)
+          return
+        }
+      } else if (foe.mood === 'spot') {
+        if (foe.time > 0.65) {
+          this.feel(foe, 'charge')
+          sfx.whoosh()
+        }
+      } else if (foe.mood === 'charge') {
+        to = me
+        speed = level.charge
+        if (foe.time > 3.2 || this.bumped) this.feel(foe, 'tired')
+      } else if (foe.mood === 'tired') {
+        if (foe.time > 2.5) this.feel(foe, 'roam')
+      } else {
+        const angle = foe.age * 0.4 + foe.home.x * 3
+        const near = foe.guard ? 0.3 : 1.5
+        to = { x: foe.home.x + Math.sin(angle) * near, z: foe.home.z + Math.cos(angle * 0.8) * near }
+        speed = 1
+        this.maybeCharge(foe, gap, dt)
+        if (foe.age > PATIENCE && !foe.guard && gap > 3) {
+          this.effects.poof(foe.x, 0.8, foe.z, 1.1)
+          this.vanish(foe)
+          return
+        }
+      }
+      // A guard goes when its chest does.
+      if (foe.guard && !this.boxes.some((box) => box.state === 'shut')) {
+        foe.guard = false
+        foe.home = { x: foe.x, z: foe.z }
+      }
+    }
+
+    const far = to ? Math.hypot(to.x - foe.x, to.z - foe.z) : 0
+    const moving = to !== null && far > 0.3 && !swinging
+    if (to && moving) {
+      foe.x += ((to.x - foe.x) / far) * speed * dt
+      foe.z += ((to.z - foe.z) / far) * speed * dt
+      yaw = Math.atan2(to.x - foe.x, to.z - foe.z)
+    }
+    this.face(foe, yaw, dt)
+    if (!swinging) {
+      if (foe.mood === 'spot') figure.play('taunt', { fade: 0.1, speed: 1.6 })
+      else if (moving) figure.play('run', { fade: 0.2, speed: 0.35 + speed * 0.2 })
+      else figure.play(foe.mood === 'tired' ? 'bored' : 'idle', { fade: 0.25 })
+    }
+    this.keepApart(foe)
+  }
+
+  /** Anybody might have a go, whether or not they'd win, so the number has to be read each time (UX-209). */
+  private maybeCharge(foe: Foe, gap: number, dt: number) {
+    this.nextCharge -= dt / Math.max(1, this.foes.length)
+    if (gap > 6.5 || foe.age < 1.5 || this.nextCharge > 0) return
+    const charging = this.foes.filter((other) => other.mood === 'charge' || other.mood === 'spot').length
+    if (charging >= this.level.chargers) return
+    this.nextCharge = 1.6 + Math.random() * 1.6
+    this.feel(foe, 'spot')
   }
 
   /** Far enough apart to read every number. */
   private keepApart(foe: Foe) {
-    if (foe.boss) return
     const push = (x: number, z: number, room: number) => {
       const dx = foe.x - x
       const dz = foe.z - z
@@ -646,30 +968,52 @@ export class KnightGame {
       foe.x += (dx / gap) * (room - gap) * 0.12
       foe.z += (dz / gap) * (room - gap) * 0.12
     }
+    const marching = foe.mood === 'march'
     for (const other of this.foes) {
-      if (other !== foe && other.state === 'alive') push(other.x, other.z, other.boss ? 3.8 : 2.2)
+      if (other === foe || other.state !== 'alive' || (marching && other.boss)) continue
+      push(other.x, other.z, other.boss ? 3.8 : 2)
     }
-    for (const box of this.boxes) if (box.state === 'shut') push(CHESTS[box.chest].x, CHESTS[box.chest].z, 2.1)
+    for (const box of this.boxes) if (box.state === 'shut') push(box.x, box.z, 2.3)
     this.stayOn(foe, 0.7)
   }
 
   private moveBoxes(dt: number) {
-    const { knight } = words()
     for (const box of this.boxes) {
       box.time += dt
-      const { x, z } = CHESTS[box.chest]
-      const { mesh, label } = box
-      const beat = Math.sin(this.time * 3 + x) * 0.04
-      const left = box.state === 'shut' ? 1 : Math.max(0, 1 - box.time * 4)
-      mesh.visible = left > 0
-      label.sprite.visible = left > 0 && this.phase !== 'title'
-      if (!left) continue
+      const { mesh, label, x, z } = box
+      if (box.state === 'shut' && box.time > CHESTS_STAY) {
+        box.state = 'leaving'
+        box.time = 0
+        this.effects.poof(x, 0.7, z, 1.4)
+      }
+      const shut = box.state === 'shut'
+      const left = shut ? Math.min(1, box.time * 5) : Math.max(0, 1 - box.time * 4)
+      // Wobbles when it's about to go.
+      const going = shut && box.time > CHESTS_STAY - 2.5
+      const shake = going ? Math.sin(this.time * 26) * 0.1 : 0
       mesh.position.set(x, 0, z)
-      mesh.scale.setScalar(1.55 * left)
-      mesh.scale.y *= 1 + beat
-      const what = box.chest === 'plus' ? knight.plus(this.arena.plus) : knight.double
-      label.show(what, x, 2.35, z + 0.1, left)
+      mesh.rotation.z = shake
+      mesh.scale.setScalar(1.55 * Math.max(0.01, left))
+      mesh.scale.y *= 1 + Math.sin(this.time * 3 + x) * 0.04
+      label.show(this.prizeWords(box.prize), x, 2.35, z + 0.1, Math.max(0.01, left))
+      if (left > 0 || shut) continue
+      this.things.remove(mesh)
+      this.labels.remove(label.sprite)
     }
+    this.boxes = this.boxes.filter((box) => box.state === 'shut' || box.time < 0.25)
+  }
+
+  /** "+3" or "−5", drifting up from where it happened. */
+  private moveFloats(dt: number) {
+    for (const float of this.floats) {
+      float.time += dt
+      const t = float.time / 1.1
+      const size = t < 0.15 ? t / 0.15 : t > 0.75 ? Math.max(0.01, (1 - t) * 4) : 1
+      float.label.show(float.words, float.x, float.y + t * 1.8, float.z, size)
+      if (t >= 1) this.labels.remove(float.label.sprite)
+    }
+    const left = this.floats.filter((float) => float.time < 1.1)
+    this.floats.splice(0, this.floats.length, ...left)
   }
 
   // ---- Drawing ----
@@ -678,28 +1022,31 @@ export class KnightGame {
     const { stage, me } = this
     const { upright } = stage
     if (this.phase === 'title') {
-      // Low down, looking up at him with everyone behind.
-      const z = START.z
+      // Low down, looking up at them with everyone behind.
+      const { z } = START
       stage.look(
         [Math.sin(this.time * 0.3) * 1.2, 2.3, z + (upright ? 7.4 : stage.sideways ? 8.5 : 6)],
         [0, upright ? 1.1 : 1.35, z],
       )
     } else if (this.phase === 'fight') {
       // Tilted up enough that the boss's number clears the buttons along the top.
-      const back = upright ? 0 : 2.2
+      const back = (upright ? 0 : 3.2) + this.army!.spread * 1.6
       stage.look(
         [me.x * 0.8, 10.4 + back, me.z * 0.88 + 8.2 + back],
-        [me.x * 0.8, 0.4, me.z * 0.88 - (upright ? 4.8 : 7.4)],
+        [me.x * 0.8, 0.4, me.z * 0.88 - (upright ? 4.8 : 5.2)],
       )
     } else {
-      const beside = stage.sideways ? 3 : 0
-      const lower = beside ? 0 : upright ? 2.5 : 1.7
-      const following = this.bossGone && this.time - this.wonAt < 1.3
-      const rise = following ? 1.6 : 0
-      // Further back the bigger he is, to fit all of him in, and the number over his head.
-      const back = (upright ? 6.5 : beside ? 6 : 7.6) * me.size
-      const up = me.size * 1.1 - lower + rise
-      stage.look([me.x + beside, up + 3, me.z + back], [me.x + beside, up, me.z])
+      // Low down, with both armies in view for the last fight.
+      const ending = this.phase !== 'duel'
+      const beside = stage.sideways && ending ? 3 : 0
+      // After losing, the boss and his number have to fit in too.
+      const lost = this.phase === 'lost' || (this.phase === 'over' && !this.over)
+      const lower = !ending ? 0 : beside ? (lost ? -1 : 0) : upright ? (lost ? 2.2 : 3.2) : lost ? 1.6 : 2.2
+      const back = (upright ? 12.5 : beside ? 9.5 : 11.5) + this.army!.spread * 2 + (lost ? 4.5 : 0)
+      const middle = this.duel ? { x: (me.x + this.duel.to.x) / 2, z: (me.z + this.duel.to.z) / 2 } : me
+      const following = this.phase === 'won' && this.time - this.ended < 1.3
+      const up = 2.2 - lower + (following ? 1.6 : 0) + (!ending && stage.sideways ? 0.9 : 0)
+      stage.look([middle.x + beside, up + (ending ? 3.6 : 5), middle.z + back], [middle.x + beside, up, middle.z])
     }
     stage.update(dt, this.phase === 'fight' ? 6 : 3)
   }

@@ -37,9 +37,9 @@ Winning depends only on understanding the concepts being taught. No game should 
 
 Mistakes have funny, low-stakes consequences that make a child want another go and hint at what to try next. No red crosses, buzzers or scolding. Success must still be the more satisfying outcome, so that failing on purpose isn't the best part of the game.
 
-### 5. Forgiving, and never rushed
+### 5. Forgiving, and rarely rushed
 
-A child who mostly understands should mostly win. One mistake should never lose a level by itself. Games wait for the player to decide rather than running out the clock.
+A child who mostly understands should mostly win. One mistake should never lose a level by itself. Games wait for the player to decide rather than running out the clock. A game built on a chase, such as Number Knight, can hurry them along as part of its story (UX-201).
 
 ### 6. A world to play in
 
@@ -176,7 +176,7 @@ Your hero has a strength number, and so does each monster in the tower. Beat a w
 | Game | Idea | Teaches |
 | --- | --- | --- |
 | Dig Dog Dig | A dog digs for bones and picks between crates by reading the word on them, then digs up the letters that free an animal. A rough version is at `dig-dog-dig.html`, and nothing links to it yet. | Reading and spelling short words |
-| Number Knight | Your number is your strength. Beat a skeleton with a smaller number to add it to yours, choose when to open a chest that adds or doubles, and get strong enough for the boss. A rough version is at `number-knight.html`, and nothing links to it yet. | Comparing, adding, doubling, and what order to do things in |
+| Number Knight | Lead an army whose number is its strength, with a horse for every ten people. Beat smaller numbers to add them to yours, and run from bigger ones. Skeletons keep marching off to join the boss, so there's always a choice: stop them, open a chest, or fight him before his army is full. A rough version is at `number-knight.html`, and nothing links to it yet. | Comparing, adding, doubling, tens and ones |
 | Hungry fish | Eat smaller fish to grow and avoid bigger ones, at a slow or turn-based pace | Comparing, number sense; good for younger children |
 | Monster cannon | Pick a number to launch a monster at a castle, then adjust from where it lands | Number lines, estimating |
 | Train bridge | Fill a gap with planks of different lengths, then send the train across | Number bonds |

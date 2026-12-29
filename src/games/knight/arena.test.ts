@@ -1,78 +1,120 @@
 import { describe, expect, it } from 'vitest'
 import { seeded } from '../../random'
-import { best, bumpedTo, clash, helperFor, LEVELS, makeArena, opened, RADIUS, starsFor, stuck } from './arena'
+import {
+  army,
+  beaten,
+  chests,
+  clash,
+  FIRST,
+  LEVELS,
+  missing,
+  opened,
+  recruit,
+  starsFor,
+  stranger,
+  WEAKEST,
+} from './arena'
 
-const arenas = Array.from({ length: 900 }, (_, i) => makeArena(i % LEVELS.length, seeded(i)))
+const strengths = Array.from({ length: 98 }, (_, i) => i + WEAKEST)
 
-describe('makeArena', () => {
-  it('can always be won without a chest, by fighting the smallest first', () => {
-    for (const { start, foes, boss } of arenas) {
-      let strength = start
-      for (const { strength: n } of foes.toSorted((a, b) => a.strength - b.strength)) {
-        expect(clash(strength, n)).toBe('win')
-        strength += n
+describe('stranger', () => {
+  it('always leaves somebody to beat and somebody to run from', () => {
+    const random = seeded(1)
+    for (const level of LEVELS)
+      for (const strength of strengths) {
+        const crowd: number[] = []
+        while (crowd.length < level.crowd) crowd.push(stranger(strength, crowd, level, random))
+        expect(crowd.filter((n) => clash(strength, n) === 'win').length).toBeGreaterThanOrEqual(1)
+        expect(crowd.filter((n) => clash(strength, n) === 'lose').length).toBeGreaterThanOrEqual(2)
+        expect(Math.min(...crowd)).toBeGreaterThanOrEqual(1)
       }
-      expect(strength).toBeGreaterThan(boss)
-    }
   })
 
-  it('has some who are too strong at first, and at least one who is not', () => {
-    for (const { start, foes, boss } of arenas) {
-      expect(foes.some((foe) => foe.strength < start)).toBe(true)
-      expect(boss).toBeGreaterThan(start * 2)
-    }
-    const early = arenas.filter(({ start, foes }) => foes.filter((foe) => foe.strength >= start).length >= 2)
-    expect(early.length / arenas.length).toBeGreaterThan(0.8)
+  it('only sends numbers a small army could soon beat', () => {
+    const random = seeded(2)
+    const sent = Array.from({ length: 500 }, () => stranger(FIRST, [1, 2], LEVELS[0], random))
+    expect(Math.max(...sent)).toBeLessThanOrEqual(FIRST * 3)
   })
+})
 
-  it('never lets one chest win it straight away', () => {
-    for (const { start, boss, plus } of arenas) {
-      expect(opened(start, 'double', plus)).toBeLessThan(boss)
-      expect(opened(start, 'plus', plus)).toBeLessThan(boss)
+describe('recruit', () => {
+  it('can usually be stopped, but not always', () => {
+    const random = seeded(3)
+    for (const level of LEVELS) {
+      const sent = Array.from({ length: 400 }, () => recruit(10, level, random))
+      const share = sent.filter((n) => n < 10).length / sent.length
+      expect(share).toBeGreaterThan(0.6)
+      expect(share).toBeLessThan(0.9)
     }
-  })
-
-  it('keeps the numbers right for the level, and everyone on dry land', () => {
-    arenas.forEach(({ foes }, i) => {
-      for (const { strength, x, z } of foes) {
-        expect(strength).toBeGreaterThanOrEqual(1)
-        expect(strength).toBeLessThanOrEqual(LEVELS[i % LEVELS.length].most)
-        expect(Math.hypot(x, z)).toBeLessThan(RADIUS - 0.8)
-      }
-    })
   })
 })
 
 describe('chests', () => {
-  it('double is worse at first, and better later', () => {
-    expect(opened(3, 'plus', 4)).toBeGreaterThan(opened(3, 'double', 4))
-    expect(opened(6, 'plus', 4)).toBeLessThan(opened(6, 'double', 4))
+  const random = seeded(4)
+  const sent = strengths.flatMap((strength) =>
+    Array.from({ length: 30 }, () => {
+      const { prizes, guarded } = chests(strength, random)
+      const worth = prizes.map((prize) => opened(strength, prize))
+      return { prizes, guarded, worth, doubles: prizes.some((prize) => prize.double) }
+    }),
+  )
+
+  it('are never two of the same', () => {
+    const plain = sent.filter(({ doubles }) => !doubles)
+    expect(plain.filter(({ worth: [a, b] }) => a === b)).toEqual([])
+  })
+
+  it('put the guard by the bigger number', () => {
+    const wrong = sent.filter(({ guarded, worth }) => guarded !== undefined && worth[guarded] !== Math.max(...worth))
+    expect(wrong).toEqual([])
+  })
+
+  it('make doubling sometimes better and sometimes worse', () => {
+    const doubled = sent.filter(({ doubles }) => doubles)
+    const better = doubled.filter(({ prizes, worth }) => {
+      const [a, b] = worth
+      return prizes[0].double ? a > b : b > a
+    })
+    const share = better.length / doubled.length
+    expect(share).toBeGreaterThan(0.25)
+    expect(share).toBeLessThan(0.85)
   })
 })
 
-describe('stuck', () => {
-  it('is when nobody can be beaten', () => {
-    expect(stuck(2, [2, 5], 20)).toBe(true)
-    expect(stuck(3, [2, 5], 20)).toBe(false)
-    expect(stuck(21, [], 20)).toBe(false)
+describe('army', () => {
+  it('swaps ten people for a horse', () => {
+    expect(army(9)).toEqual({ horses: 0, people: 9 })
+    expect(army(10)).toEqual({ horses: 1, people: 0 })
+    expect(army(23)).toEqual({ horses: 2, people: 3 })
   })
 })
 
-describe('losing', () => {
-  it('costs 1, but never leaves anyone weaker than they began', () => {
-    expect(bumpedTo(9, 3)).toBe(8)
-    expect(bumpedTo(3, 3)).toBe(3)
-  })
-
-  it('always sends help that can be beaten', () => {
-    const random = seeded(1)
-    for (let strength = 3; strength < 60; strength++) expect(clash(strength, helperFor(strength, random))).toBe('win')
+describe('losing a fight', () => {
+  it('always costs something, but never everybody', () => {
+    for (const level of LEVELS)
+      for (const strength of strengths) {
+        const left = beaten(strength, level)
+        expect(left).toBeGreaterThanOrEqual(WEAKEST)
+        expect(left < strength || strength === WEAKEST).toBe(true)
+      }
   })
 })
 
-describe('starsFor', () => {
-  it('gives more for getting bigger', () => {
-    const most = best(arenas[0])
-    expect([most, most * 0.5, most * 0.3].map((n) => starsFor(n, most))).toEqual([3, 2, 1])
+describe('the boss', () => {
+  it('is too strong at first, and gets stronger', () => {
+    for (const { boss, full } of LEVELS) {
+      expect(clash(FIRST * 2, boss)).toBe('lose')
+      expect(full).toBeGreaterThan(boss)
+      expect(full).toBeLessThan(100)
+    }
+  })
+
+  it('needs beating by one', () => {
+    expect(missing(20, 20)).toBe(1)
+    expect(clash(17 + missing(17, 20), 20)).toBe('win')
+  })
+
+  it('gives more stars for a bigger army', () => {
+    expect([30, 24, 21].map((n) => starsFor(n, 20))).toEqual([3, 2, 1])
   })
 })

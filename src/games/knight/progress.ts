@@ -14,7 +14,7 @@ export const save = store.save
 export const levels = createLevels(store, () => [
   {
     label: enGB.knight.levels,
-    levels: LEVELS.map(({ most }) => ({ id: `knight-${most}`, label: enGB.knight.level(most) })),
+    levels: LEVELS.map(({ boss, full }) => ({ id: `knight-${boss}`, label: enGB.knight.level(boss, full) })),
   },
 ])
 

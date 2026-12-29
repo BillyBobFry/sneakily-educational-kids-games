@@ -10,7 +10,7 @@ Rules below 200 share their numbers with our other projects, so an improvement c
 
 1. **A child who can't read can play** (UX-200).
 2. **There is one obvious thing to do next** (UX-12).
-3. **Nothing hurries, scolds or nags** (UX-201, UX-202, UX-203).
+3. **Nothing scolds or nags, and nothing hurries unless that's the game** (UX-201, UX-202, UX-203).
 4. **A stray tap never costs anything that matters** (UX-204).
 5. **Every game works the same way round the edges** (UX-205).
 
@@ -28,7 +28,7 @@ This holds at every age and level. Children of the same age read very differentl
 
 ## Kindness
 
-**UX-201 Never rushed.** Games wait for the player to decide. No countdowns, and nothing disappears before it can be read or heard.
+**UX-201 Never rushed.** Games wait for the player to decide. No countdowns, and nothing disappears before it can be read or heard. The exception is a game that is a chase or a race, where the hurry is the fun. Then it comes from something in the story, such as a boss gathering an army, and never from a clock. It starts only when the player first moves, and it goes easier after each loss.
 
 **UX-202 A mistake is a story, not a mark.** Say or show what happened and how close it was ("3 more needed!"), then offer another go straight away. No crosses, no buzzers, no "wrong", and no red for failure.
 

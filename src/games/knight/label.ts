@@ -2,14 +2,21 @@ import * as THREE from 'three'
 import { drawBadge } from '../../world/badge'
 
 /** Whose number it is. They differ in shape as well as colour (UX-36). */
-export type Kind = 'me' | 'foe' | 'boss' | 'chest'
+export type Kind = 'me' | 'foe' | 'recruit' | 'boss' | 'chest'
+/** The most numbers to keep drawings of. */
+const KEPT = 90
 
 const made = new Map<string, THREE.CanvasTexture>()
 
 function draw(kind: Kind, words: string) {
   const key = `${kind} ${words}`
   const found = made.get(key)
-  if (found) return found
+  if (found) {
+    // Moves it to the end, so that the oldest is always first.
+    made.delete(key)
+    made.set(key, found)
+    return found
+  }
   const canvas = document.createElement('canvas')
   if (kind === 'boss') drawBadge(canvas, words)
   else {
@@ -20,6 +27,7 @@ function draw(kind: Kind, words: string) {
     const [face, edge, ink] = {
       me: ['#ffd23f', '#2b2140', '#2b2140'],
       foe: ['#2b2140', '#ffffff', '#ffffff'],
+      recruit: ['#5b3a9e', '#ffc233', '#ffffff'],
       chest: ['#ffffff', '#2b2140', '#2b2140'],
     }[kind]
     g.beginPath()
@@ -32,17 +40,26 @@ function draw(kind: Kind, words: string) {
       g.quadraticCurveTo(34, 212, 26, 130)
       g.closePath()
     } else if (kind === 'foe') g.arc(128, 128, 104, 0, Math.PI * 2)
+    // The boss's own have points all round.
+    else if (kind === 'recruit')
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2
+        const far = i % 2 ? 98 : 114
+        g.lineTo(128 + Math.sin(a) * far, 128 + Math.cos(a) * far)
+      }
     else g.roundRect(16, 56, wide - 32, 144, 50)
+    if (kind === 'recruit') g.closePath()
     g.lineJoin = 'round'
     g.lineWidth = 30
-    g.strokeStyle = kind === 'foe' ? '#2b2140' : '#ffffff'
+    g.strokeStyle = kind === 'foe' || kind === 'recruit' ? '#2b2140' : '#ffffff'
     g.stroke()
     g.lineWidth = 16
     g.strokeStyle = edge
     g.stroke()
     g.fillStyle = face
     g.fill()
-    const size = kind === 'chest' ? (words.length > 3 ? 92 : 124) : words.length > 1 ? 138 : 164
+    const size =
+      kind === 'chest' ? (words.length > 3 ? 92 : 124) : words.length > 2 ? 108 : words.length > 1 ? 138 : 164
     g.font = `800 ${size}px "Baloo 2", sans-serif`
     g.textAlign = 'center'
     g.textBaseline = 'middle'
@@ -52,6 +69,11 @@ function draw(kind: Kind, words: string) {
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   made.set(key, texture)
+  if (made.size > KEPT) {
+    const [oldest, old] = made.entries().next().value!
+    old.dispose()
+    made.delete(oldest)
+  }
   return texture
 }
 
@@ -64,7 +86,7 @@ export class Label {
     private size: number,
   ) {
     this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true, toneMapped: false }))
-    this.sprite.renderOrder = kind === 'me' ? 30 : 7
+    this.sprite.renderOrder = { me: 30, chest: 8, boss: 7, foe: 6, recruit: 6 }[kind]
   }
 
   /** `swell` makes it bounce when it changes. */
