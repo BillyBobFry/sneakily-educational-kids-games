@@ -2,7 +2,7 @@
 
 Free browser games that are fun first, and happen to run on maths and English. No ads, no accounts, no tracking.
 
-The thinking behind the project is in the [product specification](docs/product-spec.md).
+The thinking behind the project is in the [product specification](docs/product-spec.md), and how it should feel to use is in the [UX principles](docs/design/ux-principles.md).
 
 ## Games
 
@@ -29,9 +29,11 @@ The site is hosted on [Vercel](https://vercel.com), set up by [`vercel.json`](ve
 | --- | --- |
 | `src/curriculum/` | What is taught, in what order. Add a curriculum here and it appears in the settings. |
 | `src/locale/` | All words, written and spoken |
+| `src/ui/` | The UI Kit: every button, dialog and icon. See them all at `/ui-kit.html` |
+| `src/shell/` | The screens around every game: title, top bar, result, levels and settings |
 | `src/games/bridge/level.ts` | The rules and level generator for Knight Bridge, with tests beside it |
 | `src/games/bridge/art/` | Loading and drawing characters and scenery |
-| `src/games/bridge/` | The rest of Knight Bridge: movement, effects and screens |
+| `src/games/bridge/` | The rest of Knight Bridge: movement, effects and controls |
 | `art/blender/` | Python scripts that model our own swords, helmets, shields and other equipment |
 | `art/kaykit/` | Scripts that prepare the KayKit characters and build the scenery |
 | `public/art/` | What those scripts produce |

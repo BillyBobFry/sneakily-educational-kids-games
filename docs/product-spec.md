@@ -71,6 +71,8 @@ Games work well on phones, tablets and computers, with touch, mouse and keyboard
 
 It should look good enough to stand beside the commercial games children already play.
 
+Every game sits inside the same shell, so buttons, results, levels and settings work the same way everywhere. The rules are in the [UX principles](design/ux-principles.md), and the parts are in the [UI Kit](design/ui-kit.md).
+
 ### Difficulty (adjustable: Agreed; approach: Proposed)
 
 - Base difficulty on skills, such as "number bonds to 10", rather than age.
