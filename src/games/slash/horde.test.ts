@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { seeded } from '../../random'
-import { gust, judge, LEVELS, nextNumber, pace, solvable, starsFor, targetFor } from './horde'
+import { gust, judge, LEVELS, lonely, nextNumber, pace, solvable, starsFor, targetFor } from './horde'
 
 describe('nextNumber', () => {
   const random = seeded(2)
@@ -21,6 +21,26 @@ describe('nextNumber', () => {
     expect(stuck).toEqual([])
     const late = pairs.filter(({ numbers, target }) => !solvable(numbers.slice(0, 2), target, 2))
     expect(late).toEqual([])
+  })
+
+  it('never leaves more than one with nobody to go with, and the next to arrive goes with them', () => {
+    const alone = crowds.map(({ numbers, target, level }) =>
+      numbers.map((_, i) => lonely(numbers.slice(0, i + 1), target, level.size).length),
+    )
+    const inPairs = alone.filter((_, i) => crowds[i].level.size === 2)
+    expect(inPairs.every((counts) => counts.every((count, i) => count === (i + 1) % 2))).toBe(true)
+  })
+
+  it('finds partners for stragglers one by one, however many are left', () => {
+    const level = LEVELS[3]
+    const numbers = [3, 3, 7, 1, 8]
+    const sent = Array.from({ length: 3 }, () => {
+      const n = nextNumber(numbers, 10, level, random)
+      numbers.push(n)
+      return n
+    })
+    expect(sent).toEqual([7, 9, 2])
+    expect(lonely(numbers, 10, 2)).toEqual([])
   })
 
   it('can always be done with three at most on the later levels, which mostly need all three', () => {

@@ -11,7 +11,7 @@ import { colours, skins } from '../../world/looks'
 import { Outdoors } from '../../world/outdoors'
 import { dressBrute, dressFoe } from '../../world/skeletons'
 import { Stage } from '../../world/stage'
-import { gust, HOP, judge, levelAt, nextNumber, pace, solvable, starsFor, sum, targetFor, type Level } from './horde'
+import { gust, HOP, judge, levelAt, lonely, nextNumber, pace, starsFor, sum, targetFor, type Level } from './horde'
 import { SLASHES, type Prize } from './prizes'
 import { levels, progress, won } from './progress'
 import { Trail, type Point } from './trail'
@@ -103,6 +103,8 @@ const SIZE = 1.2
 const TALL = 2.4
 /** How far from the knights a hop has to stop. */
 const LAST = 0.8
+/** Seconds before somebody who's needed arrives. */
+const SOON = 0.6
 /** Seconds to dash from one skeleton to the next. */
 const DASH = 0.12
 /** Seconds of seeing stars after going over. */
@@ -150,6 +152,8 @@ export class SlashGame {
   /** Nothing marches until the player has made a move. */
   begun = false
   private nextFoe = 0
+  /** Seconds that somebody has been needed for. */
+  private hurry = 0
   /** They've just won something to wear. */
   private admiring = false
   private dressed = 0
@@ -203,6 +207,7 @@ export class SlashGame {
     this.begun = false
     this.dizzy = this.slips = 0
     this.nextFoe = 1
+    this.hurry = 0
     this.labels.clear()
     this.labels.add(this.kingLabel.sprite)
     this.showSum(null)
@@ -349,12 +354,13 @@ export class SlashGame {
     if (!this.begun) return
     const { marching } = this
     this.nextFoe -= dt
-    // Quicker when there's nothing useful to do, so that nobody is left waiting.
     const numbers = marching.map((foe) => foe.n)
-    const stuck = !solvable(numbers, this.target, this.level.size)
-    if (marching.length < this.level.few || stuck) this.nextFoe = Math.min(this.nextFoe, 0.7)
+    const alone = lonely(numbers, this.target, this.level.size).length > 0
+    // Sooner when there aren't many, or when somebody has nobody to go with.
+    this.hurry = marching.length < this.level.few || alone ? this.hurry + dt : 0
+    if (this.nextFoe > 0 && this.hurry < SOON) return
     // One more than usual if that's who they need.
-    if (this.nextFoe > 0 || (marching.length >= this.level.crowd && !stuck)) return
+    if (marching.length >= this.level.crowd && !alone) return
     const free = Array.from({ length: this.lanes }, (_, lane) => ({ lane, order: this.random() }))
       .filter(({ lane }) => marching.every((foe) => this.laneOf(foe) !== lane || foe.z > FAR + ROOM))
       .toSorted((a, b) => a.order - b.order)
@@ -367,7 +373,10 @@ export class SlashGame {
     this.effects.poof(x, 0.8, z, 1.1)
     sfx.pop()
     // Fewer of them after losing, as well as slower.
-    this.nextFoe = this.level.every * this.ease
+    // Coming early makes the next one later, so that hurrying doesn't mean more of them.
+    const every = this.level.every * this.ease
+    this.nextFoe = Math.min(every * 2, Math.max(0, this.nextFoe) + every)
+    this.hurry = 0
   }
 
   /** Moves everybody back, without squashing them together. */

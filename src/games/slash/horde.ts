@@ -60,21 +60,39 @@ export function solvable(numbers: readonly number[], target: number, size: numbe
   return size > 2 && others.some((a, i) => others.some((b, j) => i < j && first + a + b === target))
 }
 
+/**
+ * Everybody who has nobody to go with, nearest first. In pairs, each can only go with one
+ * other, so of two 3s and a 7 making ten, the further 3 is left over.
+ */
+export function lonely(numbers: readonly number[], target: number, size: number) {
+  if (size > 2)
+    return numbers.filter((n, i) => !solvable([n, ...numbers.filter((_, other) => other !== i)], target, size))
+  const left: number[] = []
+  for (const n of numbers) {
+    const partner = left.indexOf(target - n)
+    if (partner < 0) left.push(n)
+    else left.splice(partner, 1)
+  }
+  return left
+}
+
 const whole = (random: Random, from: number, to: number) => from + Math.floor(random() * (to - from + 1))
 
 /**
  * The next skeleton's number. `numbers` are those already marching, nearest first.
- * If the nearest has nobody to go with, the next one always goes with it.
+ * If anybody has nobody to go with, the next one always goes with them, nearest first.
  */
 export function nextNumber(numbers: readonly number[], target: number, { most, size }: Level, random: Random) {
   const top = Math.min(most, target - 1)
   // Any smaller, and nobody would be big enough to go with it.
   const least = Math.max(1, target - top * (size - 1))
-  if (numbers.length && !solvable(numbers, target, size)) {
-    const fits = gaps(numbers, target, size).filter((n) => n >= 1 && n <= top)
+  const [alone] = lonely(numbers, target, size)
+  if (alone !== undefined) {
+    const others = numbers.toSpliced(numbers.indexOf(alone), 1)
+    const fits = gaps([alone, ...others], target, size).filter((n) => n >= 1 && n <= top)
     if (fits.length) return fits[Math.floor(random() * fits.length)]
     // It takes three, so this is the second of them, and leaves something that can be the third.
-    return whole(random, Math.max(least, target - numbers[0] - top), top)
+    return whole(random, Math.max(least, target - alone - top), top)
   }
   // Not a third of the same number, because then there's less to think about.
   let n = whole(random, least, top)
