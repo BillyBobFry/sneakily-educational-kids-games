@@ -13,8 +13,8 @@ const store = saved('stop-the-bones', {
   beaten: 0,
   /** Whether they've been shown how to play, all the way to winning. */
   taught: false,
-  /** Whether they've ever blown up a gang. */
-  boomed: false,
+  /** Whether they've ever blown up everybody on the path. */
+  blasted: false,
   /** How the player's archers look. See prizes.ts. */
   colour: 0,
   skin: 0,
@@ -33,7 +33,7 @@ export const levels = createLevels(store, () =>
         ? [
             {
               id: `bones-${i + 1}`,
-              label: enGB.bones.level(level.to, level.waves.flat().includes('both')),
+              label: enGB.bones.level(level.to, i === 1),
             },
           ]
         : [],
@@ -61,7 +61,7 @@ export function resetProgress() {
     wins: 0,
     beaten: 0,
     taught: false,
-    boomed: false,
+    blasted: false,
     helmet: 0,
   })
 }

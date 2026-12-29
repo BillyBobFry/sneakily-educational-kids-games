@@ -4,7 +4,7 @@ import { players, playRound, winRate } from './players'
 import {
   after,
   beats,
-  boom,
+  booms,
   firstPlan,
   hit,
   LEVELS,
@@ -12,38 +12,21 @@ import {
   makePlan,
   Siege,
   starsFor,
-  stronger,
   TELL,
+  twoWays,
   type Happening,
-  type Plan,
-  type Power,
   type Round,
 } from './siege'
 
-/** Every way a round could go, depending on who gets stronger. */
-interface Step {
-  plan: Plan
-  power: Power
-}
-const routes = (plan: Plan, power: Power = new Map()): Step[][] =>
-  plan.next.size
-    ? [...plan.next].flatMap(([n, later]) =>
-        routes(later, stronger(power, n)).map((rest) => [{ plan, power }, ...rest]),
-      )
-    : [[{ plan, power }]]
-
 const plans = LEVELS.flatMap((level, i) => {
   const random = seeded(i + 1)
-  return Array.from({ length: 40 }, () => ({ level, plan: makePlan(level, random) }))
+  return Array.from({ length: 150 }, () => ({ level, plan: makePlan(level, random) }))
 })
 const first = { level: LEVELS[0], plan: firstPlan(LEVELS[0], seeded(5)) }
-const rounds = [...plans, first].flatMap(({ level, plan }) =>
-  routes(plan).map((steps) => ({ level, steps, archers: plan.archers, ways: lineUps(plan.archers, level.posts) })),
-)
-const waves = rounds.flatMap(({ steps, ...round }) => steps.map((step, wave) => ({ ...round, wave, ...step })))
-const hordes = waves.flatMap(({ level, wave, plan, ...rest }) =>
-  plan.gangs.filter((_, i) => level.waves[wave][i] === 'horde').map((gang) => ({ gang, level, ...rest })),
-)
+const rounds = [...plans, first].map(({ level, plan }) => {
+  const ways = lineUps(plan.archers, level.posts)
+  return { level, ...plan, ways, winners: (n: number) => ways.filter((way) => beats(way, n)) }
+})
 
 describe('hit', () => {
   it('takes away, unless it is more than is left', () => {
@@ -58,79 +41,72 @@ describe('hit', () => {
   })
 })
 
-describe('boom', () => {
-  const power = new Map([
-    [3, 1],
-    [5, 2],
-  ])
+describe('booms', () => {
+  const gold = new Set([3, 5])
   it('needs a gold archer to have helped, and an exact sum', () => {
-    expect(boom(7, [3, 4], power)).toBe(1)
-    expect(boom(9, [5, 4], power)).toBe(2)
-    expect(boom(6, [2, 4], power)).toBe(0)
-    expect(boom(8, [3, 4], power)).toBe(0)
+    expect(booms([3, 4], 7, gold)).toBe(true)
+    expect(booms([2, 4], 6, gold)).toBe(false)
+    expect(booms([3, 4], 8, gold)).toBe(false)
     // The 5 bounces off, so it hasn't helped.
-    expect(boom(4, [5, 4], power)).toBe(0)
-  })
-  it('beats a whole gang through any one of them', () => {
-    expect(beats([3, 4], [7, 100])).toBe(false)
-    expect(beats([3, 4], [7, 100], power)).toBe(true)
-    expect(beats([3, 4], [9, 7], power)).toBe(true)
-    expect(beats([2, 4], [6, 100], power)).toBe(false)
+    expect(booms([5, 4], 4, gold)).toBe(false)
   })
 })
 
 describe('makePlan', () => {
-  it('can always be beaten, whoever gets stronger, but not by luck', () => {
-    for (const { ways, plan, power } of waves)
-      for (const gang of plan.gangs) {
-        const wins = ways.filter((way) => beats(way, gang, power)).length
-        expect(wins).toBeGreaterThan(0)
-        expect(wins / ways.length).toBeLessThanOrEqual(1 / 3)
-      }
-  })
-
-  it('never lets the same archers beat two gangs running, even after one gets stronger', () => {
-    for (const { ways, steps } of rounds) {
-      const wins = steps.flatMap(({ plan, power }) =>
-        plan.gangs.map((gang) => ways.filter((way) => beats(way, gang, power))),
+  it('has a plain sum for every gang, but not one to find by luck', () => {
+    for (const { waves, ways, winners } of rounds)
+      waves.forEach((gangs, wave) =>
+        gangs.forEach((n, i) => {
+          const luck = winners(n).length / ways.length
+          expect(luck).toBeGreaterThan(0)
+          expect(luck).toBeLessThanOrEqual(wave === 1 && i === 0 ? 1 / 2 : 1 / 3)
+        }),
       )
-      wins.slice(1).forEach((these, i) => expect(these.filter((way) => wins[i].includes(way))).toEqual([]))
+  })
+
+  it('never lets the same archers beat two gangs running, even when a boom has skipped some', () => {
+    for (const { waves, winners } of rounds) {
+      const share = (a: number, b: number) => winners(a).some((way) => winners(b).includes(way))
+      waves
+        .flat()
+        .slice(1)
+        .forEach((n, i) => expect(share(n, waves.flat()[i])).toBe(false))
+      waves.slice(1).forEach(([n], i) => expect(waves[i].some((before) => share(n, before))).toBe(false))
+      const [king, ...others] = waves.at(-1)!.toReversed()
+      expect(others.some((n) => share(n, king))).toBe(false)
     }
   })
 
-  it('has hordes that nobody could ever beat without a boom, so getting stronger is worth something', () => {
-    expect(hordes.length).toBeGreaterThan(0)
-    for (const { gang, ways, power, level } of hordes) {
-      expect(ways.some((way) => beats(way, gang))).toBe(false)
-      expect(ways.some((way) => beats(way, gang, power))).toBe(true)
-      expect(Math.max(...gang)).toBeGreaterThan(level.to)
-    }
+  it('starts the second wave with a number that can be made with or without whoever is gold', () => {
+    for (const { waves, archers, level } of rounds) expect(twoWays(waves[1][0], archers, level.posts)).toBe(true)
   })
 
-  it('puts whoever can be beaten at the front of a horde', () => {
-    for (const { gang, ways, power } of hordes) expect(ways.some((way) => boom(gang[0], way, power))).toBe(true)
+  it('has a boom to find in the last wave, whichever two are gold', () => {
+    for (const { waves, archers, ways } of rounds)
+      for (const pair of lineUps(archers, 2))
+        expect(
+          waves
+            .at(-1)!
+            .slice(0, -1)
+            .some((n) => ways.some((way) => booms(way, n, new Set(pair)))),
+        ).toBe(true)
   })
 
-  it('lets anybody at all get stronger', () => {
-    const early = waves.filter(({ level, wave }) => wave < level.waves.length - 1)
-    for (const { plan, archers } of early) expect([...plan.next.keys()]).toEqual(archers)
-  })
-
-  it('has somebody in every gang that no archer can beat alone', () => {
-    for (const { plan, archers } of waves)
-      for (const gang of plan.gangs) expect(gang.some((n) => !archers.includes(n))).toBe(true)
+  it('has nobody that one archer can beat alone', () => {
+    for (const { waves, archers } of rounds) expect(waves.flat().some((n) => archers.includes(n))).toBe(false)
   })
 
   it('stays in range, with archers who are all different', () => {
-    for (const { plan, archers, level, wave } of waves) {
+    for (const { waves, archers, level } of rounds) {
       expect(new Set(archers).size).toBe(level.archers)
-      expect(plan.gangs.every(([lead]) => lead >= level.from && lead <= level.to)).toBe(true)
-      expect(plan.gangs).toHaveLength(level.waves[wave].length)
+      expect(waves.flat().every((n) => n >= level.from && n <= level.to)).toBe(true)
+      const [a, b, c] = level.waves
+      expect(waves.map((gangs) => gangs.length)).toEqual([a, b, c + 1])
     }
   })
 
   it('starts the very first round gently', () => {
-    expect(first.plan.gangs).toEqual([[8], [6]])
+    expect(first.plan.waves[0]).toEqual([4, 6])
   })
 
   it('only needs two numbers at a time until the last level', () => {
@@ -140,18 +116,16 @@ describe('makePlan', () => {
 
 describe('Siege', () => {
   const [level] = LEVELS
-  const later = (gangs: number[][], next: Plan['next'] = new Map()): Plan => ({ gangs, next })
-  const last = later([[7, 100, 9, 9], [7, 100, 9, 9], [6]])
   const plan: Round = {
-    archers: [1, 2, 5],
-    gangs: [[7], [6]],
-    next: new Map([
-      [2, later([[7, 40, 9], [6]], new Map([[2, last]]))],
-      [5, later([[7, 40, 9], [6]], new Map([[5, last]]))],
-    ]),
+    archers: [1, 2, 5, 6],
+    waves: [
+      [7, 6],
+      [7, 3, 8],
+      [8, 3, 11],
+    ],
   }
-  const start = () => {
-    const siege = new Siege(level, plan)
+  const start = (round = plan) => {
+    const siege = new Siege(level, round)
     siege.put(5, 0)
     siege.put(2, 1)
     return siege
@@ -179,19 +153,10 @@ describe('Siege', () => {
     expect(until(siege, 'hit')).toMatchObject({ archer: 5, before: 7, left: 2 })
     expect(until(siege, 'hit')).toMatchObject({ archer: 2, before: 2, left: 0 })
     expect(until(siege, 'clang')).toMatchObject({ archer: 2, left: 1 })
-    expect(until(siege, 'through')).toMatchObject({ bonk: true })
+    expect(until(siege, 'through')).toMatchObject({ walker: { n: 6, left: 1 } })
     expect(siege.guards).toBe(2)
     expect(siege.wave).toBe(1)
     expect(siege.marching).toBe(false)
-  })
-
-  it('takes one knight for a whole gang', () => {
-    const siege = new Siege(level, { ...plan, gangs: [[4, 8]] })
-    siege.put(5, 0)
-    siege.put(1, 1)
-    siege.start()
-    until(siege, 'cleared')
-    expect(siege.guards).toBe(2)
   })
 
   it('swaps two archers, or sends one back to wait', () => {
@@ -290,7 +255,7 @@ describe('Siege', () => {
     expect(comes(right, false)).toBeLessThan(5)
   })
 
-  /** Up to the start of the second wave, with somebody stronger. */
+  /** Up to the start of the second wave, with somebody gold. */
   const upgraded = (archer: number) => {
     const siege = start()
     siege.start()
@@ -299,41 +264,56 @@ describe('Siege', () => {
     return siege
   }
 
-  it('makes an archer stronger without changing their number or moving them', () => {
+  it('turns an archer gold without changing their number, moving them, or changing who comes next', () => {
     const siege = start()
     siege.start()
     until(siege, 'cleared')
-    expect(siege.offers).toEqual([2, 5])
+    expect(siege.offers).toEqual([1, 2, 5, 6])
     expect(siege.start()).toBe(false)
-    expect(siege.strengthen(1)).toBe(false)
     expect(siege.strengthen(5)).toBe(true)
+    expect(siege.strengthen(6)).toBe(false)
     expect(siege.posts).toEqual([5, 2])
-    expect(siege.power.get(5)).toBe(1)
-    expect(siege.kind).toBe('horde')
+    expect([...siege.gold]).toEqual([5])
+    expect(siege.walkers.map(({ n }) => n)).toEqual(plan.waves[1])
   })
 
-  it('blows up a whole horde with one sum', () => {
+  it('blows up the whole path when somebody gold helps', () => {
     const siege = upgraded(5)
-    const { left } = siege
     siege.start()
-    const { others, mega } = until(siege, 'boom') as Extract<Happening, { kind: 'boom' }>
-    expect(others.map(({ n }) => n)).toEqual([40, 9])
-    expect(mega).toBe(false)
-    expect(siege.left).toBe(left - 3)
+    const { others } = until(siege, 'boom') as Extract<Happening, { kind: 'boom' }>
+    expect(others.map(({ n }) => n)).toEqual([3, 8])
+    expect(siege.choosing).toBe(true)
     expect(siege.guards).toBe(2)
+    expect(siege.offers).toEqual([1, 2, 6])
   })
 
-  it('takes the next gang too with a mega boom, but never the king', () => {
+  it('just carries on when the sum is right without anybody gold', () => {
+    const siege = upgraded(5)
+    siege.put(1, 0)
+    siege.put(6, 1)
+    siege.start()
+    expect(until(siege, 'hit')).toMatchObject({ archer: 1, left: 6 })
+    expect(until(siege, 'hit')).toMatchObject({ archer: 6, left: 0 })
+    expect(siege.guards).toBe(2)
+    expect(siege.walkers.filter(({ state }) => state === 'march').map(({ n }) => n)).toEqual([3, 8])
+  })
+
+  it('never blows up the king, who comes on his own once everybody else has gone', () => {
     const siege = upgraded(5)
     siege.start()
     until(siege, 'cleared')
-    siege.strengthen(5)
+    siege.strengthen(2)
+    siege.put(2, 0)
+    siege.put(6, 1)
     siege.start()
-    const { others, mega } = until(siege, 'boom') as Extract<Happening, { kind: 'boom' }>
-    expect(mega).toBe(true)
-    expect(others).toHaveLength(7)
+    const king = siege.walkers.at(-1)!
+    expect(king.at).toBeLessThan(-100)
+    until(siege, 'boom')
     expect(siege.left).toBe(1)
-    expect(siege.kind).toBe('king')
+    expect(siege.coming).toBe(king.gang)
+    expect(siege.over).toBe(null)
+    siege.update(0.05)
+    expect(king.at).toBeGreaterThan(-100)
   })
 
   it('counts everybody still to come, whoever gets stronger', () => {
@@ -357,17 +337,29 @@ describe('pretend players', () => {
       // Taking a long time costs nothing.
       expect(rate('careful')).toBeGreaterThan(0.85)
       expect(rate('learning')).toBeGreaterThan(0.5)
-      expect(rate('random')).toBeLessThan(0.12)
+      // Being gold is a gift and not a demand, so it's just as easy to win without ever using it.
+      expect(rate('plain')).toBe(1)
+      expect(rate('blaster')).toBe(1)
+      expect(rate('random')).toBeLessThan(0.08)
       expect(rate('biggest')).toBe(0)
       // Always using whoever is gold, with anybody else.
-      expect(rate('shiny')).toBeLessThan(number === 1 ? 0.2 : 0.08)
-      expect(rate('lazy')).toBeLessThan(0.05)
+      expect(rate('shiny')).toBeLessThan(0.1)
       // Trying everybody until the skeletons run.
-      expect(rate('guesser')).toBeLessThan(number === 1 ? 0.45 : 0.2)
-      // Waiting to see what's left, then finding the same number. Easier with only three archers.
-      expect(rate('matcher')).toBeLessThan(number === 1 ? 0.8 : 0.35)
+      expect(rate('guesser')).toBeLessThan(0.2)
+      // Getting every wave started, and leaving the rest to luck. A boom can be enough on the short levels.
+      expect(rate('lazy')).toBeLessThan(number < 3 ? 0.5 : 0.1)
+      // Waiting to see what's left, then finding the same number. It takes quick hands, and it's still taking away.
+      expect(rate('matcher')).toBeLessThan(0.8)
     },
   )
+
+  it('gets through a round sooner with booms', () => {
+    for (const level of LEVELS) {
+      const long = (name: 'plain' | 'blaster') =>
+        Array.from({ length: 10 }, (_, i) => playRound(level, players[name], seeded(i)).seconds).reduce((a, b) => a + b)
+      expect(long('blaster')).toBeLessThan(long('plain') * 0.9)
+    }
+  })
 
   it('gets through a round in a couple of minutes', () => {
     for (const level of LEVELS) expect(playRound(level, players.understands, seeded(3)).seconds).toBeLessThan(150)

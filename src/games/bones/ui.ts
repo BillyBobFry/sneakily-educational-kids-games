@@ -100,7 +100,7 @@ export async function startBones(root: HTMLElement) {
           if (!news) sum.set(null)
           else if (news.kind === 'start') sum.set({ sum: '', total: '', note: t.bones.say.start })
           else if (news.kind === 'power') sum.set({ sum: t.bones.power, total: '' })
-          else if (news.kind === 'arrows') sum.set({ sum: t.bones.arrows[news.power - 1], total: '' })
+          else if (news.kind === 'arrows') sum.set({ sum: t.bones.arrows, total: '' })
           else if (news.kind === 'big') sum.set({ sum: '', total: '', note: t.bones.big(news.archer) })
           else {
             const { from, off, left, kind } = news

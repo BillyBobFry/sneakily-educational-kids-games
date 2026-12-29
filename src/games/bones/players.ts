@@ -1,5 +1,5 @@
 import { seeded, type Random } from '../../random'
-import { lineUps, makePlan, Siege, type Level, type Round } from './siege'
+import { beats, booms, lineUps, makePlan, Siege, type Level, type Round } from './siege'
 
 /** Pretend players, who play whole rounds in pretend real time. Only the tests use this. */
 
@@ -8,7 +8,7 @@ export interface Player {
   think: number
   move: number
   /** Who they want in each place for the gang that's coming, given everybody that could go there. */
-  choose: (gang: number[], siege: Siege, random: Random) => number[]
+  choose: (n: number, siege: Siege, random: Random) => number[]
   /** Who they make stronger. Anybody, if it doesn't say. */
   strengthen?: (offers: number[]) => number
   /** Never touches anything after the first gang of a wave. */
@@ -25,24 +25,32 @@ const anybody = (siege: Siege, random: Random) => {
   const ways = lineUps(siege.archers, siege.posts.length)
   return ways[Math.floor(random() * ways.length)]
 }
-const right = (gang: number[], siege: Siege, random: Random) => {
-  const ways = lineUps(siege.archers, siege.posts.length).filter((way) => siege.wins(way, gang))
-  return ways[Math.floor(random() * ways.length)]
-}
+const oneOf = (ways: number[][], random: Random) => ways[Math.floor(random() * ways.length)]
+const winning = (n: number, siege: Siege) => lineUps(siege.archers, siege.posts.length).filter((way) => beats(way, n))
 /** Gets it right this often, and otherwise puts anybody anywhere. */
 const mostly =
   (often: number): Player['choose'] =>
-  (gang, siege, random) =>
-    (random() < often ? right : (_: number[], ...rest: [Siege, Random]) => anybody(...rest))(gang, siege, random)
+  (n, siege, random) =>
+    random() < often ? oneOf(winning(n, siege), random) : anybody(siege, random)
 
+/** Always right, but keeps gold archers out of it whenever that's possible, or uses them whenever it is. */
+const prefers =
+  (gold: boolean): Player['choose'] =>
+  (n, siege, random) => {
+    const ways = winning(n, siege)
+    const some = ways.filter((way) => booms(way, n, siege.gold) === gold)
+    return oneOf(some.length ? some : ways, random)
+  }
 /** Always has somebody gold, with anybody else. */
 const shiny: Player['choose'] = (_, siege, random) => {
   const ways = lineUps(siege.archers, siege.posts.length)
-  const gold = ways.filter((way) => way.some((n) => siege.power.has(n)))
+  const gold = ways.filter((way) => way.some((n) => siege.gold.has(n)))
   const some = gold.length ? gold : ways
   // Whoever was just there never wins twice, so they've learnt to change somebody.
-  const fresh = some.filter((way) => way.some((n) => !siege.posts.includes(n)))
-  return fresh[Math.floor(random() * fresh.length)]
+  return oneOf(
+    some.filter((way) => way.some((n) => !siege.posts.includes(n))),
+    random,
+  )
 }
 const biggest: Player['choose'] = (_, siege) => siege.archers.slice(-siege.posts.length).toReversed()
 
@@ -51,6 +59,8 @@ export const players = {
   careful: { think: 8, move: 3, choose: mostly(0.87), dawdles: true },
   learning: { think: 4, move: 2, choose: mostly(0.7) },
   random: { think: 0.5, move: 0.5, choose: (_, siege, random) => anybody(siege, random) },
+  plain: { think: 2, move: 1, choose: prefers(false) },
+  blaster: { think: 2, move: 1, choose: prefers(true) },
   shiny: { think: 0.5, move: 0.5, choose: shiny },
   biggest: { think: 0.5, move: 0.5, choose: biggest, strengthen: (offers) => Math.max(...offers) },
   lazy: { think: 2, move: 1, choose: mostly(1), lazy: true },
@@ -93,12 +103,7 @@ export function playRound(level: Level, player: Player, random: Random, plan = m
     }
     if (!siege.marching) {
       // As long as they like, so this takes no time at all.
-      const next = siege.walkers.filter((walker) => walker.gang === siege.walkers[0].gang)
-      const want = player.choose(
-        next.map((walker) => walker.n),
-        siege,
-        random,
-      )
+      const want = player.choose(siege.walkers[0].n, siege, random)
       while (!tidy(want));
       moving = 0
       siege.slow = false
@@ -123,8 +128,7 @@ export function playRound(level: Level, player: Player, random: Random, plan = m
         if (next && planned.has(next.gang) && !player.dawdles) siege.start()
         if (next && !planned.has(next.gang)) {
           if (thinking.gang !== next.gang) {
-            const gang = siege.walkers.filter((walker) => walker.gang === next.gang).map((walker) => walker.n)
-            thinking = { gang: next.gang, time: player.think, want: player.choose(gang, siege, random) }
+            thinking = { gang: next.gang, time: player.think, want: player.choose(next.n, siege, random) }
           }
           thinking.time -= STEP
           if (thinking.time <= 0 && tidy(thinking.want)) planned.add(next.gang)

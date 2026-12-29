@@ -19,6 +19,8 @@ import { beaten, levels, progress, save, won } from './progress'
 import {
   firstPlan,
   levelAt,
+  beats,
+  booms,
   lineUps,
   makePlan,
   Siege,
@@ -40,8 +42,8 @@ export type News =
   | { kind: 'start' }
   /** Who gets stronger? Stays up until somebody does. */
   | { kind: 'power' }
-  /** What they got: boom arrows, or mega ones. */
-  | { kind: 'arrows'; power: number }
+  /** What they got. */
+  | { kind: 'arrows' }
 
 /** What the big button does: calls the next gang, or hurries up this one. It's away while there's something to pick. */
 export type Big = 'go' | 'faster' | 'off' | 'away'
@@ -62,28 +64,37 @@ interface Events {
   over: (ending: Ending) => void
 }
 
-interface Foe extends Spot {
-  walker: Walker
-  /** Far too big to beat with a sum. */
-  giant: boolean
+/** One skeleton in a gang. */
+interface Bones extends Spot {
   figure: Figure
-  label: Label
-  /** What the number over its head says. It changes when the arrow lands. */
-  shown: number
-  state: 'march' | 'flying' | 'raid' | 'dance' | 'gone'
-  time: number
   yaw: number
-  swell: number
+  /** Where they walk, from the front and the middle of the gang. */
+  back: number
+  side: number
+  /** Seconds until they're thrown in the air, once they're beaten. */
+  wait: number
   vx: number
   vy: number
   vz: number
+  gone: boolean
+}
+/** A gang, with one number over all of them. */
+interface Foe extends Place {
+  walker: Walker
+  crew: Bones[]
+  label: Label
+  /** What the number over their heads says. It changes when the arrow lands. */
+  shown: number
+  state: 'march' | 'flying' | 'raid' | 'dance' | 'gone'
+  time: number
+  swell: number
   /** The last arrow that did something. */
   last: { from: number; off: number }
 }
 interface Archer extends Spot {
   n: number
-  /** How many times they've been made stronger, and seconds since the last one. */
-  power: number
+  /** Whether they've gone gold, and seconds since then. */
+  gold: boolean
   glory: number
   /** What they'd get, over their head while the player is choosing. */
   offer: Label
@@ -111,7 +122,22 @@ interface Press {
   moved: boolean
 }
 
-const RADIUS = 13
+const RADIUS = 15.5
+/** How a gang bunches up: how far back each one is, and how far to the side. */
+const BUNCH = {
+  1: [[0, 0]],
+  2: [
+    [0, -0.45],
+    [0.75, 0.45],
+  ],
+  3: [
+    [0, 0],
+    [1.05, -0.6],
+    [1.15, 0.6],
+  ],
+} as Record<number, [number, number][]>
+/** Seconds for a boom to jump from one gang to the next. */
+const JUMP = 0.45
 const SIZE = { archer: 1.6, foe: 1.5, king: 2.1, guard: 1.3 }
 /** How high up the numbers are, for somebody of size 1. */
 const TALL = 2.65
@@ -128,8 +154,8 @@ const READ_MISSED = 3
 const NUDGE = 10
 /** The same, for choosing who gets stronger. It points at everybody in turn, so it can come sooner. */
 const NUDGE_POWER = 4
-/** How much bigger somebody gets each time they get stronger. */
-const GROW = 0.2
+/** How much bigger somebody gets when they go gold. */
+const GROW = 0.3
 /** Seconds of showing off after getting stronger. */
 const GLORY = 1.1
 /** Moving less than this many pixels is a tap. */
@@ -139,7 +165,7 @@ const LIFT = 46
 /** How near a finger has to be, in pixels, however small the screen makes things. */
 const REACH = { archer: 46, post: 76 }
 
-const chest = (foe: Foe): Spot => ({ x: foe.x, y: foe.y + 1.2, z: foe.z })
+const chest = ({ x, z }: Place): Spot => ({ x, y: 1.2, z })
 
 export class BonesGame {
   phase: Phase = 'title'
@@ -295,10 +321,17 @@ export class BonesGame {
     return levels.current() === 0 && !progress.taught
   }
 
-  /** Whether arrows should show exactly what to do: all of the first wave, and the first horde that can be blown up. */
+  /** Whether arrows should show exactly what to do: all of the first wave, and the first chance of a boom. */
   private get showing() {
-    const { wave, kind } = this.siege
-    return (this.teaching && wave === 0) || (!progress.boomed && kind === 'horde')
+    const { wave, number } = this.siege
+    if (this.teaching && wave === 0) return true
+    return !progress.blasted && number !== null && this.ways(number, true).length > 0
+  }
+
+  /** The line-ups that beat a number, or only those that make a boom. */
+  private ways(n: number, boom = false) {
+    const { archers, posts, gold } = this.siege
+    return lineUps(archers, posts.length).filter((way) => (boom ? booms(way, n, gold) : beats(way, n)))
   }
 
   private newRound() {
@@ -320,7 +353,7 @@ export class BonesGame {
         n,
         label,
         offer,
-        power: 0,
+        gold: false,
         glory: 9,
         figure: this.art.figure('knight').play('idle'),
         x: 0,
@@ -356,10 +389,10 @@ export class BonesGame {
     const hats = owned(beaten())
     const helmet = hats.includes(progress.helmet) ? progress.helmet : 0
     const everybody = [
-      ...this.archers.map(({ figure, power }) => ({ figure, gear: ['bow', power > 1 ? 'cape' : 'quiver'] })),
+      ...this.archers.map(({ figure, gold }) => ({ figure, gear: ['bow', gold ? 'cape' : 'quiver'] })),
       ...this.guards.map(({ figure }) => ({ figure, gear: ['sword0', 'shield0'] })),
     ]
-    for (const { figure, power } of this.archers) figure.gold = power > 0
+    for (const { figure, gold } of this.archers) figure.gold = gold
     everybody.forEach(({ figure, gear }, i) => {
       figure.wearing = new Set(['body', 'tabard', 'skirt', `helmet${helmet}`, `crest${helmet}`, ...gear])
       figure.team.set(colours[colour % colours.length])
@@ -610,9 +643,9 @@ export class BonesGame {
   private move(): Guide | null {
     const { siege, held } = this
     const missing = (way: number[]) => way.filter((n, i) => siege.posts[i] !== n).length
-    const [way] = lineUps(siege.archers, siege.posts.length)
-      .filter((each) => siege.wins(each, this.gang))
-      .toSorted((a, b) => missing(a) - missing(b))
+    const number = siege.number!
+    const boom = progress.blasted ? [] : this.ways(number, true)
+    const [way] = (boom.length ? boom : this.ways(number)).toSorted((a, b) => missing(a) - missing(b))
     const post = way.findIndex((n, i) => siege.posts[i] !== n)
     if (post < 0) return null
     if (held?.n === way[post]) {
@@ -629,16 +662,10 @@ export class BonesGame {
     return { ...archer.going, y: this.floor(archer) + this.tall(archer) + 0.9 * this.zoom }
   }
 
-  /** The numbers in the gang to get ready for. */
-  private get gang() {
-    const { coming, walkers } = this.siege
-    return walkers.filter((walker) => walker.gang === coming).map((walker) => walker.n)
-  }
-
   /** The sum to show along with the arrows: who's coming, and who's in each place. */
   get lesson(): { foe: number; archers: (number | null)[] } | null {
     if (!this.showing || this.choosing || !this.guide) return null
-    return { foe: this.gang[0], archers: this.siege.posts }
+    return { foe: this.siege.number!, archers: this.siege.posts }
   }
 
   // ---- Getting stronger ----
@@ -661,8 +688,8 @@ export class BonesGame {
       return
     }
     this.choosing = false
-    archer.power++
-    archer.label.blasts = archer.power
+    archer.gold = true
+    archer.label.blasts = 1
     archer.glory = 0
     this.idle = 0
     // Long enough to enjoy it before anybody else turns up.
@@ -675,8 +702,8 @@ export class BonesGame {
     this.effects.sparkle(x, y + 2, z, 24, 2, ['#ffd23f', '#fff7c0', '#ff9a3c'])
     this.stage.shake(0.25)
     sfx.giant()
-    this.tell({ kind: 'arrows', power: archer.power })
-    speak(words().bones.say.arrows[archer.power - 1])
+    this.tell({ kind: 'arrows' })
+    speak(words().bones.say.arrows)
     this.events.goal(this.siege.left)
   }
 
@@ -694,15 +721,14 @@ export class BonesGame {
         break
       }
       case 'through':
-        this.raid(
-          this.foes.find((each) => each.walker === happening.walker)!,
-          happening.bonk,
-        )
+        this.raid(this.foes.find((each) => each.walker === happening.walker)!)
         break
       case 'cleared':
-        this.pause = 1.4
+        // A boom takes a while to get to everybody.
+        this.pause += 1.4
         break
       case 'boom':
+        this.pause = happening.others.length * JUMP
         // Once the arrow has landed.
         void this.script.wait(FLIGHT + 0.02).then(() => this.explode(happening))
         break
@@ -711,7 +737,7 @@ export class BonesGame {
         for (const foe of this.foes)
           if (foe.walker.gang === happening.gang) {
             foe.swell = 1
-            this.effects.dust(foe.x, 0, foe.z, 8, 1.3)
+            for (const { x, z } of foe.crew) this.effects.dust(x, 0, z, 5, 1.3)
           }
         break
       case 'won':
@@ -730,54 +756,48 @@ export class BonesGame {
     archer.figure.play('shoot', { loop: false, restart: true, fade: 0.03 })
     sfx.arrow()
     const from = { x: archer.x, y: archer.y + 1.3, z: archer.z }
-    // Follows them, because they don't stop walking.
-    const to = Object.defineProperties({} as Spot, {
-      x: { get: () => foe.x },
-      y: { get: () => foe.y + 1.2 },
-      z: { get: () => foe.z },
-    })
-    const { power } = archer
     const land = () => {
       // Already blown up by somebody else.
       if (foe.state !== 'march') return
       if (kind === 'hit') this.land(foe, n, before, left)
       else this.bounce(foe, n)
     }
-    this.effects.shoot(from, to, land, { size: 1 + power * 0.7, fire: power > 0 })
-  }
-
-  /** One goes down, and everybody around them goes up. */
-  private explode({ walker, others, mega }: Extract<Happening, { kind: 'boom' }>) {
-    if (!progress.boomed) save({ boomed: true })
-    const foeFor = (each: Walker) => this.foes.find((foe) => foe.walker === each)
-    const first = foeFor(walker)!
-    const near = others.filter((each) => each.gang === walker.gang)
-    const far = others.filter((each) => each.gang !== walker.gang)
-    this.blast(first, near.length ? 1 : 0.6)
-    speak(words().bones.say.boom)
-    const fly = (gang: Walker[]) =>
-      gang.forEach((each, i) => {
-        void this.script.wait(0.1 + i * 0.13).then(() => {
-          const foe = foeFor(each)
-          if (foe?.state === 'march') this.bonk(foe)
-        })
+    // An arrow each, but it's one number, so only the first one counts.
+    foe.crew.forEach((bones, i) => {
+      // Follows them, because they don't stop walking.
+      const to = Object.defineProperties({} as Spot, {
+        x: { get: () => bones.x },
+        y: { get: () => bones.y + 1.2 },
+        z: { get: () => bones.z },
       })
-    fly(near)
-    const next = far.length ? foeFor(far[0]) : undefined
-    // It carries on to the next gang, all the way over at the far end.
-    if (mega && next)
-      this.effects.shoot(
-        { x: first.x, y: 1.5, z: first.z },
-        { x: next.x, y: 1, z: next.z },
-        () => {
-          this.blast(next, 1.2)
-          fly(far)
-        },
-        { size: 3, fire: true },
-      )
+      this.effects.shoot(from, to, i ? () => {} : land, { size: archer.gold ? 1.7 : 1, fire: archer.gold })
+    })
   }
 
-  private blast({ x, z }: Spot, size: number) {
+  /** One gang goes down, and it jumps along the path to all the others. */
+  private explode({ walker, others }: Extract<Happening, { kind: 'boom' }>) {
+    const first = this.foes.find((foe) => foe.walker === walker)!
+    const rest = others.flatMap((each) => this.foes.find((foe) => foe.walker === each) ?? [])
+    if (rest.length && !progress.blasted) save({ blasted: true })
+    this.blast(first, rest.length ? 1 : 0.7)
+    speak(words().bones.say.boom)
+    rest.forEach((foe, i) => {
+      const from = { ...(rest[i - 1] ?? first), y: 1.5 }
+      void this.script.wait(i * JUMP).then(() =>
+        this.effects.shoot(
+          { x: from.x, y: from.y, z: from.z },
+          chest(foe),
+          () => {
+            this.blast(foe, 0.85)
+            this.bonk(foe)
+          },
+          { size: 3, fire: true },
+        ),
+      )
+    })
+  }
+
+  private blast({ x, z }: Place, size: number) {
     this.effects.explode(x, 1.2, z, 2.6 * size)
     // Nearer the middle, so it isn't cut off by the edge of a phone.
     this.effects.pow(x * 0.55, 3.4, z, 7 * size, words().bones.boom)
@@ -794,16 +814,13 @@ export class BonesGame {
     foe.shown = left
     foe.swell = 1
     foe.last = { from, off }
-    foe.figure.flash = 1
+    for (const { figure } of foe.crew) figure.flash = 1
     this.effects.impact(x, y, z, left ? 1.2 : 2)
-    // Nobody needs to know what's left of a giant.
-    if (!this.follows(foe)) {
-      this.tell({ kind: 'sum', from, off, left })
-      this.say(foe, words().bones.say.sum(from, off, left))
-    }
+    this.tell({ kind: 'sum', from, off, left })
+    this.say(foe, words().bones.say.sum(from, off, left))
     if (left) {
       sfx.crash(false)
-      foe.figure.play('hit', { loop: false, restart: true, fade: 0.03, speed: 1.6 })
+      for (const { figure } of foe.crew) figure.play('hit', { loop: false, restart: true, fade: 0.03, speed: 1.6 })
     } else this.bonk(foe)
   }
 
@@ -819,10 +836,18 @@ export class BonesGame {
     this.freeze = king ? 0.16 : 0.07
     sfx.clang()
     sfx.crash(true)
-    // Whichever way is quickest to the sea.
-    const out = Math.hypot(x, z) || 1
-    const speed = (RADIUS + 5 - out) / 1.5
-    Object.assign(foe, { state: 'flying', time: 0, vx: (x / out) * speed, vz: (z / out) * speed, vy: 11 })
+    // Whichever way is quickest to the sea, one after another.
+    foe.crew.forEach((bones, i) => {
+      const out = Math.hypot(bones.x, bones.z) || 1
+      const speed = (RADIUS + 5 - out) / 1.5
+      Object.assign(bones, {
+        wait: i * 0.1,
+        vx: (bones.x / out) * speed + (Math.random() - 0.5) * 3,
+        vz: (bones.z / out) * speed,
+        vy: 11 + Math.random() * 2,
+      })
+    })
+    Object.assign(foe, { state: 'flying', time: 0 })
     this.events.goal(this.siege.left)
   }
 
@@ -832,14 +857,9 @@ export class BonesGame {
     this.effects.impact(x, y, z, 0.8)
     this.effects.pow(x, y + 1.2, z, 3, words().bones.clang)
     sfx.clang()
-    foe.figure.play('taunt', { loop: false, restart: true, fade: 0.05, speed: 2 })
+    for (const { figure } of foe.crew) figure.play('taunt', { loop: false, restart: true, fade: 0.05, speed: 2 })
     this.tell({ kind: 'big', archer })
     this.say(foe, words().bones.big(archer))
-  }
-
-  /** Whether they're only in a horde to be blown up. Whoever is in front is the one to beat. */
-  private follows({ walker }: Foe) {
-    return this.siege.level.waves.flat()[walker.gang] === 'horde' && walker.id % 10 > 0
   }
 
   /** Past everybody, with some left. */
@@ -847,18 +867,16 @@ export class BonesGame {
     if (this.phase !== 'play' || foe.state === 'flying') return
     foe.swell = 1
     sfx.laugh()
-    if (this.follows(foe)) return
     this.tell({ kind: 'missed', ...foe.last, left: foe.shown })
     this.say(foe, words().bones.some(foe.shown))
   }
 
-  /** One gets to the gate. */
-  private raid(foe: Foe, bonk: boolean) {
+  /** They get to the gate. */
+  private raid(foe: Foe) {
     foe.state = 'raid'
     foe.time = 0
-    foe.figure.play('chop', { loop: false, restart: true, fade: 0.05, speed: 1.8 })
+    for (const { figure } of foe.crew) figure.play('chop', { loop: false, restart: true, fade: 0.05, speed: 1.8 })
     this.events.goal(this.siege.left)
-    if (!bonk) return
     const guard = this.guards.findLast((each) => each.state === 'here')
     if (!guard) return
     guard.state = 'flying'
@@ -974,28 +992,39 @@ export class BonesGame {
       if (walker.state !== 'march' || this.foes.some((foe) => foe.walker === walker)) continue
       const at = this.layout.at(walker.at)
       if (!at) continue
-      const giant = walker.n > this.siege.level.to
-      const label = new Label(walker.king ? 'boss' : 'foe', walker.king ? 2.5 : giant ? 2 : 1.85)
+      const { king } = walker
+      const label = new Label(king ? 'boss' : 'foe', king ? 2.5 : 2)
       this.labels.add(label.sprite)
-      this.foes.push({
-        walker,
-        label,
-        giant,
-        // Never by number, so that it has to be read (UX-209). Except giants, who nobody could beat with a sum.
-        figure: walker.king || giant ? dressBrute(this.art, walker.king) : dressFoe(this.art, this.dressed++),
-        shown: walker.left,
+      const crew = BUNCH[walker.size].map(([back, side]) => ({
+        // Never by number, so that it has to be read (UX-209).
+        figure: king ? dressBrute(this.art, true) : dressFoe(this.art, this.dressed++),
         ...at,
         y: 0,
-        state: 'march',
-        time: 0,
-        swell: 0,
+        back,
+        side,
+        wait: 0,
         vx: 0,
         vy: 0,
         vz: 0,
+        gone: false,
+      }))
+      this.foes.push({
+        walker,
+        crew,
+        label,
+        shown: walker.left,
+        x: at.x,
+        z: at.z,
+        state: 'march',
+        time: 0,
+        swell: 0,
         last: { from: 0, off: 0 },
       })
-      this.effects.poof(at.x, 0.8, at.z, walker.king ? 2 : 1.2)
-      sfx.pop()
+      this.effects.poof(at.x, 0.8, at.z, king ? 2 : 1.4)
+      if (king) {
+        this.stage.shake(0.3)
+        sfx.giant()
+      } else sfx.pop()
     }
   }
 
@@ -1007,81 +1036,81 @@ export class BonesGame {
   }
 
   private moveFoe(foe: Foe, dt: number) {
-    const { figure, walker } = foe
+    const { walker, crew, label } = foe
     const { king } = walker
+    const size = king ? SIZE.king : SIZE.foe
     foe.time += dt
     foe.swell = Math.max(0, foe.swell - dt * 3)
-    const { giant } = foe
-    const big = king || giant
-    const size = big ? SIZE.king : SIZE.foe
+    if (foe.state === 'raid' && foe.time > 0.55) {
+      const lost = this.phase === 'lost' || this.phase === 'over'
+      foe.state = lost ? 'dance' : 'gone'
+      if (!lost) this.effects.poof(foe.x, 0.8, foe.z, 1.5)
+    }
+    for (const bones of crew) if (!bones.gone) this.moveBones(foe, bones, size, dt)
+    if (crew.every(({ gone }) => gone)) foe.state = 'gone'
+    if (foe.state === 'gone') {
+      this.labels.remove(label.sprite)
+      return
+    }
+    const at = this.layout.at(walker.at)
+    if (at && foe.state === 'march') Object.assign(foe, { x: at.x, z: at.z })
+    label.sprite.visible = this.phase === 'play' && (foe.state === 'march' || foe.state === 'raid')
+    if (label.sprite.visible)
+      label.show(String(foe.shown), foe.x, TALL * size + (king ? 0.4 : 0.1), foe.z, (1 + foe.swell * 0.5) * this.zoom)
+  }
+
+  private moveBones(foe: Foe, bones: Bones, size: number, dt: number) {
+    const { figure } = bones
+    const i = foe.crew.indexOf(bones)
     if (foe.state === 'march') {
-      const at = this.layout.at(walker.at)
-      const before = { x: foe.x, z: foe.z }
-      if (at) {
-        foe.x = at.x
-        foe.z = at.z
-        foe.yaw += Math.atan2(Math.sin(at.yaw - foe.yaw), Math.cos(at.yaw - foe.yaw)) * Math.min(1, dt * 10)
-      }
-      const speed = Math.hypot(foe.x - before.x, foe.z - before.z) / Math.max(dt, 0.001)
+      const at = this.layout.at(foe.walker.at - bones.back)
+      // Still climbing out.
+      if (!at) return
+      const before = { x: bones.x, z: bones.z }
+      bones.yaw += Math.atan2(Math.sin(at.yaw - bones.yaw), Math.cos(at.yaw - bones.yaw)) * Math.min(1, dt * 10)
+      bones.x = at.x + Math.cos(bones.yaw) * bones.side
+      bones.z = at.z - Math.sin(bones.yaw) * bones.side
+      const speed = Math.hypot(bones.x - before.x, bones.z - before.z) / Math.max(dt, 0.001)
       const busy = (figure.playing === 'hit' || figure.playing === 'taunt') && figure.progress < 0.8
       if (!busy) {
         if (speed > 0.02) figure.play('run', { fade: 0.2, speed: 0.12 + speed * 0.27 })
-        else figure.play(walker.id % 2 ? 'bored' : 'idle', { fade: 0.2 })
+        else figure.play((foe.walker.gang + i) % 2 ? 'bored' : 'idle', { fade: 0.2 })
       }
-    } else if (foe.state === 'flying') {
-      foe.x += foe.vx * dt
-      foe.y += foe.vy * dt
-      foe.z += foe.vz * dt
-      foe.vy -= 17 * dt
+    } else if (foe.state === 'flying' && foe.time > bones.wait) {
+      bones.x += bones.vx * dt
+      bones.y += bones.vy * dt
+      bones.z += bones.vz * dt
+      bones.vy -= 17 * dt
       figure.play('air', { fade: 0.05, speed: 3 })
-      figure.tumble = -foe.time * 11
-      if (foe.y < -3) {
-        this.effects.splash(foe.x, foe.z)
+      figure.tumble = -(foe.time - bones.wait) * 11
+      if (bones.y < -3) {
+        this.effects.splash(bones.x, bones.z)
         sfx.splash()
-        foe.state = 'gone'
+        bones.gone = true
+        return
       }
-    } else if (foe.state === 'raid' && foe.time > 0.55) {
-      if (this.phase === 'lost' || this.phase === 'over') {
-        foe.state = 'dance'
-        foe.yaw = 0
-      } else {
-        this.effects.poof(foe.x, 0.8, foe.z, 1.3)
-        foe.state = 'gone'
-      }
-    } else if (foe.state === 'dance') figure.play('taunt', { fade: 0.15 })
-    if (foe.state === 'gone') {
-      this.labels.remove(foe.label.sprite)
-      return
-    }
-    figure.x = foe.x
-    figure.y = foe.y
-    figure.z = foe.z
-    figure.yaw = foe.yaw
-    figure.scale = size * Math.min(1, 0.2 + foe.time * 4 + (foe.state === 'march' ? 0 : 1))
+    } else if (foe.state === 'dance') {
+      bones.yaw = 0
+      figure.play('taunt', { fade: 0.15 })
+    } else if (foe.state === 'gone') return
+    figure.x = bones.x
+    figure.y = bones.y
+    figure.z = bones.z
+    figure.yaw = bones.yaw
+    figure.scale = size * (foe.state === 'march' ? Math.min(1, 0.2 + foe.time * 4) : 1)
     figure.update(dt)
-    this.lineUp[big ? 'brute' : 'foe'].push(figure)
-    foe.label.sprite.visible = this.phase === 'play' && (foe.state === 'march' || foe.state === 'raid')
-    if (foe.label.sprite.visible)
-      foe.label.show(
-        String(foe.shown),
-        foe.x,
-        TALL * size + (king ? 0.4 : giant ? -0.5 : 0),
-        foe.z,
-        (1 + foe.swell * 0.5) * this.zoom,
-      )
+    this.lineUp[foe.walker.king ? 'brute' : 'foe'].push(figure)
   }
 
-  /** They're bigger each time they get stronger. */
-  private size({ power, glory }: Archer) {
-    const before = Math.max(0, power - 1)
+  /** They're bigger once they're gold. */
+  private size({ gold, glory }: Archer) {
     // Springs up past the new size, then settles.
     const t = Math.min(1, glory / 0.5)
-    const grown = before + (power - before) * (t + Math.sin(t * Math.PI) * 1.6)
-    return SIZE.archer * (1 + GROW * grown)
+    return SIZE.archer * (1 + (gold ? GROW * (t + Math.sin(t * Math.PI) * 1.6) : 0))
   }
 
   private tall(archer: Archer) {
-    return TALL * SIZE.archer * (1 + GROW * archer.power)
+    return TALL * SIZE.archer * (1 + (archer.gold ? GROW : 0))
   }
 
   private moveArcher(archer: Archer, dt: number, elapsed: number) {
@@ -1176,8 +1205,8 @@ export class BonesGame {
         size * (1 + Math.sin(this.time * 6) * 0.07) * this.zoom,
       )
     }
-    // Whoever is strongest never stops twinkling.
-    if (archer.power > 1 && !picked && Math.random() < elapsed * 5)
+    // Gold never stops twinkling.
+    if (archer.gold && !picked && Math.random() < elapsed * 5)
       this.effects.sparkle(archer.x, archer.y + 1.5, archer.z, 1, 1.4, ['#ffd23f'])
   }
 
@@ -1216,9 +1245,9 @@ export class BonesGame {
     const { view, layout, stage } = this
     if (view.key !== key) {
       const { upright, sideways } = stage
-      const ends = layout.path.slice(1)
       const all: Spot[] = [
-        ...(upright ? ends.filter(({ x }) => Math.abs(x) < 4) : ends).flatMap(({ x, z }) => [
+        // They walk on from the side of an upright screen.
+        ...(upright ? layout.path.filter(({ x }) => Math.abs(x) < 4.8) : layout.path).flatMap(({ x, z }) => [
           { x, y: 0, z },
           { x, y: 4.9, z },
         ]),

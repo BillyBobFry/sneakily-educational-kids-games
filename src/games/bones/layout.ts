@@ -23,8 +23,11 @@ export interface Layout {
 
 /** Room between the places for archers and the middle of the path. */
 const BESIDE = 2.1
-const WIDE = 3.4
 const ROUND = 1.7
+/** How far behind the first row everybody else waits. */
+const LEAD = 4.4
+/** Puts it all in the middle of the island, for each way up. */
+const MIDDLE = { upright: 1.6, wide: 4.3 }
 
 const away = (a: Place, b: Place) => Math.hypot(b.x - a.x, b.z - a.z)
 const between = (a: Place, b: Place, t: number) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t })
@@ -40,16 +43,23 @@ function smooth(corners: Place[]) {
   return [...path, corners.at(-1)!]
 }
 
-/** The path goes back and forth, with an archer inside each bend. */
+/** The path goes back and forth, with an archer inside each bend. Before that there's a long row where they can all be seen coming. */
 export function makeLayout(posts: 2 | 3, archers: number, upright: boolean): Layout {
   // Worked out for an upright screen, then turned on its side for a wide one.
   const [top, gap] = posts === 2 ? [-9.2, 5] : [-10, 4]
   // More room at the first bend, so whoever is creeping up doesn't cover the first archer's number.
   const rowAt = (row: number) => top + row * gap + (row ? 1.2 : 0)
   const bendAt = (row: number) => (rowAt(row) + rowAt(row + 1)) / 2 + (row ? 0 : 0.6)
-  const turn = ({ x, z }: Place): Place => (upright ? { x, z } : { x: (z + 2.6) * 1.35, z: -x * 0.92 })
-  const side = (row: number) => (row % 2 ? 1 : -1) * WIDE
-  const corners: Place[] = [{ x: WIDE + 3.2, z: top }]
+  // Three places make it long, so it uses more of the width of an upright screen.
+  const wide = upright && posts === 3 ? 4.3 : 3.4
+  const turn = ({ x, z }: Place): Place =>
+    upright ? { x, z: z + MIDDLE.upright } : { x: (z + MIDDLE.wide) * 1.35, z: -x * 0.92 }
+  const side = (row: number) => (row % 2 ? 1 : -1) * wide
+  const corners: Place[] = [
+    { x: -wide - 3.2, z: top - LEAD },
+    { x: wide, z: top - LEAD },
+    { x: wide, z: top },
+  ]
   for (let row = 0; row < posts; row++)
     corners.push({ x: side(row), z: rowAt(row) }, { x: side(row), z: rowAt(row + 1) })
   const end = { x: Math.sign(side(posts)) * 1.2, z: rowAt(posts) }
@@ -81,7 +91,7 @@ export function makeLayout(posts: 2 | 3, archers: number, upright: boolean): Lay
   }
   const track = TRACK[posts]
   const known = [
-    { along: 0, far: nearest(turn({ x: 2.2, z: top })) },
+    { along: 0, far: nearest(turn({ x: 1.6, z: top })) },
     ...marks.map((mark, i) => ({ along: track.marks[i], far: nearest(mark) })),
     { along: track.gate, far: total },
   ]
@@ -99,7 +109,7 @@ export function makeLayout(posts: 2 | 3, archers: number, upright: boolean): Lay
   const bench = Array.from({ length: archers }, (_, i) =>
     // Beside the big button on an upright screen, and along the front of a wide one.
     upright
-      ? { x: i % 2 ? -0.9 : -3.9, z: 6.4 + Math.floor(i / 2) * 3 }
+      ? { x: i % 2 ? -0.9 : -3.9, z: 6.4 + MIDDLE.upright + Math.floor(i / 2) * 3 }
       : { x: (i - (archers - 1) / 2) * 3 - 1, z: 7.4 },
   )
   const gate = turn(end)
