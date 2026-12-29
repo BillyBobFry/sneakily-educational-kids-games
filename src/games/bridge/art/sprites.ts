@@ -7,8 +7,12 @@ type Kind = typeof PUFF | typeof SPARK | typeof RING
 
 interface Sprite {
   kind: Kind
-  x: number; y: number; z: number
-  vx: number; vy: number; vz: number
+  x: number
+  y: number
+  z: number
+  vx: number
+  vy: number
+  vz: number
   /** How quickly it slows down, and how strongly it falls. */
   drag: number
   fall: number
@@ -92,12 +96,31 @@ export class Sprites {
     this.mesh.renderOrder = 8
   }
 
-  add(kind: Kind, x: number, y: number, z: number, color: string, options: Partial<Omit<Sprite, 'kind' | 'color' | 'age'>> = {}) {
+  add(
+    kind: Kind,
+    x: number,
+    y: number,
+    z: number,
+    color: string,
+    options: Partial<Omit<Sprite, 'kind' | 'color' | 'age'>> = {},
+  ) {
     if (this.list.length >= CAPACITY) this.list.shift()
     this.list.push({
-      kind, x, y, z,
-      vx: 0, vy: 0, vz: 0, drag: 3, fall: 0, age: 0, life: 0.5, from: 0.2, to: 0.5,
-      spin: Math.random() * 6, alpha: 1,
+      kind,
+      x,
+      y,
+      z,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      drag: 3,
+      fall: 0,
+      age: 0,
+      life: 0.5,
+      from: 0.2,
+      to: 0.5,
+      spin: Math.random() * 6,
+      alpha: 1,
       ...options,
       color: new THREE.Color(color),
     })

@@ -64,12 +64,22 @@ export class Rig {
       const from = g.getAttribute('skinIndex')
       const joints = new Uint8Array(from.count * 4)
       for (let i = 0; i < from.count * 4; i++) joints[i] = place[from.getComponent(Math.floor(i / 4), i % 4)]
-      this.addPart(mesh.name, g, new THREE.BufferAttribute(joints, 4), g.getAttribute('skinWeight') as THREE.BufferAttribute)
+      this.addPart(
+        mesh.name,
+        g,
+        new THREE.BufferAttribute(joints, 4),
+        g.getAttribute('skinWeight') as THREE.BufferAttribute,
+      )
     }
     for (const clip of gltf.animations) this.sample(clip)
   }
 
-  private addPart(name: string, g: THREE.BufferGeometry, joints: THREE.BufferAttribute, weights: THREE.BufferAttribute) {
+  private addPart(
+    name: string,
+    g: THREE.BufferGeometry,
+    joints: THREE.BufferAttribute,
+    weights: THREE.BufferAttribute,
+  ) {
     const part = new THREE.BufferGeometry()
     part.setIndex(g.index)
     for (const key of ['position', 'normal', 'uv']) part.setAttribute(key, g.getAttribute(key))
@@ -142,11 +152,22 @@ export class Rig {
     const r = root.elements
     for (let i = 0; i < parents.length; i++) {
       const s = i * STRIDE
-      const x = pose[s + 3], y = pose[s + 4], z = pose[s + 5], w = pose[s + 6]
-      const tx = pose[s], ty = pose[s + 1], tz = pose[s + 2]
-      const l0 = 1 - 2 * (y * y + z * z), l1 = 2 * (x * y - z * w), l2 = 2 * (x * z + y * w)
-      const l4 = 2 * (x * y + z * w), l5 = 1 - 2 * (x * x + z * z), l6 = 2 * (y * z - x * w)
-      const l8 = 2 * (x * z - y * w), l9 = 2 * (y * z + x * w), l10 = 1 - 2 * (x * x + y * y)
+      const x = pose[s + 3],
+        y = pose[s + 4],
+        z = pose[s + 5],
+        w = pose[s + 6]
+      const tx = pose[s],
+        ty = pose[s + 1],
+        tz = pose[s + 2]
+      const l0 = 1 - 2 * (y * y + z * z),
+        l1 = 2 * (x * y - z * w),
+        l2 = 2 * (x * z + y * w)
+      const l4 = 2 * (x * y + z * w),
+        l5 = 1 - 2 * (x * x + z * z),
+        l6 = 2 * (y * z - x * w)
+      const l8 = 2 * (x * z - y * w),
+        l9 = 2 * (y * z + x * w),
+        l10 = 1 - 2 * (x * x + y * y)
       const o = i * 12
       const p = parents[i] * 12
       for (let row = 0; row < 3; row++) {
@@ -162,7 +183,10 @@ export class Rig {
       }
       const e = this.inverse[i].elements
       for (let row = 0; row < 3; row++) {
-        const a = world[o + row * 4], b = world[o + row * 4 + 1], c = world[o + row * 4 + 2], d = world[o + row * 4 + 3]
+        const a = world[o + row * 4],
+          b = world[o + row * 4 + 1],
+          c = world[o + row * 4 + 2],
+          d = world[o + row * 4 + 3]
         const t = start + i * 12 + row * 4
         out[t] = a * e[0] + b * e[1] + c * e[2]
         out[t + 1] = a * e[4] + b * e[5] + c * e[6]
@@ -175,7 +199,13 @@ export class Rig {
 
 /** Mixes two poses. Rotations take the shorter way round. */
 export function blend(
-  a: Float32Array, ai: number, b: Float32Array, bi: number, t: number, out: Float32Array, n: number,
+  a: Float32Array,
+  ai: number,
+  b: Float32Array,
+  bi: number,
+  t: number,
+  out: Float32Array,
+  n: number,
 ) {
   const s = 1 - t
   for (let i = 0; i < n; i += STRIDE) {
@@ -197,10 +227,18 @@ export function blend(
 /** Turns one bone a little further, about its own x and z axes. */
 export function turn(pose: Float32Array, bone: number, ax: number, az: number) {
   const o = bone * STRIDE + 3
-  const x = pose[o], y = pose[o + 1], z = pose[o + 2], w = pose[o + 3]
-  const sx = Math.sin(ax / 2), cx = Math.cos(ax / 2)
-  const sz = Math.sin(az / 2), cz = Math.cos(az / 2)
-  const qx = sx * cz, qy = -sx * sz, qz = cx * sz, qw = cx * cz
+  const x = pose[o],
+    y = pose[o + 1],
+    z = pose[o + 2],
+    w = pose[o + 3]
+  const sx = Math.sin(ax / 2),
+    cx = Math.cos(ax / 2)
+  const sz = Math.sin(az / 2),
+    cz = Math.cos(az / 2)
+  const qx = sx * cz,
+    qy = -sx * sz,
+    qz = cx * sz,
+    qw = cx * cz
   pose[o] = w * qx + x * qw + y * qz - z * qy
   pose[o + 1] = w * qy - x * qz + y * qw + z * qx
   pose[o + 2] = w * qz + x * qy - y * qx + z * qw

@@ -14,10 +14,11 @@
     radial-gradient(80px 28px at 88% 20%, #ffffffb0 98%, transparent),
     radial-gradient(46px 38px at 84% 18%, #ffffffb0 98%, transparent),
     radial-gradient(70vw 30vh at 12% 108%, #6fbf4a 99%, transparent),
-    radial-gradient(80vw 24vh at 92% 106%, #86d05a 99%, transparent),
-    linear-gradient(#5db4f2, #bfeaff 75%);
+    radial-gradient(80vw 24vh at 92% 106%, #86d05a 99%, transparent), linear-gradient(#5db4f2, #bfeaff 75%);
 }
-.home .ui-wordmark { font-size: clamp(50px, 15vw, 92px); }
+.home .ui-wordmark {
+  font-size: clamp(50px, 15vw, 92px);
+}
 .home-games {
   display: flex;
   flex-wrap: wrap;
@@ -30,12 +31,24 @@
 
 /* Phones held sideways: the name on the left, the games on the right */
 @media (orientation: landscape) and (max-height: 520px) {
-  .home { flex-direction: row; justify-content: center; gap: 5vw; padding: 20px max(84px, env(safe-area-inset-right)) 20px max(84px, env(safe-area-inset-left)); }
-  .home .ui-wordmark { font-size: 60px; }
-  .home-games { width: auto; }
+  .home {
+    flex-direction: row;
+    justify-content: center;
+    gap: 5vw;
+    padding: 20px max(84px, env(safe-area-inset-right)) 20px max(84px, env(safe-area-inset-left));
+  }
+  .home .ui-wordmark {
+    font-size: 60px;
+  }
+  .home-games {
+    width: auto;
+  }
 }
 
 /* Upright phones: the title sits below the corner buttons, not between them */
 @media (orientation: portrait) and (max-width: 560px) {
-  .home { padding-top: calc(var(--top) + 78px); gap: 20px; }
+  .home {
+    padding-top: calc(var(--top) + 78px);
+    gap: 20px;
+  }
 }

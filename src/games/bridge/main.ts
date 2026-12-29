@@ -3,4 +3,4 @@ import '../../shell/styles'
 import { startBridge } from './ui'
 
 // Gate labels are drawn onto textures, so the font has to be ready first.
-loadFont().then(() => startBridge(document.querySelector('#app')!))
+void loadFont().then(() => startBridge(document.querySelector('#app')!))

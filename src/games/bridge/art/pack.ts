@@ -123,8 +123,5 @@ export async function loadPack(progress: (fraction: number) => void = () => {}):
     const [who, name] = o.name.split('__')
     if (o instanceof THREE.Mesh && who === 'prop') props.add(name, o.geometry)
   })
-  return new Pack(
-    { knight: cast('knight', knight), foe: cast('foe', foe), brute: cast('brute', brute) },
-    props,
-  )
+  return new Pack({ knight: cast('knight', knight), foe: cast('foe', foe), brute: cast('brute', brute) }, props)
 }

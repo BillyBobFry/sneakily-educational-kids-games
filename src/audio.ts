@@ -70,7 +70,11 @@ export const sfx = {
   /** Metal on metal: a few high notes that don't quite agree, and a thump. */
   clang: () => {
     const pitch = 0.9 + Math.random() * 0.25
-    for (const [from, volume] of [[1480, 0.35], [2210, 0.25], [3170, 0.16]]) {
+    for (const [from, volume] of [
+      [1480, 0.35],
+      [2210, 0.25],
+      [3170, 0.16],
+    ]) {
       tone({ from: from * pitch, to: from * pitch * 0.97, length: 0.28, type: 'triangle', volume })
     }
     tone({ from: 200, to: 55, length: 0.13, type: 'square', volume: 0.4 })
@@ -124,8 +128,7 @@ export function speak(text: string) {
   line.lang = lang
   const voices = synth.getVoices()
   const match = (v: SpeechSynthesisVoice, l: string) => v.lang.replace('_', '-').startsWith(l)
-  line.voice =
-    voices.find((v) => match(v, lang)) ?? voices.find((v) => match(v, lang.slice(0, 2))) ?? null
+  line.voice = voices.find((v) => match(v, lang)) ?? voices.find((v) => match(v, lang.slice(0, 2))) ?? null
   line.rate = 1.05
   line.pitch = 1.15
   synth.speak(line)

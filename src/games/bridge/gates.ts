@@ -58,7 +58,13 @@ function banner(g: CanvasRenderingContext2D, w: number, h: number) {
   g.save()
   g.clip()
   // Soft folds down the cloth.
-  for (const [x, wide, shade] of [[0.12, 60, '#0b2a7a55'], [0.3, 46, '#ffffff1f'], [0.52, 70, '#0b2a7a33'], [0.72, 46, '#ffffff1f'], [0.9, 60, '#0b2a7a55']] as const) {
+  for (const [x, wide, shade] of [
+    [0.12, 60, '#0b2a7a55'],
+    [0.3, 46, '#ffffff1f'],
+    [0.52, 70, '#0b2a7a33'],
+    [0.72, 46, '#ffffff1f'],
+    [0.9, 60, '#0b2a7a55'],
+  ] as const) {
     const fold = g.createLinearGradient(x * w - wide, 0, x * w + wide, 0)
     fold.addColorStop(0, shade.slice(0, 7) + '00')
     fold.addColorStop(0.5, shade)
@@ -100,7 +106,10 @@ function label(op: Op, locale: Locale) {
     chunky(g, locale.gate.double, w / 2, 170, 132, 420)
     dots(g, 1, 118, 282)
     dots(g, 2, 366, 282)
-    for (const [style, width] of [['#0c2a78', 30], ['#ffffff', 17]] as const) {
+    for (const [style, width] of [
+      ['#0c2a78', 30],
+      ['#ffffff', 17],
+    ] as const) {
       g.strokeStyle = style
       g.lineWidth = width
       g.lineCap = g.lineJoin = 'round'
@@ -207,7 +216,15 @@ const panel = new THREE.PlaneGeometry(2.72, 2.3, 16, 6)
 const panelShape = panel.attributes.position.array.slice()
 
 /** Spreads n bodies out in rows, like dots on a dice. */
-function formation(n: number, make: (i: number) => Figure, x: number, z: number, perRow: number, gapX: number, gapZ: number): Body[] {
+function formation(
+  n: number,
+  make: (i: number) => Figure,
+  x: number,
+  z: number,
+  perRow: number,
+  gapX: number,
+  gapZ: number,
+): Body[] {
   return Array.from({ length: n }, (_, i) => {
     const row = Math.floor(i / perRow)
     const inRow = Math.min(perRow, n - row * perRow)
@@ -215,7 +232,9 @@ function formation(n: number, make: (i: number) => Figure, x: number, z: number,
       x: x + ((i % perRow) - (inRow - 1) / 2) * gapX,
       y: 0,
       z: z - row * gapZ,
-      vx: 0, vy: 0, vz: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
       flying: false,
       phase: i * 1.7,
       figure: make(i),
@@ -266,7 +285,15 @@ export class Obstacle {
       return
     }
     if (this.isFight) {
-      this.bodies = formation(n, (i) => dressFoe(pack, i), this.x, z, n <= 4 && side !== null ? 2 : 3, side === null ? 1.3 : 0.98, 1.05)
+      this.bodies = formation(
+        n,
+        (i) => dressFoe(pack, i),
+        this.x,
+        z,
+        n <= 4 && side !== null ? 2 : 3,
+        side === null ? 1.3 : 0.98,
+        1.05,
+      )
       return
     }
     if (this.isCage) {

@@ -56,7 +56,10 @@ export class Cast {
   private width: number
   private material: THREE.MeshStandardMaterial
   private shadow: THREE.MeshDepthMaterial
-  private meshes = new Map<string, { mesh: THREE.Mesh; rows: THREE.InstancedBufferAttribute; geometry: THREE.InstancedBufferGeometry }>()
+  private meshes = new Map<
+    string,
+    { mesh: THREE.Mesh; rows: THREE.InstancedBufferAttribute; geometry: THREE.InstancedBufferGeometry }
+  >()
 
   constructor(
     readonly rig: Rig,
@@ -77,14 +80,19 @@ export class Cast {
       shader.uniforms.rimColor = rimColor
       shader.uniforms.rimPower = { value: finish.rim }
       shader.fragmentShader = shader.fragmentShader
-        .replace('void main() {', `
+        .replace(
+          'void main() {',
+          `
           varying vec4 vMask;
           varying vec4 vTeam;
           varying vec4 vSkin;
           uniform vec3 rimColor;
           uniform float rimPower;
-          void main() {`)
-        .replace('#include <map_fragment>', `
+          void main() {`,
+        )
+        .replace(
+          '#include <map_fragment>',
+          `
           #include <map_fragment>
           {
             float bright = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
@@ -93,21 +101,28 @@ export class Cast {
             c = mix(c, c * vSkin.rgb, vMask.g);
             c = mix(c, vec3(1.0, 0.56, 0.09) * (bright * 1.25 + 0.12), vMask.b * vSkin.a);
             diffuseColor.rgb = c;
-          }`)
+          }`,
+        )
         // Armour is shinier than everything else.
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.42, vMask.b);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(metalness, 0.3, vMask.b);')
-        .replace('#include <emissivemap_fragment>', `
+        .replace(
+          '#include <emissivemap_fragment>',
+          `
           totalEmissiveRadiance += diffuseColor.rgb * vMask.a * 1.6 + vec3(vTeam.a) * 0.8;
           // Gold mirrors the blue sky, which turns it green, so warm it back up.
-          totalEmissiveRadiance += vec3(0.5, 0.17, 0.0) * diffuseColor.r * vMask.b * smoothstep(0.1, 0.5, diffuseColor.r - diffuseColor.b);`)
-        .replace('#include <opaque_fragment>', `
+          totalEmissiveRadiance += vec3(0.5, 0.17, 0.0) * diffuseColor.r * vMask.b * smoothstep(0.1, 0.5, diffuseColor.r - diffuseColor.b);`,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
           {
             float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
             vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
             outgoingLight += rimColor * (diffuseColor.rgb * 0.7 + 0.3) * edge * rimPower * (0.45 + 0.55 * dot(normal, up));
           }
-          #include <opaque_fragment>`)
+          #include <opaque_fragment>`,
+        )
     }
     // Skeletons with different numbers of bones need different shaders.
     const key = () => `figures-${rig.bones}`

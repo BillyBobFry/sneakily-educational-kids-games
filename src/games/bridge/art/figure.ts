@@ -65,7 +65,7 @@ export class Figure {
 
   /** How long the current clip has been playing, from 0 to 1. */
   get progress() {
-    return (this.time / (this.rig.clips.get(this.clip)?.duration || 1))
+    return this.time / (this.rig.clips.get(this.clip)?.duration || 1)
   }
 
   play(clip: string, { fade = 0.15, speed = 1, loop = true, from, restart = false }: Play = {}) {

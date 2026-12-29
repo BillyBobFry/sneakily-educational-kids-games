@@ -75,29 +75,27 @@ export async function startBridge(root: HTMLElement) {
   let shownCount: number | null = null
   let resultTimer = 0
 
-  const makeGame = () => new BridgeGame(canvas, {
-    count(value, x, y) {
-      if (value !== shownCount) {
-        shownCount = value
-        count.hidden = value === null
-        if (value !== null) {
-          countText.textContent = String(value)
-          countText.animate(
-            [{ scale: '1.28' }, { scale: '1' }],
-            { duration: 180, easing: 'ease-out' },
-          )
+  const makeGame = () =>
+    new BridgeGame(canvas, {
+      count(value, x, y) {
+        if (value !== shownCount) {
+          shownCount = value
+          count.hidden = value === null
+          if (value !== null) {
+            countText.textContent = String(value)
+            countText.animate([{ scale: '1.28' }, { scale: '1' }], { duration: 180, easing: 'ease-out' })
+          }
         }
-      }
-      if (value !== null) count.style.transform = `translate(${x}px, ${y}px) translate(-50%, 0)`
-    },
-    waiting(waiting) {
-      hint.hidden = !waiting
-    },
-    castle(strength) {
-      shell.setGoal(String(strength), t.bridge.castleNeeds(strength))
-    },
-    phase: showPhase,
-  })
+        if (value !== null) count.style.transform = `translate(${x}px, ${y}px) translate(-50%, 0)`
+      },
+      waiting(waiting) {
+        hint.hidden = !waiting
+      },
+      castle(strength) {
+        shell.setGoal(String(strength), t.bridge.castleNeeds(strength))
+      },
+      phase: showPhase,
+    })
 
   // Behind the loading screen, in case this browser can't draw in 3D.
   const game: BridgeGame = await shell.load(async () => makeGame())

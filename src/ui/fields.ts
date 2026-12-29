@@ -15,7 +15,9 @@ export function selectField(options: { label: string; id: string; onChange: (val
     fill(choices: (Choice | { group: string; choices: Choice[] })[], value: string) {
       const option = (c: Choice) => new Option(c.text, c.value)
       select.replaceChildren(
-        ...choices.map((c) => ('group' in c ? el('optgroup', { label: c.group }, ...c.choices.map(option)) : option(c))),
+        ...choices.map((c) =>
+          'group' in c ? el('optgroup', { label: c.group }, ...c.choices.map(option)) : option(c),
+        ),
       )
       select.value = value
     },

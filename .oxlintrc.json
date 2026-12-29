@@ -1,0 +1,103 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "import", "unicorn", "oxc", "vitest"],
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "options": { "typeAware": true },
+  "ignorePatterns": ["dist", "public"],
+  "rules": {
+    // Stylesheets and pages are imported for what they do.
+    "import/no-unassigned-import": "off",
+    // Page elements and model files need the odd type assertion.
+    "typescript/no-unsafe-type-assertion": "off",
+    "typescript/no-unsafe-class-instance-assignment": "off",
+    // Controls are plain objects of functions that never use `this`.
+    "typescript/unbound-method": "off",
+    // Mistakes our own `fill` functions for the one that arrays have.
+    "unicorn/no-array-fill-with-reference-type": "off",
+    "unicorn/consistent-function-scoping": "off",
+    // TypeScript already checks this, and knows when every case is covered.
+    "typescript/consistent-return": "off"
+  },
+  // What each part of the site may use. docs/building-a-game.md explains why.
+  "overrides": [
+    {
+      "files": ["src/ui/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [{ "group": ["../**"], "message": "The UI Kit uses nothing else in the project. Pass it in." }]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/world/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../games/**", "../shell/**", "../home/**", "../ui/**", "../locale/**", "../curriculum/**"],
+                "message": "src/world is shared by every game, so it can't know about any of them."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/shell/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../games/**", "!../games/info"],
+                "message": "The shell works with any game. Use what's in games/info.ts."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/games/*/*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../*/**", "!../../**", "../../games/**"],
+                "message": "Games never use each other's code. Move what they share to src/world, src/shell or src/ui."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/games/*/*/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../../*/**", "!../../../**", "../../../games/**"],
+                "message": "Games never use each other's code. Move what they share to src/world, src/shell or src/ui."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/ui/*.test.ts"],
+      "rules": { "no-restricted-imports": "off" }
+    }
+  ]
+}

@@ -236,7 +236,14 @@ export class BridgeGame {
         }),
       ) as [Obstacle[], Obstacle[]]
       const gang = ambush
-        ? new Obstacle({ kind: 'take', n: ambush, look: 'skeletons' }, null, exit - 12, this.locale, this.pack, progress.colour)
+        ? new Obstacle(
+            { kind: 'take', n: ambush, look: 'skeletons' },
+            null,
+            exit - 12,
+            this.locale,
+            this.pack,
+            progress.colour,
+          )
         : null
       const view: RowView = { ops: lanes, entry, exit, obstacles, ambush: gang }
       this.everything(view).forEach((o) => this.track.add(o.group))
@@ -437,17 +444,21 @@ export class BridgeGame {
         sfx.arrow()
         this.effects.shoot(from, to, onHit)
       }
-      worth = crowd.launch(target, () => {
-        this.inFlight -= worth
-        castle.hit(worth)
-        this.effects.impact(target.x, target.y + 0.5, target.z + 0.3, worth === 10 ? 3 : 1.2)
-        this.effects.dust(target.x, target.y, target.z, worth === 10 ? 12 : 3, worth === 10 ? 2.2 : 1.2)
-        this.effects.burst(target.x, target.y + 0.5, target.z, worth === 10 ? 22 : 6, worth === 10 ? 7 : 4)
-        if (worth === 10 || Math.random() < 0.4) {
-          this.effects.pow(target.x, target.y + 1, target.z + 0.6, worth === 10 ? 4 : 2.2)
-        }
-        this.shake = worth === 10 ? 0.4 : Math.max(this.shake, 0.1)
-      }, shoot)
+      worth = crowd.launch(
+        target,
+        () => {
+          this.inFlight -= worth
+          castle.hit(worth)
+          this.effects.impact(target.x, target.y + 0.5, target.z + 0.3, worth === 10 ? 3 : 1.2)
+          this.effects.dust(target.x, target.y, target.z, worth === 10 ? 12 : 3, worth === 10 ? 2.2 : 1.2)
+          this.effects.burst(target.x, target.y + 0.5, target.z, worth === 10 ? 22 : 6, worth === 10 ? 7 : 4)
+          if (worth === 10 || Math.random() < 0.4) {
+            this.effects.pow(target.x, target.y + 1, target.z + 0.6, worth === 10 ? 4 : 2.2)
+          }
+          this.shake = worth === 10 ? 0.4 : Math.max(this.shake, 0.1)
+        },
+        shoot,
+      )
       this.inFlight += worth
       this.sent += worth
       this.attackTimer = worth === 10 ? 0.5 : 0.17

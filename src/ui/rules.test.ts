@@ -5,11 +5,16 @@ import tokens from './tokens.css?raw'
 /** Checks for the UX principles that a machine can check. See docs/design/ux-principles.md. */
 
 const games = import.meta.glob<string>('../games/**/*.{ts,css}', { query: '?raw', import: 'default', eager: true })
-const css = import.meta.glob<string>(['../games/**/*.css', '../shell/*.css'], { query: '?raw', import: 'default', eager: true })
+const css = import.meta.glob<string>(['../games/**/*.css', '../shell/*.css'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+})
 
+/** Searches whole files, because the formatter can split a call over several lines. */
 const find = (files: Record<string, string>, pattern: RegExp) =>
   Object.entries(files).flatMap(([path, source]) =>
-    source.split('\n').flatMap((line, i) => (pattern.test(line) ? [`${path}:${i + 1} ${line.trim()}`] : [])),
+    [...source.matchAll(new RegExp(pattern, 'g'))].map((m) => `${path}: ${m[0]}`),
   )
 
 describe('UX-37: controls come from the kit', () => {
@@ -19,11 +24,17 @@ describe('UX-37: controls come from the kit', () => {
   })
 
   it('has no home-made controls or icons in games', () => {
-    expect(find(games, /<(button|dialog|select|input|svg)\b|(createElement|el)\(\s*['"](button|dialog|select|input|a)['"]/)).toEqual([])
+    expect(
+      find(games, /<(button|dialog|select|input|svg)\b|(createElement|el)\(\s*['"](button|dialog|select|input|a)['"]/),
+    ).toEqual([])
   })
 
   it('has no restyled controls in games', () => {
-    expect(Object.entries(css).filter(([path]) => path.includes('/games/')).filter(([, source]) => /\.ui-/.test(source))).toEqual([])
+    expect(
+      Object.entries(css)
+        .filter(([path]) => path.includes('/games/'))
+        .filter(([, source]) => /\.ui-/.test(source)),
+    ).toEqual([])
   })
 })
 
@@ -61,7 +72,7 @@ describe('UX-36: text can be read against its background', () => {
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
   }
   const contrast = (a: string, b: string) => {
-    const [light, dark] = [brightness(colour(a)), brightness(colour(b))].sort((x, y) => y - x)
+    const [light, dark] = [brightness(colour(a)), brightness(colour(b))].toSorted((x, y) => y - x)
     return (light + 0.05) / (dark + 0.05)
   }
 

@@ -23,19 +23,46 @@ interface Theme {
 
 const themes: Theme[] = [
   {
-    top: '#1f7fe0', middle: '#5fbdf5', horizon: '#dff6ff',
-    sea: '#1fb2d3', shallow: '#7af0dc', deep: '#0b74b4',
-    sun: '#fff0d2', light: 3.3, bounce: '#8fc6c4', ambient: 1.25, rim: '#eaf8ff', from: [-0.55, 1, 0.5],
+    top: '#1f7fe0',
+    middle: '#5fbdf5',
+    horizon: '#dff6ff',
+    sea: '#1fb2d3',
+    shallow: '#7af0dc',
+    deep: '#0b74b4',
+    sun: '#fff0d2',
+    light: 3.3,
+    bounce: '#8fc6c4',
+    ambient: 1.25,
+    rim: '#eaf8ff',
+    from: [-0.55, 1, 0.5],
   },
   {
-    top: '#6a4fc0', middle: '#ff8f78', horizon: '#ffe3ae',
-    sea: '#d9748f', shallow: '#ffd3a8', deep: '#6d4a9c',
-    sun: '#ffd09a', light: 3.4, bounce: '#d98aa6', ambient: 1.25, rim: '#ffd9a8', from: [-0.8, 0.75, 0.35],
+    top: '#6a4fc0',
+    middle: '#ff8f78',
+    horizon: '#ffe3ae',
+    sea: '#d9748f',
+    shallow: '#ffd3a8',
+    deep: '#6d4a9c',
+    sun: '#ffd09a',
+    light: 3.4,
+    bounce: '#d98aa6',
+    ambient: 1.25,
+    rim: '#ffd9a8',
+    from: [-0.8, 0.75, 0.35],
   },
   {
-    top: '#141a56', middle: '#3f4bb0', horizon: '#a99bf0',
-    sea: '#2f55b8', shallow: '#74b8ff', deep: '#162a78',
-    sun: '#cfdcff', light: 2.7, bounce: '#5560b8', ambient: 1.55, rim: '#a9c4ff', from: [-0.45, 1, 0.4],
+    top: '#141a56',
+    middle: '#3f4bb0',
+    horizon: '#a99bf0',
+    sea: '#2f55b8',
+    shallow: '#74b8ff',
+    deep: '#162a78',
+    sun: '#cfdcff',
+    light: 2.7,
+    bounce: '#5560b8',
+    ambient: 1.55,
+    rim: '#a9c4ff',
+    from: [-0.45, 1, 0.4],
   },
 ]
 
@@ -124,8 +151,14 @@ export class Scenery {
       new THREE.PlaneGeometry(420, 420).rotateX(-Math.PI / 2),
       new THREE.ShaderMaterial({
         uniforms: {
-          time: this.time, ripples: this.ripples,
-          sea: color(), shallow: color(), deep: color(), haze: color(), skyColor: color(), sunColor: color(),
+          time: this.time,
+          ripples: this.ripples,
+          sea: color(),
+          shallow: color(),
+          deep: color(),
+          haze: color(),
+          skyColor: color(),
+          sunColor: color(),
           sunFrom: { value: this.direction },
         },
         vertexShader: `
@@ -174,7 +207,13 @@ export class Scenery {
       new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
-        uniforms: { top: color(), middle: color(), haze: color(), sunColor: color(), sunFrom: { value: this.direction } },
+        uniforms: {
+          top: color(),
+          middle: color(),
+          haze: color(),
+          sunColor: color(),
+          sunFrom: { value: this.direction },
+        },
         vertexShader: `
           varying vec3 way;
           void main() {
@@ -243,7 +282,17 @@ export class Scenery {
     this.foam.frustumCulled = false
     this.foam.renderOrder = -1
 
-    this.group.add(this.sun, this.sun.target, this.fill, this.fill.target, this.hemisphere, this.sea, this.foam, this.sky, this.level)
+    this.group.add(
+      this.sun,
+      this.sun.target,
+      this.fill,
+      this.fill.target,
+      this.hemisphere,
+      this.sea,
+      this.foam,
+      this.sky,
+      this.level,
+    )
     scene.add(this.group)
   }
 
@@ -311,7 +360,7 @@ export class Scenery {
   build(castleZ: number, themeIndex: number, r: Random) {
     this.setTheme(themeIndex)
     const { props } = this.pack
-    for (const child of [...this.level.children]) {
+    for (const child of this.level.children.slice()) {
       this.level.remove(child)
       if (child instanceof THREE.InstancedMesh) child.dispose()
     }
@@ -344,7 +393,11 @@ export class Scenery {
     // A touch lower than the bridge, so grass doesn't grow over the last slabs.
     island.position.set(0, -0.07, castleZ - 1)
     this.level.add(island)
-    foam.push({ x: 0, z: castleZ - 1, scale: 22.5 }, { x: -11, z: castleZ - 4, scale: 9 }, { x: 11.4, z: castleZ - 6, scale: 9.6 })
+    foam.push(
+      { x: 0, z: castleZ - 1, scale: 22.5 },
+      { x: -11, z: castleZ - 4, scale: 9 },
+      { x: 11.4, z: castleZ - 6, scale: 9.6 },
+    )
 
     // Islands on both sides, never the same twice in a row.
     const kinds = Array.from({ length: 12 }, (_, i) => `isle${i}`).filter((n) => props.has(n))

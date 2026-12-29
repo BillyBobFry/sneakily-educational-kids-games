@@ -101,15 +101,25 @@ export class Crowd {
     figure.gold = m.giant
     if (hero) figure.skin.set(skins[look.skin % skins.length])
     figure.wearing.clear()
-    for (const part of [...UNIFORM, `helmet${look.helmet % pack.helmets}`, `crest${look.helmet % pack.helmets}`]) figure.wearing.add(part)
+    for (const part of [...UNIFORM, `helmet${look.helmet % pack.helmets}`, `crest${look.helmet % pack.helmets}`])
+      figure.wearing.add(part)
     if (hero) figure.wearing.add('banner')
-    for (const part of m.archer ? ['bow', 'quiver'] : [`sword${look.sword % pack.swords}`, 'shield0']) figure.wearing.add(part)
+    for (const part of m.archer ? ['bow', 'quiver'] : [`sword${look.sword % pack.swords}`, 'shield0'])
+      figure.wearing.add(part)
   }
 
   /** A group photo for the title screen, with the hero at the front. */
   pose() {
     this.reset(17, 0)
-    const spots = [[0, -1.5], [-0.95, -0.9], [0.95, -0.9], [-1.65, 0.1], [1.65, 0.1], [-2.2, 1.2], [2.2, 1.2]]
+    const spots = [
+      [0, -1.5],
+      [-0.95, -0.9],
+      [0.95, -0.9],
+      [-1.65, 0.1],
+      [1.65, 0.1],
+      [-2.2, 1.2],
+      [2.2, 1.2],
+    ]
     let i = 0
     for (const m of this.members) {
       if (m.giant) [m.slotX, m.slotZ] = [0, 0.7]
@@ -150,7 +160,9 @@ export class Crowd {
     const figure = this.pack.figure('knight')
     figure.skin.set(skins[Math.floor(Math.random() * skins.length)])
     const m: Member = {
-      giant, x, z,
+      giant,
+      x,
+      z,
       figure,
       archer: false,
       mode: 'run',
@@ -161,7 +173,9 @@ export class Crowd {
       yaw: Math.PI,
       spin: 0,
       time: 0,
-      vx: 0, vy: 0, vz: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
     }
     this.members.push(m)
     this.equip(m)
@@ -374,9 +388,7 @@ export class Crowd {
         }
       }
     }
-    this.members = this.members.filter(
-      (m) => !(m.mode === 'bonk' && m.y < -6),
-    )
+    this.members = this.members.filter((m) => !(m.mode === 'bonk' && m.y < -6))
   }
 
   private finishMerge() {

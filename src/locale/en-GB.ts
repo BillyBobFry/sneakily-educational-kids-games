@@ -51,21 +51,22 @@ export const enGB = {
   say: {
     count: (n: number) => `${n}!`,
     giant: 'Ten! Giant!',
-    lanes: (lanes: Op[][]) =>
-      `${lanes.map((lane) => lane.map(sayOp).join(', then ')).join('. Or, ')}?`,
+    lanes: (lanes: Op[][]) => `${lanes.map((lane) => lane.map(sayOp).join(', then ')).join('. Or, ')}?`,
     goal: (n: number) => `Get ${n} knights to break the castle!`,
     won: ['Hooray!', 'Smashing!', 'Castle crushed!', 'Brilliant!'],
     missing: (n: number) => `So close! ${n} more needed.`,
   },
   settings: {
     title: 'For grown-ups',
-    about: 'These games are fun first. Winning them takes, and teaches, the maths and English children learn at school.',
+    about:
+      'These games are fun first. Winning them takes, and teaches, the maths and English children learn at school.',
     curriculum: 'Curriculum',
     level: 'Level',
     step: (n: number, label: string) => `${n}. ${label}`,
     automatic: 'Automatic (goes up as they play)',
     voice: 'Spoken help',
-    privacy: 'No ads, no accounts, no tracking. Progress is saved only on this device. Like most websites, our host (Vercel) may log visitors’ internet addresses for security.',
+    privacy:
+      'No ads, no accounts, no tracking. Progress is saved only on this device. Like most websites, our host (Vercel) may log visitors’ internet addresses for security.',
     openSource: 'Free and open source',
     credits: 'Licences and credits',
     reset: 'Start this game again from the beginning',

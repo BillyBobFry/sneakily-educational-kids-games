@@ -102,7 +102,11 @@ export class Castle {
         x: ((i % PER_ROW) - (inRow - 1) / 2) * W,
         y: row * H + H / 2,
         z: 0,
-        vx: 0, vy: 0, vz: 0, rx: 0, rz: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        rx: 0,
+        rz: 0,
         flying: false,
       }
     })

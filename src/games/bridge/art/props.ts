@@ -34,16 +34,22 @@ export class Props {
       shader.fragmentShader = shader.fragmentShader
         .replace('void main() {', 'uniform vec3 rimColor;\nvoid main() {')
         // Fire and lit windows shine by themselves.
-        .replace('#include <emissivemap_fragment>', `
+        .replace(
+          '#include <emissivemap_fragment>',
+          `
           #ifdef USE_COLOR_ALPHA
             totalEmissiveRadiance += diffuseColor.rgb * (1.0 - vColor.a) * 1.5;
-          #endif`)
-        .replace('#include <opaque_fragment>', `
+          #endif`,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
           {
             float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 4.0);
             outgoingLight += rimColor * diffuseColor.rgb * edge * ${finish.rim.toFixed(2)};
           }
-          #include <opaque_fragment>`)
+          #include <opaque_fragment>`,
+        )
     }
   }
 

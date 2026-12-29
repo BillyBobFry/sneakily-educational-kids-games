@@ -3,8 +3,12 @@ import type { Props } from './art/props'
 import { PUFF, RING, SPARK, Sprites } from './art/sprites'
 
 interface Bit {
-  x: number; y: number; z: number
-  vx: number; vy: number; vz: number
+  x: number
+  y: number
+  z: number
+  vx: number
+  vy: number
+  vz: number
   life: number
   spin: number
   size: number
@@ -144,8 +148,14 @@ export class Effects {
       const a = Math.random() * Math.PI * 2
       const out = 0.6 + Math.random() * 2.2
       this.sprites.add(PUFF, x, -3, z, i % 3 ? '#ffffff' : '#aeeeff', {
-        vx: Math.cos(a) * out, vz: Math.sin(a) * out, vy: 4 + Math.random() * 5,
-        drag: 0.5, fall: 16, life: 0.55 + Math.random() * 0.35, from: 0.3, to: 0.12,
+        vx: Math.cos(a) * out,
+        vz: Math.sin(a) * out,
+        vy: 4 + Math.random() * 5,
+        drag: 0.5,
+        fall: 16,
+        life: 0.55 + Math.random() * 0.35,
+        from: 0.3,
+        to: 0.12,
       })
     }
     this.sprites.add(RING, x, -3, z, '#ffffff', { from: 0.3, to: 1.9, life: 0.6 })
@@ -157,8 +167,13 @@ export class Effects {
       const a = Math.random() * Math.PI * 2
       const out = n > 1 ? 1 + Math.random() * 2.4 * size : 0.3
       this.sprites.add(PUFF, x, y + 0.08, z, i % 2 ? '#fff6e2' : '#efdcbb', {
-        vx: Math.cos(a) * out, vz: Math.sin(a) * out + 0.6, vy: 0.5 + Math.random() * 0.9 * size,
-        life: 0.35 + Math.random() * 0.25 * size, from: 0.1 * size, to: (0.22 + Math.random() * 0.2) * size, alpha: 0.9,
+        vx: Math.cos(a) * out,
+        vz: Math.sin(a) * out + 0.6,
+        vy: 0.5 + Math.random() * 0.9 * size,
+        life: 0.35 + Math.random() * 0.25 * size,
+        from: 0.1 * size,
+        to: (0.22 + Math.random() * 0.2) * size,
+        alpha: 0.9,
       })
     }
   }
@@ -171,8 +186,14 @@ export class Effects {
       const a = Math.random() * Math.PI * 2
       const out = 3 + Math.random() * 6
       this.sprites.add(SPARK, x, y, z, i % 2 ? '#ffd23f' : '#ff9a3c', {
-        vx: Math.cos(a) * out, vy: Math.sin(a) * out + 2, vz: (Math.random() - 0.2) * 4,
-        drag: 2, fall: 9, life: 0.3 + Math.random() * 0.25, from: 0.24, to: 0.1,
+        vx: Math.cos(a) * out,
+        vy: Math.sin(a) * out + 2,
+        vz: (Math.random() - 0.2) * 4,
+        drag: 2,
+        fall: 9,
+        life: 0.3 + Math.random() * 0.25,
+        from: 0.24,
+        to: 0.1,
       })
     }
   }
@@ -191,7 +212,9 @@ export class Effects {
       const a = Math.random() * Math.PI * 2
       const out = Math.random() * power
       this.bits.push({
-        x, y, z,
+        x,
+        y,
+        z,
         vx: Math.cos(a) * out,
         vy: power * (0.5 + Math.random() * 0.8),
         vz: Math.sin(a) * out,

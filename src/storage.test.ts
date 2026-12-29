@@ -42,8 +42,17 @@ describe('saving', () => {
 
 describe('a save from before settings and progress were separate', () => {
   const old = {
-    curriculum: 'england', skill: 3.4, reached: 4, fixedStep: null, wins: 12,
-    colour: 2, skin: 3, helmet: 3, sword: 4, sound: false, voice: false,
+    curriculum: 'england',
+    skill: 3.4,
+    reached: 4,
+    fixedStep: null,
+    wins: 12,
+    colour: 2,
+    skin: 3,
+    helmet: 3,
+    sword: 4,
+    sound: false,
+    voice: false,
   }
 
   it('keeps every setting, level and piece of gear', async () => {

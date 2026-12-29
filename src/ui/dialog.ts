@@ -16,7 +16,12 @@ export function createDialog(options: {
   close: { text: string; look: 'main' | 'icon' }
   id?: string
 }): Dialog {
-  const { title, content, close: { text, look }, id } = options
+  const {
+    title,
+    content,
+    close: { text, look },
+    id,
+  } = options
   const titleId = `ui-dialog-${++made}`
   const onPress = () => element.close()
   const element = el(

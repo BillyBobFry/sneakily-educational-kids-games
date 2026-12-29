@@ -85,14 +85,22 @@ export function createGrownUps(t: Locale, games: GameInfo[], onCurriculum: () =>
       voice.element,
       ...sections.map((section) => section.element),
       el('p', { class: 'ui-small' }, t.settings.privacy),
-      el('p', { class: 'ui-small ui-links' }, link(t.settings.openSource, SOURCE), link(t.settings.credits, 'licences.txt')),
+      el(
+        'p',
+        { class: 'ui-small ui-links' },
+        link(t.settings.openSource, SOURCE),
+        link(t.settings.credits, 'licences.txt'),
+      ),
     ],
     close: { text: t.settings.done, look: 'main' },
   })
   return {
     element: dialog.element,
     open() {
-      curriculum.fill(curricula.map((c) => ({ value: c.id, text: c.label })), settings.data.curriculum)
+      curriculum.fill(
+        curricula.map((c) => ({ value: c.id, text: c.label })),
+        settings.data.curriculum,
+      )
       voice.set(settings.data.voice)
       for (const section of sections) section.fill()
       dialog.open()

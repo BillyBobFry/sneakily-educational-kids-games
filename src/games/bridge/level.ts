@@ -7,10 +7,7 @@ import type { DifficultyStep, SkillId } from '../../curriculum'
  * that takes several hits, and a cage holds friends to rescue.
  */
 export type Look = 'number' | 'dots' | 'skeletons' | 'boss' | 'cage'
-export type Op =
-  | { kind: 'add'; n: number; look: Look }
-  | { kind: 'take'; n: number; look: Look }
-  | { kind: 'double' }
+export type Op = { kind: 'add'; n: number; look: Look } | { kind: 'take'; n: number; look: Look } | { kind: 'double' }
 
 export type Lane = Op[]
 export type Side = 0 | 1
@@ -170,8 +167,7 @@ export function allResults(start: number, rows: Row[], maxTotal = Infinity): num
   return counts
 }
 
-const biggestNumeral = (lane: Lane) =>
-  Math.max(...lane.map((op) => (op.kind === 'double' ? 2 : op.n)))
+const biggestNumeral = (lane: Lane) => Math.max(...lane.map((op) => (op.kind === 'double' ? 2 : op.n)))
 
 /** What you get by always picking the biggest number on show without thinking. */
 export function biggestNumeralResult(start: number, rows: Row[]): number {
@@ -199,7 +195,10 @@ const LOSING: SkillId[] = ['compare-takes', 'fight-fewer']
 
 /** Mixes the step's skills, with at most one losing row so that crowds mostly grow. */
 function pickSkills(step: DifficultyStep, r: Random): SkillId[] {
-  const losing = shuffled(r, step.skills.filter((s) => LOSING.includes(s))).slice(0, 1)
+  const losing = shuffled(
+    r,
+    step.skills.filter((s) => LOSING.includes(s)),
+  ).slice(0, 1)
   const growing = step.skills.filter((s) => !LOSING.includes(s))
   const picked = [...losing]
   while (picked.length < step.choices) picked.push(...shuffled(r, growing))
@@ -211,7 +210,10 @@ function tryLevel(step: DifficultyStep, r: Random): Level | null {
   const rows: Row[] = []
   const goodSides: Side[] = []
   // Ambushes come between choices, never right before the castle.
-  const ambushRows = shuffled(r, Array.from({ length: step.choices - 1 }, (_, i) => i))
+  const ambushRows = shuffled(
+    r,
+    Array.from({ length: step.choices - 1 }, (_, i) => i),
+  )
   const ambushed = new Set(ambushRows.slice(0, step.ambushes))
   let count = start
   for (const skill of pickSkills(step, r)) {
