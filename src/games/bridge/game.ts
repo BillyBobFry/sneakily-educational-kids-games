@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { hush, sfx, speak } from '../../audio'
-import { allSteps, getCurriculum } from '../../curriculum'
+import { getCurriculum } from '../../curriculum'
 import { getLocale } from '../../locale'
+import { currentLevel, currentStep, levelLost, levelWon } from '../../levels'
 import { progress, save } from '../../progress'
 import { Castle } from './castle'
 import { Crowd } from './crowd'
@@ -19,6 +20,7 @@ export interface Result {
   stars: number
   missing: number
   reward: Reward | undefined
+  levelUp: boolean
 }
 
 export interface GameEvents {
@@ -185,7 +187,7 @@ export class BridgeGame {
   /** The first retry is the same castle, so what they noticed pays off. Then it changes. */
   retry() {
     if (this.fails >= 2) {
-      save({ skill: Math.max(0, progress.skill - 0.3) })
+      levelLost()
       this.newLevel()
     } else {
       this.build()
@@ -200,11 +202,7 @@ export class BridgeGame {
   }
 
   private newLevel() {
-    const steps = allSteps(getCurriculum(progress.curriculum))
-    const step =
-      steps.find((s) => s.id === progress.fixedStep) ??
-      steps[Math.min(steps.length - 1, Math.floor(progress.skill))]
-    this.level = makeLevel(step, seeded(Math.floor(Math.random() * 2 ** 32)))
+    this.level = makeLevel(currentStep(), seeded(Math.floor(Math.random() * 2 ** 32)))
     this.fails = 0
     this.events.castle(this.level.castle)
     this.build()
@@ -464,13 +462,11 @@ export class BridgeGame {
 
   private win() {
     const earned = stars(this.level, this.count)
-    const gain = this.fails > 0 ? 0.15 : [0, 0.1, 0.3, 0.5][earned]
-    const last = allSteps(getCurriculum(progress.curriculum)).length - 0.01
+    const levelUp = levelWon(earned, this.fails)
     const wins = progress.wins + 1
     const reward = rewards.find((r) => r.wins === wins)
     save({
       wins,
-      skill: progress.fixedStep ? progress.skill : Math.min(last, progress.skill + gain),
       // Put new gear on straight away.
       ...(reward ? { [reward.kind]: reward.index } : {}),
     })
@@ -479,8 +475,9 @@ export class BridgeGame {
     sfx.win()
     for (const x of [-4, 0, 4]) this.effects.burst(x, 3, this.castleZ + 4, 50, 9)
     const lines = this.locale.say.won
-    speak(lines[wins % lines.length])
-    this.setPhase('won', { stars: earned, missing: 0, reward })
+    const cheer = lines[wins % lines.length]
+    speak(levelUp ? `${cheer} ${this.locale.bridge.level(currentLevel() + 1)}!` : cheer)
+    this.setPhase('won', { stars: earned, missing: 0, reward, levelUp })
   }
 
   private lose() {
@@ -492,7 +489,7 @@ export class BridgeGame {
     setTimeout(() => {
       if (this.phase === 'lost') speak(this.locale.say.missing(missing))
     }, 700)
-    this.setPhase('lost', { stars: 0, missing, reward: undefined })
+    this.setPhase('lost', { stars: 0, missing, reward: undefined, levelUp: false })
   }
 
   // ---- Drawing ----

@@ -1,6 +1,7 @@
 import { hush, setVoiceLanguage, sfx, unlockAudio } from '../../audio'
 import { curricula, getCurriculum } from '../../curriculum'
 import { getLocale } from '../../locale'
+import { canChooseLevel, chooseLevel, currentLevel, highestLevel, levelCount } from '../../levels'
 import { progress, resetProgress, save } from '../../progress'
 import { BridgeGame, type Phase, type Result } from './game'
 import { colours, owned, skins } from './gear'
@@ -19,6 +20,7 @@ const icons = {
   sound: icon('<path d="M4 9.5v5h3.5l5 4v-13l-5 4z" fill="currentColor"/><path d="M16 9a4.2 4.2 0 0 1 0 6M18.5 6.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'),
   mute: icon('<path d="M4 9.5v5h3.5l5 4v-13l-5 4z" fill="currentColor"/><path d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
   settings: icon('<path d="M4 7h9m5 0h2M4 17h2m5 0h9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="15.5" cy="7" r="2.5" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="8.5" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="2.6"/>'),
+  lock: icon('<path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.6"/><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/>'),
   castle: icon('<path d="M3 21V6h3.5v2.5h3V6h5v2.5h3V6H21v15h-6.5v-4a2.5 2.5 0 0 0-5 0v4z" fill="currentColor"/>'),
   star: icon('<path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>'),
   hand: icon('<path d="M9 12V4.7a1.7 1.7 0 0 1 3.4 0V10l5.3 1.1c1.3.3 2.1 1.4 1.9 2.7l-.7 4.7A3 3 0 0 1 16 21h-4.4a3 3 0 0 1-2.4-1.2L5.3 14.6a1.6 1.6 0 0 1 2.3-2.2z" fill="#fff" stroke="#2b2140" stroke-width="1.6" stroke-linejoin="round"/>'),
@@ -41,6 +43,7 @@ export async function startBridge(root: HTMLElement) {
       <button class="round" id="settings" aria-label="${t.settings.title}">${icons.settings}</button>
       <button class="round" id="home" aria-label="${t.bridge.home}">${icons.home}</button>
       <div class="goal">${icons.castle}<b></b></div>
+      <button id="level"></button>
       <button class="round" id="sound"></button>
     </header>
     <section class="title-screen">
@@ -60,7 +63,7 @@ export async function startBridge(root: HTMLElement) {
       <div class="badge"></div>
       <button class="big" id="go"></button>
     </section>
-    <dialog>
+    <dialog id="grown-ups">
       <form method="dialog">
         <h2>${t.settings.title}</h2>
         <p>${t.settings.about}</p>
@@ -77,6 +80,13 @@ export async function startBridge(root: HTMLElement) {
         <button type="button" class="quiet" id="reset">${t.settings.reset}</button>
         <button class="done">${t.settings.done}</button>
       </form>
+    </dialog>
+    <dialog id="levels" aria-labelledby="levels-title">
+      <form method="dialog">
+        <h2 id="levels-title">${t.bridge.chooseLevel}</h2>
+        <div class="tiles"></div>
+        <button class="quiet">${t.bridge.close}</button>
+      </form>
     </dialog>`
 
   const $ = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!
@@ -87,7 +97,9 @@ export async function startBridge(root: HTMLElement) {
   const title = $('.title-screen')
   const result = $('.result')
   const go = $('#go')
-  const dialog = $<HTMLDialogElement>('dialog')
+  const dialog = $<HTMLDialogElement>('#grown-ups')
+  const levels = $<HTMLDialogElement>('#levels')
+  const levelButton = $<HTMLButtonElement>('#level')
 
   let shownCount: number | null = null
   let resultTimer = 0
@@ -113,6 +125,7 @@ export async function startBridge(root: HTMLElement) {
     castle(strength) {
       $('.goal b').textContent = String(strength)
       $('.goal').setAttribute('aria-label', text().bridge.castleNeeds(strength))
+      showLevel()
     },
     phase: showPhase,
   })
@@ -141,6 +154,9 @@ export async function startBridge(root: HTMLElement) {
   function showPhase(phase: Phase, outcome?: Result) {
     root.dataset.phase = phase
     title.hidden = phase !== 'title'
+    // While playing it only says which level this is, so a stray tap does nothing.
+    levelButton.disabled = phase !== 'title' || !canChooseLevel()
+    levelButton.classList.remove('up')
     clearTimeout(resultTimer)
     result.hidden = true
     if (!outcome) return
@@ -151,9 +167,12 @@ export async function startBridge(root: HTMLElement) {
   function showResult(won: boolean, outcome: Result) {
     const b = text().bridge
     result.hidden = false
+    showLevel()
+    levelButton.disabled = !canChooseLevel()
+    levelButton.classList.toggle('up', outcome.levelUp)
     result.classList.toggle('won', won)
     result.querySelector('h2')!.textContent = won
-      ? outcome.reward ? b.reward[outcome.reward.kind] : b.won
+      ? outcome.reward ? b.reward[outcome.reward.kind] : outcome.levelUp ? `${b.level(currentLevel() + 1)}!` : b.won
       : b.missing(outcome.missing)
     const badge = result.querySelector<HTMLElement>('.badge')!
     if (won) {
@@ -172,6 +191,10 @@ export async function startBridge(root: HTMLElement) {
     go.innerHTML = won ? icons.play : icons.retry
     go.setAttribute('aria-label', won ? b.next : b.retry)
     go.focus({ preventScroll: true })
+  }
+
+  function showLevel() {
+    levelButton.textContent = text().bridge.level(currentLevel() + 1)
   }
 
   const showSound = () => {
@@ -201,6 +224,35 @@ export async function startBridge(root: HTMLElement) {
   $('#home').addEventListener('click', () => {
     game.toTitle()
     wardrobe()
+  })
+  levelButton.addEventListener('click', () => {
+    unlockAudio()
+    const b = text().bridge
+    $('.tiles').replaceChildren(
+      ...Array.from({ length: levelCount() }, (_, i) => {
+        const tile = document.createElement('button')
+        const locked = i > highestLevel()
+        tile.type = 'button'
+        tile.disabled = locked
+        tile.innerHTML = locked ? icons.lock : String(i + 1)
+        tile.setAttribute('aria-label', locked ? b.levelLocked(i + 1) : b.level(i + 1))
+        if (i === currentLevel()) {
+          tile.setAttribute('aria-current', 'true')
+          tile.autofocus = true
+        }
+        tile.addEventListener('click', () => {
+          levels.close()
+          chooseLevel(i)
+          game.next()
+        })
+        return tile
+      }),
+    )
+    levels.showModal()
+  })
+  // A tap outside the panel closes it.
+  levels.addEventListener('click', (e) => {
+    if (e.target === levels) levels.close()
   })
   $('#sound').addEventListener('click', () => {
     unlockAudio()
@@ -273,12 +325,13 @@ export async function startBridge(root: HTMLElement) {
   const fillSettings = () => {
     curriculum.replaceChildren(...curricula.map((c) => new Option(c.label, c.id)))
     curriculum.value = progress.curriculum
+    let number = 0
     step.replaceChildren(
       new Option(text().settings.automatic, ''),
       ...getCurriculum(progress.curriculum).stages.map((stage) => {
         const group = document.createElement('optgroup')
         group.label = stage.label
-        group.append(...stage.steps.map((s) => new Option(s.label, s.id)))
+        group.append(...stage.steps.map((s) => new Option(text().settings.step(++number, s.label), s.id)))
         return group
       }),
     )
@@ -292,7 +345,7 @@ export async function startBridge(root: HTMLElement) {
     dialog.showModal()
   })
   curriculum.addEventListener('change', () => {
-    save({ curriculum: curriculum.value, fixedStep: null, skill: 0 })
+    save({ curriculum: curriculum.value, fixedStep: null, skill: 0, reached: 0 })
     setVoiceLanguage(text().lang)
     fillSettings()
   })

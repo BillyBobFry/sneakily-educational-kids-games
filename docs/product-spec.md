@@ -122,6 +122,7 @@ Lead an army of knights across a bridge, choosing gates that grow or shrink it, 
 - **Rewards:** winning earns new swords and helmets, which get sillier over time. Players can also choose their knights' colours and the captain's face.
 - **No rush:** the crowd waits at each pair of gates until the player picks a side.
 - **Controls:** a swipe counts by its direction, wherever it starts. Tapping a side and the arrow keys also work.
+- **Levels:** the level is always on screen. Playing well moves up a level, and losing never moves down one. Between games, players can go back to any level they have reached.
 - **No giveaways:** helpful and unhelpful gates look the same, because colour-coding them would replace the maths.
 - **Forgiving:** any one mistake can be recovered from, however big, and often a second one too. Getting about four in five choices right should win about four times in five.
 - **Guessing doesn't pay:** at most 40% of routes win, and always picking the biggest number never does.

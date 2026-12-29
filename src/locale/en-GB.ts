@@ -26,7 +26,10 @@ export const enGB = {
     soundOn: 'Turn sound on',
     soundOff: 'Turn sound off',
     castleNeeds: (n: number) => `The castle needs ${n}`,
-    level: (n: number) => `Castle ${n}`,
+    level: (n: number) => `Level ${n}`,
+    levelLocked: (n: number) => `Level ${n}, locked`,
+    chooseLevel: 'Choose a level',
+    close: 'Close',
     won: 'You did it!',
     reward: { helmet: 'New helmet!', sword: 'New sword!' },
     missing: (n: number) => `${n} more needed!`,
@@ -44,8 +47,9 @@ export const enGB = {
   settings: {
     title: 'For grown-ups',
     curriculum: 'Curriculum',
-    level: 'Maths level',
-    automatic: 'Automatic (adjusts as they play)',
+    level: 'Level',
+    step: (n: number, label: string) => `${n}. ${label}`,
+    automatic: 'Automatic (goes up as they play)',
     voice: 'Spoken help',
     about:
       'Your child leads an army of knights, picking the gate that makes it biggest. Ten knights join up to make a giant, so 23 looks like two giants and three knights. In a fight, each skeleton knocks out one knight.',

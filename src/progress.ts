@@ -3,6 +3,8 @@ export interface Progress {
   curriculum: string
   /** Position along the curriculum's steps. The whole part is the current step. */
   skill: number
+  /** The highest step reached so far, which stays open after going back to an earlier one. */
+  reached: number
   /** A step id chosen by a grown-up, or null to adjust automatically. */
   fixedStep: string | null
   wins: number
@@ -21,6 +23,7 @@ const KEY = 'bridge-bunch'
 const defaults: Progress = {
   curriculum: 'england',
   skill: 0,
+  reached: 0,
   fixedStep: null,
   wins: 0,
   colour: 0,
@@ -51,5 +54,5 @@ export function save(changes: Partial<Progress> = {}) {
 }
 
 export function resetProgress() {
-  save({ skill: 0, fixedStep: null, wins: 0, helmet: 0, sword: 0 })
+  save({ skill: 0, reached: 0, fixedStep: null, wins: 0, helmet: 0, sword: 0 })
 }
