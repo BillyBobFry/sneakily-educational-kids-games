@@ -135,18 +135,20 @@ Lead an army of knights across a bridge, choosing gates that grow or shrink it, 
 
 A wizard battles along a path through skeleton land. Everything in the way has its word floating above it. Changing a letter is the attack: a skeleton's **bat** becomes a **hat**, and drops over his eyes.
 
-- **Status:** first version built: level 1, with 17 words to make. The numbers below are a starting point.
+- **Status:** first version built: level 1, with 15 words to make. The numbers below are a starting point.
 - **Teaches:** phonics, spelling and reading short words.
 - **Why it fits:** spelling is the magic power.
-- **A turn:** the wizard stops at a problem and waits. The player picks one of five letters, sees the new word, and casts it. They can swap letters freely until they cast.
+- **A turn:** the wizard stops at a problem and waits. The player picks one of four or five letters, sees the new word, and casts it. They can swap letters freely until they cast.
 - **Fights:** about two in every three problems. Two or three of the letters make real words, and every real word wins in its own way. A **cat** chases the skeleton off, and a **rat** runs up his armour.
 - **Obstacles:** the rest. One thing is needed, shown as a picture in the wizard's thought bubble, and the player works out how to spell it. At a river with a **dog**, make a **log**.
 - **Spells:** a round has 12. Six problems need one each, and the skeleton king at the end needs three, which leaves three to spare. Any left over make the ending bigger. If there are too few, the king laughs, and the player can try the same path again.
-- **When you get it wrong:** a real word that doesn't help still appears, does something silly and wanders off. A made-up word becomes a small, silly monster that says its name and runs away. Year 1 children practise reading made-up words, so this is worth hearing.
+- **When you get it wrong:** a real word that doesn't help still appears, does something silly and wanders off. The game says what it is, so that it isn't mistaken for a made-up word.
+- **Made-up words:** each becomes a small, silly monster of its own. The game always makes clear that it isn't a real word: the letters turn purple and wobble, a note says "Not a real word!", and the voice says so too. A test checks that no made-up word is in the dictionary. Year 1 children in England practise reading made-up words, and other countries test reading with them too. If a new curriculum doesn't suit them, the spell can fizzle out instead.
 - **No giveaways:** the new word is read aloud only after it is cast, so the player has to read it first. The letters all look alike.
-- **Guessing doesn't pay:** in a simulation, choosing at random won 6% to 16% of rounds. A player who knows about three words in five, and guesses the rest, won 83% to 91%.
+- **Guessing doesn't pay:** in a simulation, choosing at random won about 17% of rounds. A player who knows about three words in five, and guesses the rest, won about 91%.
 - **Levels:** change the first letter (bat, cat), then the last (cat, cap), then the middle (cat, cot). After that come two letters with one sound (hip, ship), several steps in a row (cat, cot, dot, dog) and magic E (cub, cube).
 - **Words:** each problem offers chosen letters, so every real word a player can make has its own art and ending. Rude words, and "gun", are never possible.
+- **Other languages:** each needs words of its own, because "pan" to "fan" only works in English. Scenes are named after what they show, and each language says which of its words plays them.
 - **First version:** level 1 only, to find out whether casting is fun. Every round has the same six problems in a new order. Whole words use the browser's voice. Single letter sounds need recordings, and can come later.
 - **Why second:** it tests whether English can be as much fun as maths.
 

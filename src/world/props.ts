@@ -79,6 +79,21 @@ export class Props {
     return shape
   }
 
+  /** Adds another version of something, with its colours moved round the rainbow by `hue`, from 0 to 1. Greys stay as they are. */
+  repaint(name: string, like: string, hue: number) {
+    const { geometry, material } = this.shape(like)
+    const painted = geometry.clone()
+    const colours = painted.getAttribute('color')
+    const c = new THREE.Color()
+    const hsl = { h: 0, s: 0, l: 0 }
+    for (let i = 0; i < colours.count; i++) {
+      c.fromBufferAttribute(colours, i).getHSL(hsl)
+      c.setHSL((hsl.h + hue) % 1, hsl.s, hsl.l)
+      colours.setXYZ(i, c.r, c.g, c.b)
+    }
+    this.shapes.set(name, { geometry: painted, material })
+  }
+
   /** One copy, which can be moved about. */
   one(name: string) {
     const { geometry, material } = this.shape(name)

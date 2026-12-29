@@ -47,6 +47,9 @@ const word = (text: string, changed: boolean) => {
   tiles.set(text, { changing: 0, changed })
   return tiles.element
 }
+const madeUp = wordTiles()
+madeUp.set('zat', { changing: 0, changed: true })
+madeUp.madeUp('Not a real word!')
 const bubble = thought()
 bubble.set('art/knight-bridge.webp')
 const waiting = bigButton({ icon: 'wand', label: 'Cast the spell', onPress: nothing })
@@ -126,6 +129,7 @@ document
       letter('z', 'spent'),
       word('bat', false),
       word('hat', true),
+      madeUp.element,
     ),
     section('Thought bubble', 'A picture of what somebody needs.', 'sky', bubble.element),
     section(

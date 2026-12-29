@@ -1,4 +1,4 @@
-import { curricula } from '../curriculum'
+import { curricula, getCurriculum } from '../curriculum'
 import type { GameInfo } from '../games/info'
 import type { Locale } from '../locale'
 import { settings } from '../settings'
@@ -52,7 +52,7 @@ function gameSection(t: Locale, game: GameInfo) {
     'section',
     { class: 'ui-section', 'aria-labelledby': heading },
     el('h3', { id: heading }, game.name(t)),
-    el('p', {}, game.about(t)),
+    el('p', {}, game.about(t, getCurriculum(settings.data.curriculum))),
     level.element,
     reset,
   )

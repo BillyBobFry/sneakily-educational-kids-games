@@ -60,6 +60,12 @@ shell.showResult({ won, heading, stars, picture, levelUp })
 
 The game decides when to show the result, so that its own ending can finish first. Everything else (levels, settings, sound, focus and keyboard) is the shell's job.
 
+## Adding a country or a language
+
+1. **Curriculum:** add a file to `src/curriculum/`, and list it in `index.ts`. It says what is taught in which order, and which language to use. Anything about a country's schools goes here, not with the words.
+2. **Language:** copy `src/locale/en-GB/`, and list it in `src/locale/index.ts`. TypeScript points out anything missing.
+3. **Words in Word Wizard:** choose new ones, don't translate. Each problem names what it looks like, and each real word names the scene it plays, so the same art works in any language. The words can be any length.
+
 ## Adding art
 
 | Folder in `public/art/` | What it holds |

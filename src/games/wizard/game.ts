@@ -39,9 +39,9 @@ export interface GameEvents {
 
 /** Everything words can turn into, wherever they come from. */
 export function wanted(): Wanted {
-  const all = words().wizard.problems.flatMap((p) => [p.start, ...p.real])
+  const all = words().wizard.problems.flatMap((p) => [p.looks, ...Object.values(p.real)])
   // Fog is only a cloud, so there's nothing to load.
-  const things = [...new Set(all)].filter((word) => word !== 'fog')
+  const things = [...new Set(all)].filter((name) => name !== 'fog')
   return { characters: ['mage', 'foe', 'brute'], scenery: ['forest'], things: [...things, 'monsters', 'bones'] }
 }
 
@@ -89,7 +89,7 @@ export class WizardGame {
   /** How many more spells it takes to beat the king. */
   private kingNeeds = KING
   private current: Encounter | null = null
-  private monsters = 0
+
   private picked: ((letter: string) => void) | null = null
 
   constructor(
@@ -110,8 +110,8 @@ export class WizardGame {
   useArt(art: Art) {
     const { scene, renderer } = this.stage
     this.art = art
-    for (const { obstacle } of this.words.problems) {
-      if (obstacle) this.pictures.set(obstacle.needs, this.stage.picture(art.props.one(obstacle.needs)))
+    for (const { obstacle, real } of this.words.problems) {
+      if (obstacle) this.pictures.set(obstacle.needs, this.stage.picture(art.props.one(real[obstacle.needs])))
     }
     this.outdoors = new Outdoors(scene, renderer, art)
     this.land = new Land(this.outdoors, art)
@@ -224,10 +224,10 @@ export class WizardGame {
   /** Puts a problem on the path. */
   private set(stop: Stop, z: number, i: number): Encounter {
     const { art } = this
-    const { start, obstacle } = stop.problem
+    const { looks, obstacle } = stop.problem
     const group = new THREE.Group()
     this.things.add(group)
-    const thing = art.props.one(start)
+    const thing = art.props.one(looks)
     thing.position.z = z
     group.add(thing)
     let foe: Actor | undefined
@@ -239,10 +239,10 @@ export class WizardGame {
       figure.z = z
       figure.scale = 1.15
       foe = new Actor('foe', figure)
-      if (start === 'cap') {
+      if (looks === 'cap') {
         thing.scale.setScalar(0.8)
         foe.hold('head', thing, 0.16)
-      } else if (start === 'bug') {
+      } else if (looks === 'bug') {
         figure.y = 0.72
       } else {
         thing.scale.setScalar(0.85)
@@ -313,23 +313,28 @@ export class WizardGame {
     this.events.spells(round.spells)
     this.events.cast(word, outcome)
     vanish(e, e.thing)
-    if (outcome !== 'monster') speak(this.words.say.made(word))
+    if (outcome === 'win') speak(this.words.say.made(word))
     if (outcome === 'win') {
       e.foe?.drop(e.thing)
-      await playScene(word, e)
+      await playScene(e.stop.problem.real[word], e)
       return outcome
     }
     // Without his bug, he lands on his bottom.
     const f = e.foe?.figure
     const high = f?.y ?? 0
     if (f && high > 0) void script.run(0.25, (t) => (f.y = high * (1 - ease.in(t))))
-    if (outcome === 'silly') await playScene(word, e)
-    else await greet(e, this.monsters++, () => speak(this.words.say.monster(word)))
+    if (outcome === 'silly') {
+      speak(this.words.say.silly(word))
+      await playScene(e.stop.problem.real[word], e)
+    } else {
+      const madeUp = this.words.problems.flatMap((p) => p.madeUp)
+      await greet(e, madeUp.indexOf(word), () => speak(this.words.say.madeUp(word)))
+    }
     // Then everything is back as it was.
     if (f && high > 0) void script.run(0.3, (t) => (f.y = high * ease.spring(t)))
     e.thing.visible = true
     this.effects.poof(x, y + 0.4, z, 0.7)
-    await grow(e, e.thing, e.stop.problem.start === 'cap' ? 0.8 : e.foe ? (high > 0 ? 1 : 0.85) : ANIMAL, 0.25)
+    await grow(e, e.thing, e.stop.problem.looks === 'cap' ? 0.8 : e.foe ? (high > 0 ? 1 : 0.85) : ANIMAL, 0.25)
     return outcome
   }
 
@@ -522,7 +527,7 @@ export class WizardGame {
     const e = this.current
     if (e) {
       const w = this.wizard.figure
-      const height = HEIGHT[e.stop.problem.start] ?? 2.05
+      const height = HEIGHT[e.stop.problem.looks] ?? 2.05
       this.events.place(stage.onPage(0, height, e.z), stage.onPage(w.x, 1.7, w.z))
     }
   }

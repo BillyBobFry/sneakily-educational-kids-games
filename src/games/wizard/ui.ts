@@ -156,7 +156,8 @@ export async function startWizard(root: HTMLElement) {
         bubbleWidth = bubble.offsetWidth
         bubbleHeight = bubble.offsetHeight
       },
-      cast() {
+      cast(_, outcome) {
+        if (outcome === 'monster') word.madeUp(t.wizard.madeUp)
         // Lands with a bounce, whatever it turns into.
         floating.firstElementChild!.animate([{ scale: '1.25' }, { scale: '1' }], { duration: 260, easing: 'ease-out' })
       },

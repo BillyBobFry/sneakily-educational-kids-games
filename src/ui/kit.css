@@ -393,6 +393,44 @@ svg {
   background: var(--gold);
   animation: ui-drop 0.22s var(--spring);
 }
+/* Not a real word: the letters lose their gold and wobble about, and a note says why. */
+.ui-word.made-up {
+  position: relative;
+}
+.ui-word.made-up b {
+  border-style: dashed;
+  background: #e6d6ff;
+  box-shadow: none;
+  rotate: -9deg;
+  animation: ui-wobble 0.5s ease-in-out infinite alternate;
+}
+.ui-word.made-up b:nth-of-type(even) {
+  rotate: 8deg;
+  translate: 0 9px;
+  animation-direction: alternate-reverse;
+}
+.ui-word span {
+  position: absolute;
+  top: calc(100% + 14px);
+  left: 50%;
+  padding: 5px 18px 3px;
+  border-radius: 24px;
+  background: var(--night);
+  color: var(--paper);
+  font-size: 27px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+@keyframes ui-wobble {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
 @keyframes ui-drop {
   from {
     transform: translateY(-26px) scale(1.15);
@@ -580,6 +618,10 @@ svg {
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
+  .ui-word span {
+    top: calc(100% + 7px);
+    font-size: 20px;
+  }
   .ui-big {
     width: 84px;
     height: 84px;
@@ -623,7 +665,8 @@ svg {
 @media (prefers-reduced-motion: reduce) {
   .ui-stars .on,
   .ui-pill.up,
-  .ui-word .changed {
+  .ui-word .changed,
+  .ui-word.made-up b {
     animation: none;
   }
   .ui-round,

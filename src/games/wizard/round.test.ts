@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { allSteps, getCurriculum } from '../../curriculum'
 import { enGB } from '../../locale/en-GB'
 import { seeded } from '../../random'
-import { KING, makePath, placeOf, Round, SPELLS, stars } from './round'
-import { sceneWords } from './scenes'
+import { KING, makePath, placeOf, Round, SPELLS, stars, type Problem } from './round'
 
 const { problems, say } = enGB.wizard
 const steps = allSteps(getCurriculum('england'), 'words')
@@ -13,7 +12,7 @@ const rounds = steps.flatMap((step) =>
 
 describe('the words', () => {
   it.each(problems.map((p) => [p.start, p] as const))('%s only ever changes in one place', (_, problem) => {
-    const words = [...problem.real, ...problem.madeUp]
+    const words = [...Object.keys(problem.real), ...problem.madeUp]
     const place = placeOf(problem)
     for (const word of words) {
       expect(word).toMatch(/^[a-z]{3}$/)
@@ -21,12 +20,36 @@ describe('the words', () => {
         problem.start.slice(0, place) + problem.start.slice(place + 1),
       )
     }
-    expect(new Set([problem.start, ...words]).size).toBe(6)
-    expect(problem.real).toContain(problem.obstacle?.needs ?? problem.real[0])
+    expect(new Set([problem.start, ...words]).size).toBe(words.length + 1)
+    expect(words.length).toBeGreaterThanOrEqual(4)
+    expect(words.length).toBeLessThanOrEqual(5)
+    expect(words).toContain(problem.obstacle?.needs ?? words[0])
   })
 
-  it('has a scene for every real word', () => {
-    expect(problems.flatMap((p) => p.real).filter((word) => !sceneWords.includes(word))).toEqual([])
+  it('only calls a word made up if it isn’t in the dictionary', () => {
+    const lists = import.meta.glob<string[]>('/node_modules/wordlist-english/{english,british}-words-*.json', {
+      eager: true,
+      import: 'default',
+    })
+    const dictionary = new Set(Object.values(lists).flat())
+    expect(dictionary.size).toBeGreaterThan(50_000)
+    expect(problems.flatMap((p) => p.madeUp).filter((word) => dictionary.has(word))).toEqual([])
+    expect(problems.flatMap((p) => Object.keys(p.real)).filter((word) => !dictionary.has(word))).toEqual([])
+  })
+
+  it('always says so when a word isn’t real, and never when it is', () => {
+    for (const word of problems.flatMap((p) => p.madeUp)) expect(say.madeUp(word)).toMatch(/not a real word/)
+    for (const word of problems.flatMap((p) => Object.keys(p.real))) {
+      expect(say.made(word) + say.silly(word)).not.toMatch(/real/)
+    }
+  })
+
+  it('can come from another language, with the same scenes', () => {
+    const spanish: Problem = { start: 'gato', looks: 'bat', change: 'first', real: { pato: 'cat' }, madeUp: ['zato'] }
+    const round = new Round([{ problem: spanish, letters: ['z', 'p'] }])
+    expect([round.word('z'), round.cast('z')]).toEqual(['zato', 'monster'])
+    expect([round.word('p'), round.cast('p')]).toEqual(['pato', 'win'])
+    expect(placeOf({ ...spanish, change: 'last' })).toBe(3)
   })
 
   it('has something to say on arriving at each one', () => {
@@ -34,7 +57,7 @@ describe('the words', () => {
   })
 
   it('never makes a word we don’t want', () => {
-    const all = problems.flatMap((p) => [p.start, ...p.real, ...p.madeUp])
+    const all = problems.flatMap((p) => [p.start, ...Object.keys(p.real), ...p.madeUp])
     const banned = ['gun', 'tit', 'fag', 'nob', 'sod', 'wog', 'jap', 'pox', 'cox', 'fat', 'bum', 'die', 'dum']
     expect(all.filter((word) => banned.includes(word))).toEqual([])
   })
@@ -52,11 +75,11 @@ describe('a path', () => {
     }
   })
 
-  it('offers five different letters, in an order that gives nothing away', () => {
+  it('offers different letters, in an order that gives nothing away', () => {
     const firstIsReal = rounds.map(({ path }) => {
-      for (const { letters } of path) expect(new Set(letters).size).toBe(5)
+      for (const { letters } of path) expect(new Set(letters).size).toBe(letters.length)
       const round = new Round(path)
-      return path[0].problem.real.includes(round.word(path[0].letters[0]))
+      return round.word(path[0].letters[0]) in path[0].problem.real
     })
     const share = firstIsReal.filter(Boolean).length / firstIsReal.length
     expect(share).toBeGreaterThan(0.4)
@@ -74,7 +97,7 @@ describe('a round', () => {
       const left = letters.filter((letter) => !round.spent.has(letter))
       const good = left.filter((letter) => {
         const word = round.word(letter)
-        return problem.obstacle ? word === problem.obstacle.needs : problem.real.includes(word)
+        return problem.obstacle ? word === problem.obstacle.needs : word in problem.real
       })
       const pick = r() < knows ? good : left
       round.cast(pick[Math.floor(r() * pick.length)])

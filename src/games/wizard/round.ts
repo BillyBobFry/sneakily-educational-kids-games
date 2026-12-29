@@ -1,5 +1,9 @@
 import type { LetterPlace, WordStep } from '../../curriculum'
 import type { Random } from '../../random'
+import type { SceneName } from './scenes'
+
+/** What can be in the wizard's way, wearing, holding or riding what. */
+export type StartName = 'bat' | 'pan' | 'bug' | 'cap' | 'dog' | 'fox'
 
 /**
  * Something in the wizard's way, with a word that can be changed. The locale
@@ -9,10 +13,15 @@ import type { Random } from '../../random'
 export interface Problem {
   /** The word it starts as, such as "bat". */
   start: string
+  /** What that looks like. The word belongs to one language, but the art doesn't. */
+  looks: StartName
   change: LetterPlace
-  /** Real words. In a fight they all win. At an obstacle only `needs` does. */
-  real: string[]
-  /** These become little monsters. */
+  /**
+   * Real words, and the scene each one plays. In a fight they all win. At an
+   * obstacle only `needs` does.
+   */
+  real: Record<string, SceneName>
+  /** Not words at all. These become little monsters, and the game always says that they aren't real. */
   madeUp: string[]
   /** Something in the way that only one word gets past. */
   obstacle?: { kind: 'river' | 'wall'; needs: string }
@@ -26,8 +35,10 @@ export const KING = 3
 const FIGHTS = 4
 const OBSTACLES = 2
 
-/** Where the changing letter is in a three letter word, counting from 0. */
-export const placeOf = (problem: Problem) => ({ first: 0, middle: 1, last: 2 })[problem.change]
+/** Where the changing letter is, counting from 0. Words can be any length. */
+export function placeOf({ start, change }: Problem) {
+  return { first: 0, middle: Math.floor(start.length / 2), last: start.length - 1 }[change]
+}
 
 function shuffle<T>(list: T[], r: Random): T[] {
   const out = list.slice()
@@ -62,7 +73,7 @@ export function makePath(step: WordStep, problems: Problem[], r: Random): Stop[]
   return path.map((problem) => ({
     problem,
     letters: shuffle(
-      [...problem.real, ...problem.madeUp].map((word) => word[placeOf(problem)]),
+      [...Object.keys(problem.real), ...problem.madeUp].map((word) => word[placeOf(problem)]),
       r,
     ),
   }))
@@ -93,13 +104,13 @@ export class Round {
     const { problem } = this.path[this.at]
     const word = this.word(letter)
     this.spells--
-    if (problem.obstacle ? problem.obstacle.needs === word : problem.real.includes(word)) {
+    if (problem.obstacle ? problem.obstacle.needs === word : word in problem.real) {
       this.at++
       this.spent.clear()
       return 'win'
     }
     this.spent.add(letter)
-    return problem.real.includes(word) ? 'silly' : 'monster'
+    return word in problem.real ? 'silly' : 'monster'
   }
 
   /** How many more spells it would have taken, at the very least. */

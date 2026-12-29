@@ -48,6 +48,13 @@ export function wordTiles() {
             el('b', { class: i !== changing ? undefined : changed ? 'changing changed' : 'changing' }, letter),
           ),
       )
+      element.classList.remove('made-up')
+    },
+    /** Shows that this isn't a word at all: the letters won't stand straight, and `note` says so. */
+    madeUp(note: string) {
+      element.classList.add('made-up')
+      element.append(el('span', {}, note))
+      element.setAttribute('aria-label', `${element.getAttribute('aria-label')}. ${note}`)
     },
   }
 }

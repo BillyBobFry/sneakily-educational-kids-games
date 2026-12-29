@@ -1,3 +1,4 @@
+import type { Curriculum } from '../curriculum'
 import type { Levels } from '../levels'
 import type { Locale } from '../locale'
 
@@ -11,8 +12,8 @@ export interface GameInfo {
   /** A 6 by 5 picture of the game, for choosing it. */
   picture: string
   name: (words: Locale) => string
-  /** One or two sentences for grown-ups about what the player does. */
-  about: (words: Locale) => string
+  /** A few sentences for grown-ups about what the player does. Anything about one country's schools comes from the curriculum. */
+  about: (words: Locale, curriculum: Curriculum) => string
   levels: Levels
   /** Deletes this game's progress, and nothing else. */
   reset: () => void

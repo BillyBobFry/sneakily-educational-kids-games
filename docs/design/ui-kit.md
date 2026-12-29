@@ -22,7 +22,7 @@ The screens around a game are in `src/shell/`, which is built from the kit. [Bui
 | `selectField`, `checkField`, `newTabLink` | Grown-ups' settings only |
 | `wordmark`, `banner` | A game's name, and words on top of a game |
 | `pictureCard` | A game to choose on the front page |
-| `wordTiles` | A short word, with the letter that the player is changing in gold |
+| `wordTiles` | A short word, with the letter that the player is changing in gold. `madeUp` makes it wobble, with a note that it isn't a real word |
 | `thought` | A picture of what somebody in the game needs |
 | `goalBadge`, `starRow`, `progressBar` | What to aim for, how it went, and loading |
 | `icon` | Every pictogram, from `icons.ts` |

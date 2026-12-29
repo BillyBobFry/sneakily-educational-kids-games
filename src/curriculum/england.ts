@@ -11,6 +11,8 @@ export const england: Curriculum = {
   id: 'england',
   label: 'England (national curriculum)',
   locale: 'en-GB',
+  madeUpWords:
+    'Children read made-up words at school too. They are part of the phonics check in Year 1, because they have to be sounded out and can’t be guessed.',
   stages: [
     {
       id: 'year-1',

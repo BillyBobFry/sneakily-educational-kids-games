@@ -5,7 +5,7 @@ export const wizard: GameInfo = {
   id: 'word-wizard',
   picture: 'art/word-wizard.webp',
   name: (words) => words.wizard.title,
-  about: (words) => words.wizard.about,
+  about: (words, curriculum) => [words.wizard.about, curriculum.madeUpWords].filter(Boolean).join(' '),
   levels,
   reset: resetProgress,
 }

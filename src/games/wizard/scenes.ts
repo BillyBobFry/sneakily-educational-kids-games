@@ -142,7 +142,7 @@ const startled = (s: Scene) => {
 
 // ---- One scene for each real word ----
 
-const scenes: Record<string, (s: Scene) => Promise<void>> = {
+const scenes = {
   /** Cats love bones. */
   async cat(s) {
     const cat = await appear(s, 'cat', { x: 0.9, z: 0.7 }, 1.05)
@@ -564,11 +564,12 @@ const scenes: Record<string, (s: Scene) => Promise<void>> = {
     await s.script.run(0.16, (t) => (box.scale.y = 1 - arc(t) * 0.25))
     await jump(s, { x: 0, y: 0, z: WALL - 1.5 }, 2.3, 0.7)
   },
-}
+} satisfies Record<string, (s: Scene) => Promise<void>>
 
-export const sceneWords = Object.keys(scenes)
+/** A scene is named after what it shows. Each language says which of its words plays it. */
+export type SceneName = keyof typeof scenes
 
-export const playScene = (word: string, s: Scene) => scenes[word](s)
+export const playScene = (name: SceneName, s: Scene) => scenes[name](s)
 
 // ---- The wizard getting about ----
 
@@ -598,16 +599,30 @@ async function jump(s: Scene, to: Place, height: number, seconds: number) {
   s.effects.dust(w.x, w.y, w.z, 3, 0.8)
 }
 
-/** A made-up word makes a made-up creature, who is pleased to meet you. */
+const SHAPES = 3
+/** Each new lap of the shapes gets colours of its own. Consecutive ones are as different as can be. */
+const HUES = [0, 0.5, 0.25, 0.75, 0.12, 0.62]
+
+/** Loads the monster for one made-up word, which always looks the same, and like no other. */
+export function prepareMonster(art: Art, which: number) {
+  const name = `made-up-${which}`
+  if (!art.props.has(name)) {
+    const lap = Math.floor(which / SHAPES)
+    art.props.repaint(name, `monster${which % SHAPES}`, HUES[lap % HUES.length])
+  }
+  return name
+}
+
+/** A made-up word makes a made-up creature. It stays long enough to hear that it isn't a real word. */
 export async function greet(s: Scene, which: number, speak: () => void) {
-  const monster = await appear(s, `monster${which % 3}`, { x: 0.95, z: 0.9 }, 1.25)
+  const monster = await appear(s, prepareMonster(s.art, which), { x: 0.95, z: 0.9 }, 1.25)
   speak()
   const size = monster.scale.x
-  await s.script.run(1.3, (t) => {
-    const up = Math.abs(Math.sin(t * 9.4))
+  await s.script.run(2.4, (t) => {
+    const up = Math.abs(Math.sin(t * 17))
     monster.position.y = up * 0.3
     monster.scale.set(size * (1.05 - up * 0.08), size * (0.9 + up * 0.15), size * (1.05 - up * 0.08))
-    monster.rotation.y = Math.sin(t * 9) * 0.35
+    monster.rotation.y = Math.sin(t * 16) * 0.35
   })
   sfx.boing()
   void hop(s, monster, { x: 8.2, z: -1.5 }, { hops: 6, height: 0.8, seconds: 1.7 }).then(
