@@ -175,6 +175,7 @@ Your hero has a strength number, and so does each monster in the tower. Beat a w
 
 | Game | Idea | Teaches |
 | --- | --- | --- |
+| Dig Dog Dig | A dog digs for bones and picks between crates by reading the word on them, then digs up the letters that free an animal. A rough version is at `dig-dog-dig.html`, and nothing links to it yet. | Reading and spelling short words |
 | Hungry fish | Eat smaller fish to grow and avoid bigger ones, at a slow or turn-based pace | Comparing, number sense; good for younger children |
 | Monster cannon | Pick a number to launch a monster at a castle, then adjust from where it lands | Number lines, estimating |
 | Train bridge | Fill a gap with planks of different lengths, then send the train across | Number bonds |
