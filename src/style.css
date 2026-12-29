@@ -221,6 +221,7 @@ dialog::backdrop { background: #2b2140aa; }
 dialog h2 { margin: 0 0 6px; font-size: 30px; font-weight: 800; line-height: 1.1; }
 dialog p { margin: 0 0 14px; }
 dialog .small { font-size: 15px; }
+dialog a { color: #1259a0; }
 dialog form { display: flex; flex-direction: column; }
 dialog select {
   width: 100%;

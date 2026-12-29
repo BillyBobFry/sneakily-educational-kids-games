@@ -43,7 +43,7 @@ A child who mostly understands should mostly win. One mistake should never lose 
 
 ### 6. A world to play in
 
-Give children a scenario to role play, such as leading an army of knights to storm a goblin castle. Abstract shapes and faceless crowds are less inviting. It doesn't need one identifiable main character, only a situation they can imagine being part of.
+Give children a scenario to role play, such as leading an army of knights to storm a skeleton castle. Abstract shapes and faceless crowds are less inviting. It doesn't need one identifiable main character, only a situation they can imagine being part of.
 
 ### 7. Cartoon violence is welcome, but no guns
 
@@ -104,7 +104,7 @@ No accounts and no tracking. Progress is saved only on the device.
 
 ### Borrowing from existing games (Proposed)
 
-We take inspiration from the mechanics of games children enjoy, but use our own names, art, sound, characters and level designs.
+We take inspiration from the mechanics of games children enjoy, but use our own names, sound and level designs. Art is either our own or free to use (see [Technology](#technology-proposed)).
 
 ## Games
 
@@ -112,13 +112,13 @@ We take inspiration from the mechanics of games children enjoy, but use our own 
 
 #### 1. Bridge army
 
-Lead an army of knights across a bridge, choosing gates that grow or shrink it, then storm the goblin castle at the end.
+Lead an army of knights across a bridge, choosing gates that grow or shrink it, then storm the skeleton castle at the end.
 
 - **Status:** first prototype built, with the working title Knight Bridge.
 - **Teaches:** adding, subtracting, doubling and comparing amounts.
 - **Why it fits:** the numbers are visible. Choosing `+5` makes five more soldiers appear.
 - **Tens and ones:** ten knights join up to become a giant, so the army always shows its own place value.
-- **Fighting:** goblins charge at the army between gates, block lanes, and guard caged knights worth rescuing. Each goblin knocks out one knight, so every fight is a subtraction the player can see.
+- **Fighting:** skeletons charge at the army between gates, block lanes, and guard caged knights worth rescuing. Each skeleton knocks out one knight, so every fight is a subtraction the player can see.
 - **Rewards:** winning earns new swords and helmets, which get sillier over time. Players can also choose their knights' colours and the captain's face.
 - **No rush:** the crowd waits at each pair of gates until the player picks a side.
 - **Controls:** a swipe counts by its direction, wherever it starts. Tapping a side and the arrow keys also work.
@@ -164,7 +164,11 @@ Your hero has a strength number, and so does each monster in the tower. Beat a w
 - **TypeScript and Vite**, built as a static website that also works offline.
 - **Three.js (WebGL)** for games. It suits large 3D crowds and can handle flatter games too, so we need only one engine.
 - **Ordinary HTML** for menus and text, which helps with translation and accessibility.
-- **CC0 low-poly art packs** for a consistent look without licensing problems.
+- **CC0 low-poly art packs** for a consistent look without licensing problems, with our own equipment made in Blender. (Agreed: KayKit for the first game.)
+
+## Licences (Agreed)
+
+Code is under the AGPL and our own art is under Creative Commons BY-SA. Neither prevents someone from republishing the games with ads, but both require them to share their changes on the same terms.
 
 ## Approach (Proposed)
 
@@ -177,5 +181,4 @@ We avoid designing a platform for many games before one game is fun.
 
 ## Open questions
 
-1. **Licence:** AGPL is the current preference over MIT. Neither prevents someone from republishing the games with ads, but AGPL requires them to share their source.
-2. **Child-facing name:** the repository name gives away the "sneaky" part. Should the site be called something else?
+1. **Child-facing name:** the repository name gives away the "sneaky" part. Should the site be called something else?

@@ -7,9 +7,6 @@ export interface Finish {
   metalness: number
   /** How much light catches the edges. */
   rim: number
-  /** Texture whose green is roughness and blue is metalness. */
-  surface?: THREE.Texture
-  normal?: THREE.Texture
 }
 
 const vertexSetup = /* glsl */ `
@@ -74,12 +71,7 @@ export class Cast {
       map,
       roughness: finish.roughness,
       metalness: finish.metalness,
-      roughnessMap: finish.surface ?? null,
-      metalnessMap: finish.surface ?? null,
-      normalMap: finish.normal ?? null,
     })
-    // These models store their pictures upside down compared with what Three.js expects.
-    this.material.normalScale.set(1, -1)
     this.material.onBeforeCompile = (shader) => {
       animate(shader, this.texture, rig.bones)
       shader.uniforms.rimColor = rimColor
@@ -102,6 +94,9 @@ export class Cast {
             c = mix(c, vec3(1.0, 0.56, 0.09) * (bright * 1.25 + 0.12), vMask.b * vSkin.a);
             diffuseColor.rgb = c;
           }`)
+        // Armour is shinier than everything else.
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.42, vMask.b);')
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(metalness, 0.3, vMask.b);')
         .replace('#include <emissivemap_fragment>', `
           totalEmissiveRadiance += diffuseColor.rgb * vMask.a * 1.6 + vec3(vTeam.a) * 0.8;
           // Gold mirrors the blue sky, which turns it green, so warm it back up.
@@ -113,14 +108,9 @@ export class Cast {
             outgoingLight += rimColor * (diffuseColor.rgb * 0.7 + 0.3) * edge * rimPower * (0.45 + 0.55 * dot(normal, up));
           }
           #include <opaque_fragment>`)
-      if (!finish.surface) {
-        shader.fragmentShader = shader.fragmentShader
-          .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.42, vMask.b);')
-          .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(metalness, 0.3, vMask.b);')
-      }
     }
     // Skeletons with different numbers of bones need different shaders.
-    const key = () => `figures-${rig.bones}-${Boolean(finish.surface)}`
+    const key = () => `figures-${rig.bones}`
     this.material.customProgramCacheKey = key
     this.shadow = new THREE.MeshDepthMaterial()
     this.shadow.customProgramCacheKey = key

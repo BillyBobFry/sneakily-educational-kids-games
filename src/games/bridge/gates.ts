@@ -252,7 +252,7 @@ export class Obstacle {
     team: number,
   ) {
     const look = op.kind === 'double' ? 'number' : op.look
-    this.isFight = look === 'goblins' || look === 'boss'
+    this.isFight = look === 'skeletons' || look === 'boss'
     this.isCage = look === 'cage'
     this.boss = look === 'boss'
     this.reach = this.boss ? 1.9 : this.isFight ? 1.3 : this.isCage ? 1.5 : 0.1
@@ -312,7 +312,7 @@ export class Obstacle {
     this.pop = 0.001
   }
 
-  /** goblins run at the crowd. Returns true the moment they set off. */
+  /** skeletons run at the crowd. Returns true the moment they set off. */
   charge(dt: number): boolean {
     if (this.used) return false
     const step = 3.5 * dt

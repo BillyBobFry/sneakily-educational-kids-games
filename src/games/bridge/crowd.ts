@@ -9,8 +9,8 @@ const TEN = 10
 type Mode =
   | 'run'
   | 'merge' // hopping together to become a giant
-  | 'charge' // leaping at a goblin
-  | 'bonk' // knocked off the bridge by a goblin
+  | 'charge' // leaping at a skeleton
+  | 'bonk' // knocked off the bridge by a skeleton
   | 'launch' // leaping at the castle
   | 'shot' // has fired an arrow at the castle
   | 'bounce' // bouncing back off the castle

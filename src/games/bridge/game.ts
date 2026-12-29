@@ -35,7 +35,7 @@ interface RowView {
   entry: number
   exit: number
   obstacles: [Obstacle[], Obstacle[]]
-  /** goblins waiting in the open just after this row. */
+  /** skeletons waiting in the open just after this row. */
   ambush: Obstacle | null
 }
 
@@ -51,7 +51,7 @@ interface Step {
 const RUN = 7.5
 const CHAIN_GAP = 6
 const ROW_GAP = 13
-/** Extra bridge for the goblins to charge along. */
+/** Extra bridge for the skeletons to charge along. */
 const AMBUSH_GAP = 9
 
 const FAR = 78
@@ -141,11 +141,6 @@ export class BridgeGame {
 
   get swords() {
     return this.pack.swords
-  }
-
-  /** For drawing something else on the same canvas. */
-  get stage() {
-    return { renderer: this.renderer, environment: this.scene.environment }
   }
 
   get locale() {
@@ -245,7 +240,7 @@ export class BridgeGame {
         }),
       ) as [Obstacle[], Obstacle[]]
       const gang = ambush
-        ? new Obstacle({ kind: 'take', n: ambush, look: 'goblins' }, null, exit - 12, this.locale, this.pack, progress.colour)
+        ? new Obstacle({ kind: 'take', n: ambush, look: 'skeletons' }, null, exit - 12, this.locale, this.pack, progress.colour)
         : null
       const view: RowView = { ops: lanes, entry, exit, obstacles, ambush: gang }
       this.everything(view).forEach((o) => this.track.add(o.group))
@@ -318,14 +313,14 @@ export class BridgeGame {
     const row = this.rows[this.row]
     this.takeSteps(dt)
 
-    // goblins from the row just finished run out to meet the crowd.
+    // skeletons from the row just finished run out to meet the crowd.
     const gang = this.rows[this.row - 1]?.ambush
     const ambushed = gang != null && !gang.used
     if (ambushed) {
       if (crowd.z - gang.z < 11 && gang.charge(dt)) sfx.charge()
       if (crowd.z <= gang.z + gang.reach) {
         gang.trigger()
-        this.enter({ kind: 'take', n: this.level.rows[this.row - 1].ambush, look: 'goblins' }, gang)
+        this.enter({ kind: 'take', n: this.level.rows[this.row - 1].ambush, look: 'skeletons' }, gang)
       }
     }
 
@@ -383,7 +378,7 @@ export class BridgeGame {
     if (waiting !== this.waited > 0) this.events.waiting(waiting)
     this.waited = waiting ? this.waited + dt : 0
     if (row && this.waited > 2.2 && this.time - this.lastSpoken > 8) {
-      speak(this.locale.say.lanes(row.ops, this.pack.foes))
+      speak(this.locale.say.lanes(row.ops))
       this.lastSpoken = this.time
     }
   }

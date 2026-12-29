@@ -4,7 +4,7 @@ import { getLocale } from '../../locale'
 import { progress, resetProgress, save } from '../../progress'
 import { BridgeGame, type Phase, type Result } from './game'
 import { colours, owned, skins } from './gear'
-import { loadPack, type Pack, type PackId } from './art/pack'
+import { loadPack, type Pack } from './art/pack'
 
 const icon = (path: string, extra = '') =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" ${extra}>${path}</svg>`
@@ -69,7 +69,11 @@ export async function startBridge(root: HTMLElement) {
         <label for="step">${t.settings.level}</label>
         <select id="step"></select>
         <label class="check"><input type="checkbox" id="voice"> ${t.settings.voice}</label>
-        <p class="small">${t.settings.privacy}</p>
+        <p class="small">
+          ${t.settings.privacy}
+          <a href="https://github.com/BillyBobFry/sneakily-educational-kids-games" target="_blank" rel="noopener">${t.settings.openSource}</a>
+          · <a href="licences.txt" target="_blank">${t.settings.credits}</a>
+        </p>
         <button type="button" class="quiet" id="reset">${t.settings.reset}</button>
         <button class="done">${t.settings.done}</button>
       </form>
@@ -118,10 +122,9 @@ export async function startBridge(root: HTMLElement) {
     curtain.classList.toggle('gone', fraction === null)
     curtain.querySelector('b')!.style.width = `${(fraction ?? 1) * 100}%`
   }
-  const wanted: PackId = new URLSearchParams(location.search).get('art') === 'kaykit' ? 'kaykit' : 'original'
   // If the connection drops, wait for a tap and then try again.
   const load = (): Promise<Pack> =>
-    loadPack(wanted, loading).catch(async (error) => {
+    loadPack(loading).catch(async (error) => {
       console.error(error)
       const again = curtain.querySelector('button')!
       again.hidden = false
@@ -134,10 +137,6 @@ export async function startBridge(root: HTMLElement) {
   // Building everything for the first frame takes a moment, so do it behind the loading screen.
   game.render()
   loading(null)
-  const comparison =
-    import.meta.env.DEV || import.meta.env.VITE_COMPARE
-      ? (await import('./compare')).addComparison(root, game, pack, loading)
-      : null
 
   function showPhase(phase: Phase, outcome?: Result) {
     root.dataset.phase = phase
@@ -333,10 +332,8 @@ export async function startBridge(root: HTMLElement) {
       }
     }
     const dt = Math.min(elapsed, 0.05)
-    if (!comparison?.render(dt)) {
-      game.update(dt)
-      game.render()
-    }
+    game.update(dt)
+    game.render()
     requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)
@@ -345,5 +342,5 @@ export async function startBridge(root: HTMLElement) {
     if (document.hidden) hush()
   })
 
-  if (import.meta.env.DEV) Object.assign(window, { game, Showroom: (await import('./art/showroom')).Showroom })
+  if (import.meta.env.DEV) Object.assign(window, { game })
 }

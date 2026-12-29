@@ -3,10 +3,10 @@ import type { DifficultyStep, SkillId } from '../../curriculum'
 /** Level rules and generation. No graphics in here, so it can all be tested. */
 
 /**
- * How a gate looks. goblins are fought one by one, a boss is a single big goblin
+ * How a gate looks. skeletons are fought one by one, a boss is a single big skeleton
  * that takes several hits, and a cage holds friends to rescue.
  */
-export type Look = 'number' | 'dots' | 'goblins' | 'boss' | 'cage'
+export type Look = 'number' | 'dots' | 'skeletons' | 'boss' | 'cage'
 export type Op =
   | { kind: 'add'; n: number; look: Look }
   | { kind: 'take'; n: number; look: Look }
@@ -18,7 +18,7 @@ export type Side = 0 | 1
 export interface Row {
   skill: SkillId
   lanes: [Lane, Lane]
-  /** goblins who charge at the crowd just after this row, whichever lane it took. */
+  /** skeletons who charge at the crowd just after this row, whichever lane it took. */
   ambush: number
 }
 
@@ -89,7 +89,7 @@ const take = (n: number, look: Look = 'number'): Op => ({ kind: 'take', n, look 
 /** Makes the two lanes for a skill. `count` is how many a perfect player has here. */
 function makeLanes(skill: SkillId, count: number, step: DifficultyStep, r: Random): [Lane, Lane] {
   const max = step.maxChange
-  const gang = (n: number) => take(n, n >= 3 && r() < 0.4 ? 'boss' : 'goblins')
+  const gang = (n: number) => take(n, n >= 3 && r() < 0.4 ? 'boss' : 'skeletons')
   switch (skill) {
     case 'compare-pictures': {
       const [a, b] = pair(r, 1, Math.min(max, 6))

@@ -1,8 +1,8 @@
 import type { Op } from '../games/bridge/level'
 
-const sayOp = (op: Op, foe: string): string => {
+const sayOp = (op: Op): string => {
   if (op.kind === 'double') return 'double'
-  if (op.look === 'goblins' || op.look === 'boss') return `fight ${op.n} ${op.n === 1 ? foe : `${foe}s`}`
+  if (op.look === 'skeletons' || op.look === 'boss') return `fight ${op.n} ${op.n === 1 ? 'skeleton' : 'skeletons'}`
   if (op.look === 'cage') return `rescue ${op.n}`
   return op.kind === 'add' ? `add ${op.n}` : `take away ${op.n}`
 }
@@ -35,8 +35,8 @@ export const enGB = {
   say: {
     count: (n: number) => `${n}!`,
     giant: 'Ten! Giant!',
-    lanes: (lanes: Op[][], foe: 'goblin' | 'skeleton') =>
-      `${lanes.map((lane) => lane.map((op) => sayOp(op, foe)).join(', then ')).join('. Or, ')}?`,
+    lanes: (lanes: Op[][]) =>
+      `${lanes.map((lane) => lane.map(sayOp).join(', then ')).join('. Or, ')}?`,
     goal: (n: number) => `Get ${n} knights to break the castle!`,
     won: ['Hooray!', 'Smashing!', 'Castle crushed!', 'Brilliant!'],
     missing: (n: number) => `So close! ${n} more needed.`,
@@ -48,8 +48,10 @@ export const enGB = {
     automatic: 'Automatic (adjusts as they play)',
     voice: 'Spoken help',
     about:
-      'Your child leads an army of knights, picking the gate that makes it biggest. Ten knights join up to make a giant, so 23 looks like two giants and three knights. In a fight, each baddie knocks out one knight.',
+      'Your child leads an army of knights, picking the gate that makes it biggest. Ten knights join up to make a giant, so 23 looks like two giants and three knights. In a fight, each skeleton knocks out one knight.',
     privacy: 'No ads, no accounts, no tracking. Progress is saved only on this device.',
+    openSource: 'Free and open source',
+    credits: 'Licences and credits',
     reset: 'Start again from the beginning',
     resetConfirm: 'Tap again to delete all progress',
     done: 'Done',

@@ -6,7 +6,7 @@ The thinking behind the project is in the [product specification](docs/product-s
 
 ## Games
 
-- **Knight Bridge** (prototype): lead your knights through the best gates, fight off the goblins, then storm the castle. Covers Year 1 adding, taking away and doubling.
+- **Knight Bridge** (prototype): lead your knights through the best gates, fight off the skeletons, then storm the castle. Covers Year 1 adding, taking away and doubling.
 
 ## Running it
 
@@ -28,30 +28,31 @@ npm run build    # creates a static site in dist/
 | `src/games/bridge/level.ts` | The rules and level generator for Knight Bridge, with tests beside it |
 | `src/games/bridge/art/` | Loading and drawing characters and scenery |
 | `src/games/bridge/` | The rest of Knight Bridge: movement, effects and screens |
-| `art/blender/` | Python scripts that model, paint, rig and animate everything in the original art set |
-| `art/kaykit/` | Scripts that prepare the free art set |
+| `art/blender/` | Python scripts that model our own swords, helmets, shields and other equipment |
+| `art/kaykit/` | Scripts that prepare the KayKit characters and build the scenery |
 | `public/art/` | What those scripts produce |
 
 ## Art
 
-There are two sets of art while we decide between them. `npm run dev` has a switch for them on the title screen, and a close-up viewer.
+The characters and buildings are from [KayKit](https://kaylousberg.com) by Kay Lousberg, rearranged and recoloured. The swords, helmets, shields, tabards and other equipment are our own.
 
-- **Original:** made from scratch by the scripts in `art/blender/`.
-- **Free set:** characters and buildings from [KayKit](https://kaylousberg.com) by Kay Lousberg, which are free for any use ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). The swords, helmets, shields and other equipment are our own, from `art/blender/gear.py`.
-
-The finished models are in the repository, so you only need these to change them. The Blender scripts need Python and `pip install bpy pillow`:
-
-```sh
-python art/blender/knight.py     # also goblin.py, ogre.py and world.py
-DRAFT=1 python art/blender/knight.py     # rougher pictures, but much faster
-```
-
-Afterwards, run `node art/slim.mjs` to make the models smaller to download.
-
-For the free set, download the KayKit Adventurers, Skeletons, Medieval Hexagon and Dungeon Remastered packs into one folder:
+The finished models are in the repository, so you only need this to change them. Download the free KayKit Adventurers, Skeletons, Medieval Hexagon and Dungeon Remastered packs into one folder, run `pip install bpy pillow`, and then:
 
 ```sh
 node art/kaykit/characters.mjs path/to/folder
 node art/kaykit/world.mjs path/to/folder
-python art/blender/gear_kaykit.py     # run this after characters.mjs
+python art/blender/gear_kaykit.py     # after characters.mjs
+node art/slim.mjs                     # last: makes the models smaller to download
 ```
+
+## Licences
+
+| What | Licence |
+| --- | --- |
+| Code | [GNU AGPL](LICENSE), version 3 or later |
+| Our equipment models (`public/art/kaykit/gear.glb`) | [Creative Commons BY-SA 4.0](art/LICENSE-CC-BY-SA-4.0.txt) |
+| KayKit characters and scenery (everything else in `public/art/`) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/), free for any use |
+
+Copyright © 2026 BillyBobFry. In short, you can use, change and share all of this, but if you share or host a changed version you must make its source available under the same terms.
+
+The licences of the other software and fonts included in the game are in [`public/licences.txt`](public/licences.txt).

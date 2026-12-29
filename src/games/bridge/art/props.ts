@@ -13,12 +13,12 @@ export interface Spot {
 
 const dummy = new THREE.Object3D()
 
-/** The scenery of one art pack, by name: bridge pieces, islands, the castle and so on. */
+/** The scenery, by name: bridge pieces, islands, the castle and so on. */
 export class Props {
   readonly material: THREE.MeshStandardMaterial
   private shapes = new Map<string, THREE.BufferGeometry>()
 
-  constructor(gltf: GLTF, map: THREE.Texture, finish: { roughness: number; surface?: THREE.Texture; normal?: THREE.Texture; rim: number }) {
+  constructor(gltf: GLTF, map: THREE.Texture, finish: { roughness: number; rim: number }) {
     gltf.scene.updateMatrixWorld(true)
     gltf.scene.traverse((o) => {
       if (o instanceof THREE.Mesh) this.shapes.set(o.name, o.geometry.applyMatrix4(o.matrixWorld))
@@ -26,14 +26,9 @@ export class Props {
     this.material = new THREE.MeshStandardMaterial({
       map,
       vertexColors: true,
-      roughness: finish.surface ? 1 : finish.roughness,
-      metalness: finish.surface ? 1 : 0,
-      roughnessMap: finish.surface ?? null,
-      metalnessMap: finish.surface ?? null,
-      normalMap: finish.normal ?? null,
+      roughness: finish.roughness,
+      metalness: 0,
     })
-    // These models store their pictures upside down compared with what Three.js expects.
-    this.material.normalScale.set(1, -1)
     this.material.onBeforeCompile = (shader) => {
       shader.uniforms.rimColor = rimColor
       shader.fragmentShader = shader.fragmentShader
