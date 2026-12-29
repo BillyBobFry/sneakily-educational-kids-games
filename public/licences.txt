@@ -1,4 +1,4 @@
-Knight Bridge
+Sneakily educational kids' games: Knight Bridge and Word Wizard
 Copyright (C) 2026 BillyBobFry
 
 The code is free software under the GNU Affero General Public License,
@@ -9,10 +9,11 @@ https://github.com/BillyBobFry/sneakily-educational-kids-games
 Characters and buildings: KayKit by Kay Lousberg, www.kaylousberg.com
 (CC0, https://creativecommons.org/publicdomain/zero/1.0/)
 
-Swords, helmets, shields and other equipment: BillyBobFry
+Swords, helmets, shields and other equipment, and the things that words turn
+into: BillyBobFry
 (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/)
 
-The game also includes the following.
+The site also includes the following.
 
 ========================================================================
 Three.js

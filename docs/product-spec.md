@@ -135,7 +135,7 @@ Lead an army of knights across a bridge, choosing gates that grow or shrink it, 
 
 A wizard battles along a path through skeleton land. Everything in the way has its word floating above it. Changing a letter is the attack: a skeleton's **bat** becomes a **hat**, and drops over his eyes.
 
-- **Status:** mechanics agreed, not built yet. The numbers below are a starting point.
+- **Status:** first version built: level 1, with 17 words to make. The numbers below are a starting point.
 - **Teaches:** phonics, spelling and reading short words.
 - **Why it fits:** spelling is the magic power.
 - **A turn:** the wizard stops at a problem and waits. The player picks one of five letters, sees the new word, and casts it. They can swap letters freely until they cast.
@@ -147,16 +147,17 @@ A wizard battles along a path through skeleton land. Everything in the way has i
 - **Guessing doesn't pay:** in a simulation, choosing at random won 6% to 16% of rounds. A player who knows about three words in five, and guesses the rest, won 83% to 91%.
 - **Levels:** change the first letter (bat, cat), then the last (cat, cap), then the middle (cat, cot). After that come two letters with one sound (hip, ship), several steps in a row (cat, cot, dot, dog) and magic E (cub, cube).
 - **Words:** each problem offers chosen letters, so every real word a player can make has its own art and ending. Rude words, and "gun", are never possible.
-- **First version:** level 1 only, with about 15 words, to find out whether casting is fun. Whole words use the browser's voice. Single letter sounds need recordings, and can come later.
+- **First version:** level 1 only, to find out whether casting is fun. Every round has the same six problems in a new order. Whole words use the browser's voice. Single letter sounds need recordings, and can come later.
 - **Why second:** it tests whether English can be as much fun as maths.
 
-First words to try:
+The words in the first version. A dog can also become a hog or fog, which don't help:
 
 | Problem | Starts as | Can become |
 | --- | --- | --- |
 | Fight | bat | cat, hat, rat |
 | Fight | pan | fan, van |
 | Fight | bug | rug, jug, mug |
+| Fight | cap | nap, zap, map |
 | Obstacle: a river | dog | log |
 | Obstacle: a high wall | fox | box |
 

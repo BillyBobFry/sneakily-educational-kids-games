@@ -7,6 +7,7 @@ The thinking behind the project is in the [product specification](docs/product-s
 ## Games
 
 - **Knight Bridge** (prototype): lead your knights through the best gates, fight off the skeletons, then storm the castle. Covers Year 1 adding, taking away and doubling.
+- **Word Wizard** (first version): change one letter of a word to change the world, and get past the skeletons to their king. Covers reading and spelling three-letter words.
 
 ## Running it
 
@@ -43,14 +44,16 @@ The site is hosted on [Vercel](https://vercel.com), set up by [`vercel.json`](ve
 
 ## Art
 
-The characters and buildings are from [KayKit](https://kaylousberg.com) by Kay Lousberg, rearranged and recoloured. The swords, helmets, shields, tabards and other equipment are our own.
+The characters and buildings are from [KayKit](https://kaylousberg.com) by Kay Lousberg, rearranged and recoloured. The swords, helmets, shields, tabards and other equipment are our own, and so are the things that words turn into.
 
 The finished models are in the repository, so you only need this to change them. Download the free KayKit Adventurers, Skeletons, Medieval Hexagon and Dungeon Remastered packs into one folder, run `pip install bpy pillow`, and then:
 
 ```sh
 node art/kaykit/characters.mjs path/to/folder
 node art/kaykit/bridge.mjs path/to/folder
+node art/kaykit/forest.mjs path/to/folder
 python art/blender/gear_kaykit.py     # after characters.mjs
+python art/blender/things.py          # or name the ones you want, such as cat hat
 node art/slim.mjs                     # last: makes the models smaller to download
 ```
 
