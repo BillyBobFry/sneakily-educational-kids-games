@@ -3,8 +3,8 @@
 Each is made around the bone that holds it: blades point up from the hand, and
 helmets sit on a head whose neck is at the origin, about 1.1 tall and 1.1 wide.
 `m` looks up a material by name. `fine` adds the extra roundness and detail
-for close-ups; without it the shapes stay crisp and faceted,
 for close-ups; without it the shapes stay crisp, to match the KayKit characters.
+"""
 
 import math
 import random
