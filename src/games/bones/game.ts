@@ -1,0 +1,1015 @@
+import * as THREE from 'three'
+import { sfx, speak } from '../../audio'
+import { seeded } from '../../random'
+import { words } from '../../settings'
+import { emptyLineUp, type Art, type Wanted } from '../../world/art'
+import { Effects } from '../../world/effects'
+import type { Figure } from '../../world/figure'
+import { buildIsland, type Track } from '../../world/island'
+import { Label } from '../../world/label'
+import { colours, skins } from '../../world/looks'
+import { Outdoors } from '../../world/outdoors'
+import { Script } from '../../world/script'
+import { dressBrute, dressFoe } from '../../world/skeletons'
+import { Stage } from '../../world/stage'
+import { frame, type Spot } from './camera'
+import { makeLayout, type Layout, type Place } from './layout'
+import { owned, type Prize } from './prizes'
+import { beaten, levels, progress, won } from './progress'
+import { beats, levelAt, lineUps, makePlan, Siege, starsFor, type Happening, type Plan, type Walker } from './siege'
+
+export const wanted: Wanted = { characters: ['knight', 'foe', 'brute'], scenery: ['forest', 'tools', 'bridge'] }
+
+export type Phase = 'title' | 'play' | 'won' | 'lost' | 'over'
+export type Ending = { won: true; stars: number; levelUp: boolean; prize?: Prize } | { won: false; left: number }
+/** What to show near the top: what an arrow did, how many were left, or that it was too big. */
+export type News =
+  | { kind: 'sum'; from: number; off: number; left: number }
+  | { kind: 'missed'; from: number; off: number; left: number }
+  | { kind: 'big'; archer: number }
+  | { kind: 'start' }
+
+interface Events {
+  phase: (phase: Phase) => void
+  /** How many skeletons there still are to stop. */
+  goal: (left: number) => void
+  news: (news: News | null) => void
+  /** Whether the next gang can be called on. */
+  ready: (ready: boolean) => void
+  over: (ending: Ending) => void
+}
+
+interface Foe extends Spot {
+  walker: Walker
+  figure: Figure
+  label: Label
+  /** What the number over its head says. It changes when the arrow lands. */
+  shown: number
+  state: 'march' | 'flying' | 'raid' | 'dance' | 'gone'
+  time: number
+  yaw: number
+  swell: number
+  vx: number
+  vy: number
+  vz: number
+  /** The last arrow that did something. */
+  last: { from: number; off: number }
+}
+interface Archer extends Spot {
+  n: number
+  figure: Figure
+  label: Label
+  yaw: number
+  swell: number
+  /** Jumping from one place to another. */
+  hop: { from: Spot; time: number } | null
+  going: Place
+  /** Seconds since they last shot. */
+  shot: number
+}
+interface Guard extends Spot {
+  figure: Figure
+  state: 'here' | 'flying' | 'gone'
+  time: number
+}
+interface Press {
+  x: number
+  y: number
+  archer: Archer
+  /** They were already picked before this press. */
+  was: boolean
+  moved: boolean
+}
+
+const RADIUS = 13
+const SIZE = { archer: 1.6, foe: 1.5, king: 2.1, guard: 1.3 }
+/** How high up the numbers are, for somebody of size 1. */
+const TALL = 2.65
+/** Numbers are never smaller than this many pixels across. */
+const LEGIBLE = 46
+/** The height of the stands for archers. */
+const STAND = 0.4
+/** Seconds an arrow takes. The same as in effects.ts. */
+const FLIGHT = 0.4
+/** Seconds that a sum stays up, and one about somebody who got past. */
+const READ = 2.2
+const READ_MISSED = 3
+/** How many seconds with nothing touched before the hand gives a nudge. */
+const NUDGE = 10
+/** Moving less than this many pixels is a tap. */
+const TAP = 12
+/** How far above a finger the archer is, so that it can be seen. */
+const LIFT = 46
+/** How near a finger has to be, in pixels, however small the screen makes things. */
+const REACH = { archer: 46, post: 76 }
+
+const chest = (foe: Foe): Spot => ({ x: foe.x, y: foe.y + 1.2, z: foe.z })
+
+export class BonesGame {
+  phase: Phase = 'title'
+  readonly stage: Stage
+  siege!: Siege
+  foes: Foe[] = []
+  archers: Archer[] = []
+  layout!: Layout
+  /** Who the player has picked up. */
+  held: Archer | null = null
+  /** Which place the keyboard is pointing at. */
+  aim: number | null = null
+
+  private art!: Art
+  private outdoors!: Outdoors
+  private island!: ReturnType<typeof buildIsland>
+  private effects!: Effects
+  private keep!: THREE.Mesh
+  private readonly labels = new THREE.Group()
+  private readonly places = new THREE.Group()
+  private stands: { ring: THREE.Mesh; glow: THREE.MeshBasicMaterial }[] = []
+  private guards: Guard[] = []
+  private lineUp = emptyLineUp()
+  private readonly script = new Script()
+  private readonly random = seeded(Math.floor(Math.random() * 1e9))
+
+  private plan: Plan | null = null
+  private planned = -1
+  private built = ''
+  private time = 0
+  private freeze = 0
+  private losses = 0
+  private dressed = 0
+  private admiring = false
+  /** Nobody new turns up until the last wave has finished falling over. */
+  private pause = 0
+  private ready = false
+  private pressed: Press | null = null
+  private finger: { x: number; y: number } | null = null
+  private reading = 0
+  private important = false
+  private idle = 0
+  /** How much bigger to draw numbers on a small screen. */
+  private zoom = 1
+  private view = { key: '', from: [0, 20, 20] as [number, number, number], to: [0, 0, 0] as [number, number, number] }
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly events: Events,
+  ) {
+    this.stage = new Stage(canvas, (aspect) => (aspect < 1 ? 46 : 38))
+  }
+
+  useArt(art: Art) {
+    const { scene, renderer } = this.stage
+    this.art = art
+    this.outdoors = new Outdoors(scene, renderer, art)
+    this.siege = this.newSiege()
+    this.layout = this.lay()
+    this.island = buildIsland(this.outdoors, art, seeded(9), { radius: RADIUS, sky: 'day', track: this.track() })
+    const { clang, pow } = words().bones
+    this.effects = new Effects([...pow, clang], art.props)
+    this.keep = art.props.one('keep')
+    this.keep.scale.setScalar(0.36)
+    scene.add(art.group, this.effects.group, this.labels, this.places, this.keep)
+    this.toTitle()
+    this.placeCamera()
+    this.stage.cut()
+  }
+
+  // ---- Building the place ----
+
+  private lay() {
+    return makeLayout(this.siege.level.posts, this.siege.archers.length, this.stage.upright)
+  }
+
+  private track(): Track {
+    const { path, marks, posts } = this.layout
+    return {
+      path,
+      width: 2,
+      // A line across the path beside each archer, where the arrow will land.
+      stripes: marks.map((mark, i) => {
+        const [x, z] = [(mark.x - posts[i].x) / 2.1, (mark.z - posts[i].z) / 2.1]
+        return {
+          from: { x: mark.x - x * 0.85, z: mark.z - z * 0.85 },
+          to: { x: mark.x + x * 0.85, z: mark.z + z * 0.85 },
+        }
+      }),
+    }
+  }
+
+  /** Puts everything where it goes, if the level or the shape of the screen has changed. */
+  private build() {
+    const key = `${this.siege.level.posts} ${this.siege.archers.length} ${this.stage.upright}`
+    if (this.built === key) return
+    const turned = this.built !== ''
+    this.built = key
+    this.layout = this.lay()
+    if (turned) this.island.wear(this.track(), seeded(4))
+    const { keep, posts, bench } = this.layout
+    // The model's middle isn't at its own middle.
+    this.keep.position.set(keep.x, 0, keep.z + 6.4 * 0.36)
+
+    for (const old of this.places.children.slice()) this.places.remove(old)
+    const wood = new THREE.MeshStandardMaterial({ color: '#a86a35', roughness: 0.9 })
+    const top = new THREE.MeshStandardMaterial({ color: '#d9a05b', roughness: 0.9 })
+    this.stands = posts.map(({ x, z }) => {
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.22, STAND, 28), [wood, top, wood])
+      drum.position.set(x, STAND / 2, z)
+      drum.castShadow = drum.receiveShadow = true
+      const glow = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.17, 0.1, 8, 36).rotateX(Math.PI / 2), glow)
+      ring.position.set(x, STAND, z)
+      this.places.add(drum, ring)
+      return { ring, glow }
+    })
+    for (const { x, z } of bench) {
+      const patch = new THREE.Mesh(
+        new THREE.CircleGeometry(1.05, 28).rotateX(-Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: '#3f8f35', roughness: 1 }),
+      )
+      patch.position.set(x, 0.02, z)
+      patch.receiveShadow = true
+      this.places.add(patch)
+    }
+    for (const archer of this.archers) this.send(archer)
+    this.layout.guards.forEach((home, i) => {
+      const guard = this.guards[i]
+      if (guard?.state === 'here') Object.assign(guard, home)
+    })
+  }
+
+  // ---- Starting and finishing ----
+
+  private newSiege() {
+    const level = levels.current()
+    // The same skeletons again after losing.
+    if (!this.plan || this.planned !== level) {
+      this.plan = this.learning
+        ? {
+            archers: [1, 2, 5],
+            waves: [
+              [[7], [6]],
+              [[3], [7]],
+              [[6], [3], [7]],
+            ],
+          }
+        : makePlan(levelAt(level), this.random)
+      this.planned = level
+    }
+    return new Siege(levelAt(level), this.plan, 1 + Math.min(3, this.losses) * 0.12)
+  }
+
+  /** The very first round, where a hand shows what to do. */
+  get learning() {
+    return levels.current() === 0 && progress.wins === 0
+  }
+
+  private newRound() {
+    this.siege = this.newSiege()
+    this.script.stop()
+    this.foes = []
+    this.held = this.pressed = this.finger = null
+    this.aim = null
+    this.admiring = false
+    this.pause = this.idle = this.freeze = 0
+    this.tell(null)
+    this.labels.clear()
+    this.archers = this.siege.archers.map((n) => {
+      const label = new Label('friend', 1.75)
+      this.labels.add(label.sprite)
+      return {
+        n,
+        label,
+        figure: this.art.figure('knight').play('idle'),
+        x: 0,
+        y: 0,
+        z: 0,
+        yaw: 0,
+        swell: 0,
+        hop: null,
+        going: { x: 0, z: 0 },
+        shot: 9,
+      }
+    })
+    this.guards = [0, 1, 2].map(() => ({
+      figure: this.art.figure('knight').play('idle'),
+      state: 'here' as const,
+      time: 0,
+      x: 0,
+      y: 0,
+      z: 0,
+    }))
+    this.built &&= 'again'
+    this.build()
+    for (const archer of this.archers) {
+      Object.assign(archer, this.home(archer), { hop: null })
+    }
+    this.dress()
+    this.events.goal(this.siege.left)
+  }
+
+  /** Puts on whatever the player has chosen. Everybody wears the hat, because it's funnier. */
+  dress() {
+    const { colour, skin } = progress
+    const hats = owned(beaten())
+    const helmet = hats.includes(progress.helmet) ? progress.helmet : 0
+    const everybody = [
+      ...this.archers.map(({ figure }) => ({ figure, gear: ['bow', 'quiver'] })),
+      ...this.guards.map(({ figure }) => ({ figure, gear: ['sword0', 'shield0'] })),
+    ]
+    everybody.forEach(({ figure, gear }, i) => {
+      figure.wearing = new Set(['body', 'tabard', 'skirt', `helmet${helmet}`, `crest${helmet}`, ...gear])
+      figure.team.set(colours[colour % colours.length])
+      figure.skin.set(skins[(skin + i) % skins.length])
+    })
+  }
+
+  private go(phase: Phase) {
+    this.phase = phase
+    this.ready = false
+    this.events.ready(false)
+    this.events.phase(phase)
+  }
+
+  toTitle() {
+    this.newRound()
+    this.go('title')
+    for (const archer of this.archers) {
+      archer.going = this.pose(archer)
+      Object.assign(archer, archer.going, { hop: null, y: 0 })
+    }
+  }
+
+  play() {
+    this.go('play')
+    for (const archer of this.archers) this.send(archer)
+    sfx.bugle()
+    this.tell({ kind: 'start' })
+    speak(words().bones.say.start)
+  }
+
+  next() {
+    this.newRound()
+    this.play()
+  }
+
+  // ---- Moving archers ----
+
+  private home(archer: Archer): Place {
+    const post = this.siege.posts.indexOf(archer.n)
+    return post >= 0 ? this.layout.posts[post] : this.layout.bench[this.archers.indexOf(archer)]
+  }
+
+  private isPosted(archer: Archer) {
+    return this.siege.posts.includes(archer.n)
+  }
+
+  /** Jumps to wherever they should be. */
+  private send(archer: Archer) {
+    archer.going = this.phase === 'play' ? this.home(archer) : this.pose(archer)
+    if (Math.hypot(archer.x - archer.going.x, archer.z - archer.going.z) < 0.05) return
+    archer.hop = { from: { x: archer.x, y: archer.y, z: archer.z }, time: 0 }
+  }
+
+  /** For the title, and for cheering at the end. */
+  private pose(archer: Archer): Place {
+    const i = this.archers.indexOf(archer)
+    const n = this.archers.length
+    const middle = (n - 1) / 2
+    const wide = this.stage.upright ? 1.35 : 1.6
+    return { x: (i - middle) * wide, z: 7.5 + (n % 2 ? 0.7 - Math.abs(i - middle) * 0.9 : i % 2 ? -0.9 : 0.6) }
+  }
+
+  /** Which archer is under a finger, if any is near enough. Whoever is nearest wins. */
+  private archerAt(at: { x: number; y: number }) {
+    const near = this.archers
+      .map((archer) => ({
+        archer,
+        far: Math.min(...[0.7, TALL * SIZE.archer].map((up) => this.reach(archer.going, up + this.floor(archer), at))),
+      }))
+      .toSorted((a, b) => a.far - b.far)[0]
+    return near && near.far < REACH.archer ? near.archer : null
+  }
+
+  private postAt(at: { x: number; y: number }) {
+    const near = this.layout.posts
+      .map((post, i) => ({ i, far: Math.min(this.reach(post, STAND, at), this.reach(post, 1.6, at)) }))
+      .toSorted((a, b) => a.far - b.far)[0]
+    return near.far < REACH.post ? near.i : null
+  }
+
+  private reach(place: Place, up: number, at: { x: number; y: number }) {
+    const seen = this.stage.onPage(place.x, up, place.z)
+    return Math.hypot(seen.x - at.x, seen.y - at.y)
+  }
+
+  private floor(archer: Archer) {
+    return this.isPosted(archer) ? STAND : 0
+  }
+
+  /** A finger on the screen, or null when it lifts. Tap somebody and then a place, or drag them there. */
+  point(at: { x: number; y: number } | null) {
+    if (this.phase !== 'play') return
+    this.idle = 0
+    const { pressed, held } = this
+    if (at && !pressed) {
+      const post = this.postAt(at)
+      const archer = this.archerAt(at)
+      // With somebody picked, a place wins, even if there's somebody on it already.
+      if (held && post !== null && archer !== held && !(archer && !this.isPosted(archer))) {
+        this.put(held, post)
+        return
+      }
+      if (!archer) {
+        if (post !== null) sfx.pop()
+        return
+      }
+      this.pressed = { ...at, archer, was: held === archer, moved: false }
+      this.finger = at
+      if (held !== archer) this.pick(archer)
+      return
+    }
+    if (at && pressed) {
+      if (Math.hypot(at.x - pressed.x, at.y - pressed.y) > TAP) pressed.moved = true
+      this.finger = at
+      return
+    }
+    this.pressed = null
+    if (!pressed || held !== pressed.archer) return
+    if (pressed.moved) {
+      const last = this.finger!
+      const post = this.postAt(last) ?? this.postAt({ x: last.x, y: last.y - LIFT })
+      if (post !== null) this.put(held, post)
+      else {
+        // Dropped nowhere near a place, so they go back to where they wait.
+        this.siege.takeOff(held.n)
+        this.drop()
+        sfx.leave()
+      }
+    } else if (pressed.was) {
+      this.drop()
+      sfx.leave()
+    }
+  }
+
+  private pick(archer: Archer) {
+    if (this.held) this.drop()
+    this.held = archer
+    archer.swell = 1
+    this.aim = null
+    sfx.pick()
+    speak(String(archer.n))
+  }
+
+  private drop() {
+    const { held } = this
+    this.held = this.aim = null
+    if (held) this.send(held)
+  }
+
+  private put(archer: Archer, post: number) {
+    this.siege.put(archer.n, post)
+    this.held = this.pressed = this.aim = null
+    this.idle = 0
+    // Whoever was there has to move too.
+    for (const each of this.archers) this.send(each)
+    sfx.boing()
+  }
+
+  /** For a keyboard: pick by number, point at a place, then put them there. */
+  pickByNumber(n: number) {
+    if (this.phase !== 'play') return
+    const archer = this.archers.find((each) => each.n === n)
+    if (!archer) return
+    if (archer === this.held) {
+      this.drop()
+      return
+    }
+    this.pick(archer)
+    const empty = this.siege.posts.indexOf(null)
+    this.aim = Math.max(0, empty)
+  }
+
+  turn(by: number) {
+    if (this.held) this.aim = ((this.aim ?? 0) + by + this.siege.posts.length) % this.siege.posts.length
+  }
+
+  place() {
+    if (this.held && this.aim !== null) this.put(this.held, this.aim)
+  }
+
+  letGo() {
+    if (this.held) this.drop()
+  }
+
+  /** Blows the horn, so the gang that's coming marches in. */
+  call() {
+    if (this.phase !== 'play' || !this.ready || !this.siege.start()) return
+    sfx.bugle()
+    this.idle = 0
+  }
+
+  /** Nobody has touched anything for a good while, so a nudge is fair (UX-209). */
+  get stuck() {
+    return this.idle > NUDGE
+  }
+
+  /**
+   * Where a hand should move from and to, for the first two gangs of the first round.
+   * It goes from every archer to every stand in turn, so it shows how to move them and not who to choose.
+   * Once somebody has a stand it stays away, unless it's asked to nudge.
+   */
+  hint(turn: number, nudge: boolean): { from: Spot; to: Spot } | null {
+    const { siege } = this
+    if (this.phase !== 'play' || !this.learning || siege.wave > 0 || this.held || this.losses) return null
+    if (siege.coming === null || !siege.clear) return null
+    if (nudge) return this.nudge(siege.coming)
+    if (siege.posts.some((n) => n !== null)) return null
+    return this.move(this.archers[turn % this.archers.length], turn % siege.posts.length)
+  }
+
+  /** The next move towards beating this gang, whichever way takes the fewest. */
+  private nudge(coming: number) {
+    const { siege } = this
+    const gang = siege.walkers.filter((walker) => walker.gang === coming).map((walker) => walker.n)
+    const missing = (way: number[]) => way.filter((n, i) => siege.posts[i] !== n).length
+    const [way] = lineUps(siege.archers, siege.posts.length)
+      .filter((each) => beats(each, gang))
+      .toSorted((a, b) => missing(a) - missing(b))
+    const post = way.findIndex((n, i) => siege.posts[i] !== n)
+    if (post < 0) return null
+    return this.move(
+      this.archers.find((each) => each.n === way[post])!,
+      post,
+    )
+  }
+
+  private move(archer: Archer, post: number): { from: Spot; to: Spot } {
+    return { from: { ...archer.going, y: 0.9 }, to: { ...this.layout.posts[post], y: 0.6 } }
+  }
+
+  // ---- What the rules say has happened ----
+
+  private happen(happening: Happening) {
+    switch (happening.kind) {
+      case 'hit':
+      case 'clang':
+        this.shoot(happening)
+        break
+      case 'missed': {
+        const foe = this.foes.find((each) => each.walker === happening.walker)!
+        void this.script.wait(FLIGHT + 0.25).then(() => this.missed(foe))
+        break
+      }
+      case 'through':
+        this.raid(
+          this.foes.find((each) => each.walker === happening.walker)!,
+          happening.bonk,
+        )
+        break
+      case 'cleared':
+        this.pause = 1.4
+        break
+      case 'won':
+        void this.script.wait(FLIGHT + 0.05).then(() => this.win())
+        break
+      case 'lost':
+        this.lose()
+    }
+  }
+
+  private shoot({ kind, walker, archer: n, before, left }: Extract<Happening, { archer: number }>) {
+    const foe = this.foes.find((each) => each.walker === walker)!
+    const archer = this.archers.find((each) => each.n === n)!
+    archer.yaw = Math.atan2(foe.x - archer.x, foe.z - archer.z)
+    archer.shot = 0
+    archer.figure.play('shoot', { loop: false, restart: true, fade: 0.03 })
+    sfx.arrow()
+    const from = { x: archer.x, y: archer.y + 1.3, z: archer.z }
+    // Follows them, because they don't stop walking.
+    const to = Object.defineProperties({} as Spot, {
+      x: { get: () => foe.x },
+      y: { get: () => foe.y + 1.2 },
+      z: { get: () => foe.z },
+    })
+    this.effects.shoot(from, to, () => (kind === 'hit' ? this.land(foe, n, before, left) : this.bounce(foe, n)))
+  }
+
+  /** The arrow takes its number off. */
+  private land(foe: Foe, off: number, from: number, left: number) {
+    const { x, y, z } = chest(foe)
+    foe.shown = left
+    foe.swell = 1
+    foe.last = { from, off }
+    foe.figure.flash = 1
+    this.effects.impact(x, y, z, left ? 1.2 : 2)
+    this.tell({ kind: 'sum', from, off, left })
+    speak(words().bones.say.sum(from, off, left))
+    if (left) {
+      sfx.crash(false)
+      foe.figure.play('hit', { loop: false, restart: true, fade: 0.03, speed: 1.6 })
+    } else this.bonk(foe)
+  }
+
+  /** Down to nothing, so off they go. */
+  private bonk(foe: Foe) {
+    const { king } = foe.walker
+    const { x, z } = foe
+    const { pow } = words().bones
+    this.effects.pow(x, 2.6, z, king ? 6 : 3.6, pow[Math.floor(Math.random() * pow.length)])
+    this.effects.burst(x, 1.6, z, king ? 90 : 26, king ? 9 : 5)
+    this.effects.dust(x, 0, z, 10, 1.6)
+    this.stage.shake(king ? 0.4 : 0.2)
+    this.freeze = king ? 0.16 : 0.07
+    sfx.clang()
+    sfx.crash(true)
+    // Whichever way is quickest to the sea.
+    const out = Math.hypot(x, z) || 1
+    const speed = (RADIUS + 5 - out) / 1.5
+    Object.assign(foe, { state: 'flying', time: 0, vx: (x / out) * speed, vz: (z / out) * speed, vy: 11 })
+    this.events.goal(this.siege.left)
+  }
+
+  /** Too big, so it bounces off and nothing changes. */
+  private bounce(foe: Foe, archer: number) {
+    const { x, y, z } = chest(foe)
+    this.effects.impact(x, y, z, 0.8)
+    this.effects.pow(x, y + 1.2, z, 3, words().bones.clang)
+    sfx.clang()
+    foe.figure.play('taunt', { loop: false, restart: true, fade: 0.05, speed: 2 })
+    this.tell({ kind: 'big', archer })
+    speak(words().bones.big(archer))
+  }
+
+  /** Past everybody, with some left. */
+  private missed(foe: Foe) {
+    if (this.phase !== 'play') return
+    this.tell({ kind: 'missed', ...foe.last, left: foe.shown })
+    foe.swell = 1
+    sfx.laugh()
+    speak(words().bones.some(foe.shown))
+  }
+
+  /** One gets to the gate. */
+  private raid(foe: Foe, bonk: boolean) {
+    foe.state = 'raid'
+    foe.time = 0
+    foe.figure.play('chop', { loop: false, restart: true, fade: 0.05, speed: 1.8 })
+    this.events.goal(this.siege.left)
+    if (!bonk) return
+    const guard = this.guards.findLast((each) => each.state === 'here')
+    if (!guard) return
+    guard.state = 'flying'
+    guard.time = 0
+    this.effects.impact(guard.x, 1.3, guard.z, 1.8)
+    this.effects.pow(guard.x, 1.9, guard.z, 3, words().bones.pow[1])
+    this.stage.shake(0.3)
+    this.freeze = 0.08
+    sfx.crash(true)
+  }
+
+  /** Shows something near the top. What went wrong stays up long enough to read. */
+  private tell(news: News | null) {
+    if (news?.kind === 'sum' && this.important && this.reading > READ_MISSED - 1.6) return
+    this.important = news?.kind === 'missed'
+    this.reading = this.important ? READ_MISSED : READ
+    this.events.news(news)
+  }
+
+  private win() {
+    this.losses = 0
+    // A new set of skeletons next time.
+    this.plan = null
+    this.letGo()
+    sfx.win()
+    const lines = words().bones.won
+    speak(lines[progress.wins % lines.length])
+    this.go('won')
+    for (const archer of this.archers) this.send(archer)
+    this.effects.burst(0, 1.5, 7.5, 60, 7)
+    void this.script.wait(2.4).then(() => this.finish())
+  }
+
+  private lose() {
+    this.losses++
+    this.letGo()
+    sfx.laugh()
+    this.go('lost')
+    speak(words().bones.say.left(this.siege.left))
+    void this.script.wait(1.9).then(() => this.finish())
+  }
+
+  private finish() {
+    const happy = this.phase === 'won'
+    this.go('over')
+    if (!happy) {
+      this.events.over({ won: false, left: this.siege.left })
+      return
+    }
+    const { levelUp, prize } = won()
+    if (prize) {
+      this.admiring = true
+      this.dress()
+      for (const { x, z } of this.archers) this.effects.sparkle(x, 2.4, z, 16, 1.4)
+      this.effects.burst(0, 3, 7.5, 60, 6)
+      speak(words().bones.say.prize(prize.name))
+    }
+    this.events.over({ won: true, stars: starsFor(this.siege.guards), levelUp, prize })
+  }
+
+  // ---- Every frame ----
+
+  update(elapsed: number) {
+    // Everything stops for a blink when somebody is bonked, which makes it feel heavier.
+    this.freeze = Math.max(0, this.freeze - elapsed)
+    const dt = this.freeze > 0 ? elapsed * 0.08 : elapsed
+    this.time += dt
+    this.lineUp = emptyLineUp()
+    this.build()
+
+    if (this.phase === 'play') {
+      this.idle += elapsed
+      this.siege.slow = this.held !== null
+      for (const happening of this.siege.update(dt)) this.happen(happening)
+      this.pause = Math.max(0, this.pause - dt)
+      this.arrivals()
+      this.checkReady()
+      if (this.reading > 0) {
+        this.reading -= elapsed
+        if (this.reading <= 0) this.tell(null)
+      }
+    }
+    this.script.update(dt)
+    for (const foe of this.foes) this.moveFoe(foe, dt)
+    this.foes = this.foes.filter((foe) => foe.state !== 'gone')
+    for (const archer of this.archers) this.moveArcher(archer, dt, elapsed)
+    this.guards.forEach((guard, i) => this.moveGuard(guard, i, dt))
+    this.stands.forEach(({ ring, glow }, i) => {
+      const open = this.phase === 'play' && this.held !== null
+      const pointed = this.aim === i
+      glow.color.set(open ? '#ffd23f' : '#fff3d6')
+      ring.scale.setScalar(open ? (pointed ? 1.35 : 1.12 + Math.sin(this.time * 6) * 0.07) : 1)
+    })
+    this.effects.update(dt)
+    this.placeCamera()
+    this.stage.update(elapsed, 5)
+  }
+
+  /** Anybody who has just come into sight. */
+  private arrivals() {
+    if (this.pause > 0 || this.siege.over) return
+    for (const walker of this.siege.walkers) {
+      if (walker.state !== 'march' || this.foes.some((foe) => foe.walker === walker)) continue
+      const at = this.layout.at(walker.at)
+      if (!at) continue
+      const label = new Label(walker.king ? 'boss' : 'foe', walker.king ? 2.5 : 1.85)
+      this.labels.add(label.sprite)
+      this.foes.push({
+        walker,
+        label,
+        // Never by number, so that it has to be read (UX-209).
+        figure: walker.king ? dressBrute(this.art, true) : dressFoe(this.art, this.dressed++),
+        shown: walker.left,
+        ...at,
+        y: 0,
+        state: 'march',
+        time: 0,
+        swell: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        last: { from: 0, off: 0 },
+      })
+      this.effects.poof(at.x, 0.8, at.z, walker.king ? 2 : 1.2)
+      sfx.pop()
+    }
+  }
+
+  private checkReady() {
+    const { siege } = this
+    const here = this.foes.some((foe) => foe.state === 'march' && foe.walker.gang === siege.coming)
+    const ready = siege.ready && here && this.pause === 0
+    if (ready !== this.ready) this.events.ready(ready)
+    this.ready = ready
+  }
+
+  private moveFoe(foe: Foe, dt: number) {
+    const { figure, walker } = foe
+    const { king } = walker
+    foe.time += dt
+    foe.swell = Math.max(0, foe.swell - dt * 3)
+    const size = king ? SIZE.king : SIZE.foe
+    if (foe.state === 'march') {
+      const at = this.layout.at(walker.at)
+      const before = { x: foe.x, z: foe.z }
+      if (at) {
+        foe.x = at.x
+        foe.z = at.z
+        foe.yaw += Math.atan2(Math.sin(at.yaw - foe.yaw), Math.cos(at.yaw - foe.yaw)) * Math.min(1, dt * 10)
+      }
+      const speed = Math.hypot(foe.x - before.x, foe.z - before.z) / Math.max(dt, 0.001)
+      const busy = (figure.playing === 'hit' || figure.playing === 'taunt') && figure.progress < 0.8
+      if (!busy) {
+        if (speed > 0.02) figure.play('run', { fade: 0.2, speed: 0.12 + speed * 0.27 })
+        else figure.play(walker.id % 2 ? 'bored' : 'idle', { fade: 0.2 })
+      }
+    } else if (foe.state === 'flying') {
+      foe.x += foe.vx * dt
+      foe.y += foe.vy * dt
+      foe.z += foe.vz * dt
+      foe.vy -= 17 * dt
+      figure.play('air', { fade: 0.05, speed: 3 })
+      figure.tumble = -foe.time * 11
+      if (foe.y < -3) {
+        this.effects.splash(foe.x, foe.z)
+        sfx.splash()
+        foe.state = 'gone'
+      }
+    } else if (foe.state === 'raid' && foe.time > 0.55) {
+      if (this.phase === 'lost' || this.phase === 'over') {
+        foe.state = 'dance'
+        foe.yaw = 0
+      } else {
+        this.effects.poof(foe.x, 0.8, foe.z, 1.3)
+        foe.state = 'gone'
+      }
+    } else if (foe.state === 'dance') figure.play('taunt', { fade: 0.15 })
+    if (foe.state === 'gone') {
+      this.labels.remove(foe.label.sprite)
+      return
+    }
+    figure.x = foe.x
+    figure.y = foe.y
+    figure.z = foe.z
+    figure.yaw = foe.yaw
+    figure.scale = size * Math.min(1, 0.2 + foe.time * 4 + (foe.state === 'march' ? 0 : 1))
+    figure.update(dt)
+    this.lineUp[king ? 'brute' : 'foe'].push(figure)
+    foe.label.sprite.visible = this.phase === 'play' && (foe.state === 'march' || foe.state === 'raid')
+    if (foe.label.sprite.visible)
+      foe.label.show(String(foe.shown), foe.x, TALL * size + (king ? 0.4 : 0), foe.z, (1 + foe.swell * 0.5) * this.zoom)
+  }
+
+  private moveArcher(archer: Archer, dt: number, elapsed: number) {
+    const { figure, going } = archer
+    const picked = this.held === archer
+    archer.shot += dt
+    archer.swell = Math.max(0, archer.swell - elapsed * 4)
+    const playing = this.phase === 'play'
+    const floor = playing ? this.floor(archer) : 0
+    const { pressed, finger } = this
+    if (picked && pressed?.moved && finger) {
+      const at = this.stage.onGround(finger.x, finger.y - LIFT)
+      if (at) {
+        const quick = 1 - Math.exp(-elapsed * 22)
+        archer.x += (at.x - archer.x) * quick
+        archer.z += (at.z - archer.z) * quick
+      }
+      archer.y += (1 - archer.y) * Math.min(1, elapsed * 14)
+      archer.hop = null
+      figure.play('air', { fade: 0.1, speed: 1.2 })
+    } else if (archer.hop) {
+      archer.hop.time += elapsed
+      const t = Math.min(1, archer.hop.time / 0.38)
+      const { from } = archer.hop
+      archer.x = from.x + (going.x - from.x) * t
+      archer.z = from.z + (going.z - from.z) * t
+      archer.y = from.y + (floor - from.y) * t + Math.sin(t * Math.PI) * 2.2
+      figure.tumble = t * Math.PI * 2
+      figure.play('air', { fade: 0.05, speed: 2 })
+      if (t === 1) {
+        archer.hop = null
+        figure.tumble = 0
+        this.effects.dust(archer.x, archer.y, archer.z, 6, 1.1)
+      }
+    } else {
+      archer.x = going.x
+      archer.z = going.z
+      archer.y = floor + (picked ? Math.abs(Math.sin(this.time * 7)) * 0.45 : 0)
+      const posted = playing && this.isPosted(archer)
+      if (posted) {
+        const mark = this.layout.marks[this.siege.posts.indexOf(archer.n)]
+        const foe = this.foes.find(
+          (each) => each.state === 'march' && Math.hypot(each.x - mark.x, each.z - mark.z) < 3.4,
+        )
+        const to = foe && !foe.shown ? mark : (foe ?? mark)
+        const yaw = Math.atan2(to.x - archer.x, to.z - archer.z)
+        archer.yaw += Math.atan2(Math.sin(yaw - archer.yaw), Math.cos(yaw - archer.yaw)) * Math.min(1, dt * 9)
+        if (archer.shot > 0.55) figure.play(this.siege.marching ? 'aim' : 'idle', { fade: 0.2 })
+      } else {
+        archer.yaw += (0 - archer.yaw) * Math.min(1, dt * 9)
+        const happy = this.phase === 'won' || (this.phase === 'over' && this.siege.over === 'won')
+        figure.play(happy ? 'cheer' : 'idle', { fade: 0.2 })
+      }
+    }
+    figure.x = archer.x
+    figure.y = archer.y
+    figure.z = archer.z
+    figure.yaw = archer.yaw
+    figure.scale = SIZE.archer * (picked ? 1.12 : 1)
+    figure.update(elapsed)
+    // Out of the way after losing, so that the skeletons can be seen laughing.
+    const lost = this.phase === 'lost' || (this.phase === 'over' && this.siege.over === 'lost')
+    if (!lost || this.isPosted(archer)) this.lineUp.knight.push(figure)
+    archer.label.kind = picked ? 'picked' : 'friend'
+    archer.label.sprite.visible = playing
+    if (playing)
+      archer.label.show(
+        String(archer.n),
+        archer.x,
+        archer.y + TALL * SIZE.archer,
+        archer.z,
+        ((picked ? 1.2 : 1) + archer.swell * 0.25) * this.zoom,
+      )
+  }
+
+  private moveGuard(guard: Guard, i: number, dt: number) {
+    const { figure } = guard
+    guard.time += dt
+    if (guard.state === 'gone') return
+    if (guard.state === 'flying') {
+      const { keep } = this.layout
+      guard.x += Math.sign(keep.x - guard.x || 1) * 5 * dt
+      guard.z += 4 * dt
+      guard.y = 10 * guard.time - 9 * guard.time ** 2
+      figure.tumble = guard.time * 9
+      figure.play('air', { fade: 0.05, speed: 3 })
+      if (guard.y < -3) guard.state = 'gone'
+    } else {
+      Object.assign(guard, this.layout.guards[i])
+      const end = this.layout.at(this.siege.marks.at(-1)! + 3)!
+      figure.yaw = Math.atan2(end.x - guard.x, end.z - guard.z)
+      figure.play(this.phase === 'won' ? 'cheer' : 'idle', { fade: 0.25 })
+    }
+    figure.x = guard.x
+    figure.y = guard.y
+    figure.z = guard.z
+    figure.scale = SIZE.guard
+    figure.update(dt)
+    this.lineUp.knight.push(figure)
+  }
+
+  // ---- Drawing ----
+
+  /** Fits the whole path between the buttons, on any screen. */
+  private fit() {
+    const { innerWidth: width, innerHeight: height } = window
+    const key = `${this.built} ${width} ${height}`
+    const { view, layout, stage } = this
+    if (view.key !== key) {
+      const { upright, sideways } = stage
+      const ends = layout.path.slice(1)
+      const all: Spot[] = [
+        ...(upright ? ends.filter(({ x }) => Math.abs(x) < 4) : ends).flatMap(({ x, z }) => [
+          { x, y: 0, z },
+          { x, y: 4.9, z },
+        ]),
+        ...layout.bench.flatMap(({ x, z }) => [
+          { x: x - 1, y: 0, z: z + 0.9 },
+          { x: x + 1, y: 4.9, z },
+        ]),
+        { ...layout.keep, y: 2 },
+      ]
+      if (upright) all.push({ x: 4.4, y: 0, z: 0 }, { x: -4.4, y: 0, z: 0 })
+      const clear = upright
+        ? { top: 164, right: 6, bottom: 8, left: 6 }
+        : sideways
+          ? { top: 82, right: 70, bottom: 6, left: 70 }
+          : { top: 92, right: 110, bottom: 24, left: 90 }
+      const { from, to } = frame(all, { fov: stage.camera.fov, width, height }, upright ? 1.02 : 0.92, clear)
+      Object.assign(view, { key, from, to })
+      const away = Math.hypot(...from.map((n, i) => n - to[i]))
+      const pixels = height / (2 * away * Math.tan((stage.camera.fov / 2) * THREE.MathUtils.DEG2RAD))
+      this.zoom = Math.max(1, LEGIBLE / (1.75 * pixels))
+    }
+    stage.look(view.from, view.to)
+  }
+
+  private placeCamera() {
+    const { stage } = this
+    const { upright, sideways } = stage
+    /** How much shorter this screen is than a tall phone. */
+    const short = Math.max(0, stage.camera.aspect - 0.47) * 22
+    if (this.phase === 'play') this.fit()
+    else if (this.phase === 'title' || this.phase === 'won' || (this.phase === 'over' && this.siege.over === 'won')) {
+      const beside = sideways && this.phase !== 'title' ? 3 : 0
+      const close = this.admiring ? 0.85 : 1
+      const back = (upright ? 12.5 + short : 11) * close
+      const sway = this.phase === 'title' ? Math.sin(this.time * 0.3) * 1.2 : 0
+      stage.look([beside + sway, 3, 7.5 + back], [beside, upright ? 1.7 - short * 0.2 : 1.3, 7.5])
+    } else {
+      // At the gate, to see who's laughing.
+      const { x, z } = this.layout.at(99)!
+      const beside = sideways ? 3.5 : 0
+      const back = upright ? 10 + short : 8.5
+      stage.look([x + beside, 4.5, z + back], [x + beside, upright ? 0.4 : 1, z])
+    }
+  }
+
+  render() {
+    const { stage } = this
+    this.art.draw(this.lineUp)
+    this.effects.draw(stage.camera)
+    this.outdoors.update(this.time, stage.from, stage.to)
+    stage.render()
+  }
+}

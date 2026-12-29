@@ -30,8 +30,8 @@ To let a player steer someone by holding, tapping or using the arrow keys, use `
 | `props.ts` | Things that aren't characters, one at a time or by the hundred |
 | `effects.ts` | Confetti, dust, splashes, sparks and comic-book bangs |
 | `actor.ts` | A character in a scene, with whatever it's holding or wearing |
-| `island.ts` | A round island with a sandy middle and trees behind, for fighting on |
-| `label.ts` | A number that floats over somebody's head, in a different shape for each side |
+| `island.ts` | A round island with a sandy middle, or a sandy path, and trees behind |
+| `label.ts` | A number that floats over somebody's head, in a different shape for each side: circles for skeletons, shields for friends |
 | `script.ts` | Scenes written as a story: do this, wait, then do that |
 | `skeletons.ts`, `looks.ts`, `badge.ts` | The skeletons' costumes, the player's choices of colour and face, and a number on a shield |
 

@@ -363,6 +363,51 @@ svg {
   translate: 0 3px;
 }
 
+/* A sum, its total in gold, and a note. Outlined, so it can be read on any picture. */
+.ui-sum {
+  width: max-content;
+  color: var(--paper);
+  font-size: 40px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+  -webkit-text-stroke: 10px var(--ink);
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+.ui-sum[hidden] {
+  display: none;
+}
+.ui-sum b {
+  display: inline-block;
+  color: var(--sun);
+  font-size: 1.4em;
+}
+.ui-sum p {
+  margin: 0;
+  font-size: 0.7em;
+}
+.ui-sum.long {
+  font-size: 28px;
+}
+.ui-sum.look b {
+  animation: ui-look 0.5s var(--spring) 2;
+}
+@keyframes ui-look {
+  50% {
+    scale: 1.35;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .ui-sum {
+    font-size: 32px;
+  }
+  .ui-sum.long {
+    font-size: 24px;
+  }
+}
+
 /* A word to read, with the letter that can change in gold. */
 .ui-word {
   display: flex;
@@ -665,6 +710,7 @@ svg {
 @media (prefers-reduced-motion: reduce) {
   .ui-stars .on,
   .ui-pill.up,
+  .ui-sum.look b,
   .ui-word .changed,
   .ui-word.made-up b {
     animation: none;

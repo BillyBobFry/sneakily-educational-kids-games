@@ -99,7 +99,7 @@ export class Effects {
   private nextSlash = 0
   private dummy = new THREE.Object3D()
   private pows: { sprite: THREE.Sprite; life: number; size: number }[]
-  private words: THREE.CanvasTexture[]
+  private words: Map<string, THREE.CanvasTexture>
   private nextPow = 0
 
   constructor(words: string[], props: Props) {
@@ -109,8 +109,11 @@ export class Effects {
       this.arrowMesh.castShadow = true
     }
     this.group.add(this.sprites.mesh)
-    this.words = words.map((word, i) =>
-      burstTexture(word, ['#ff9a5c', '#ffd84a', '#6fd0ff'][i % 3], ['#e8234f', '#f5760a', '#1f6fe0'][i % 3]),
+    this.words = new Map(
+      words.map((word, i) => [
+        word,
+        burstTexture(word, ['#ff9a5c', '#ffd84a', '#6fd0ff'][i % 3], ['#e8234f', '#f5760a', '#1f6fe0'][i % 3]),
+      ]),
     )
     this.pows = Array.from({ length: 6 }, () => {
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true }))
@@ -257,9 +260,11 @@ export class Effects {
     }
   }
 
-  pow(x: number, y: number, z: number, size: number) {
+  /** A comic-book word. Any of them, or one in particular. */
+  pow(x: number, y: number, z: number, size: number, word?: string) {
     const p = this.pows[this.nextPow++ % this.pows.length]
-    p.sprite.material.map = this.words[Math.floor(Math.random() * this.words.length)]
+    const all = [...this.words.values()]
+    p.sprite.material.map = this.words.get(word ?? '') ?? all[Math.floor(Math.random() * all.length)]
     p.sprite.material.needsUpdate = true
     p.sprite.position.set(x + (Math.random() - 0.5) * 0.6, y, z)
     p.life = 0.5

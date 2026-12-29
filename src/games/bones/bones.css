@@ -1,0 +1,34 @@
+/* Where things go in Stop the Bones. The controls themselves are in ui/. */
+.shell-world canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* Under how many there are to stop, and beside it when there's more width than height. */
+.bones-sum {
+  position: absolute;
+  top: calc(var(--top) + 72px);
+  /* In the middle of what's left beside the level. */
+  left: calc(50% + 48px);
+  translate: -50% 0;
+}
+
+/* Beside the archers on an upright phone, and on the right of a wide screen (UX-205). */
+.bones-call {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(22px, env(safe-area-inset-bottom));
+}
+.bones-call[hidden] {
+  display: none;
+}
+@media (orientation: landscape) {
+  .bones-sum {
+    top: calc(var(--top) + 4px);
+    left: calc(50% + 84px);
+    translate: none;
+    text-align: left;
+  }
+}

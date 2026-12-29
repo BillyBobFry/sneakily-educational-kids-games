@@ -34,6 +34,10 @@ const paths = {
     '<path d="M5 21v-9a7 7 0 0 1 14 0v9z" fill="currentColor"/><path d="M7.5 12h9M12 9v8" stroke="#2b2140" stroke-width="2.2" stroke-linecap="round"/>',
   crown:
     '<path d="M3 7.5 7.6 11 12 4.5l4.4 6.5L21 7.5 19.2 17H4.8z" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4.8 20.4h14.4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
+  /** Skeletons, for counting how many are still to come. */
+  skull:
+    '<path d="M12 2.500c-5.200 0-9 3.500-9 8.300 0 3 1.500 5 3.500 6.200v3.500c0 .6.400 1 1 1h9c.6 0 1-.4 1-1V17c2-1.200 3.500-3.200 3.500-6.200 0-4.800-3.800-8.300-9-8.300z" fill="currentColor"/><circle cx="8.300" cy="11.500" r="2.300" fill="#2b2140"/><circle cx="15.700" cy="11.500" r="2.300" fill="#2b2140"/><path d="M12 14.500v1.500M10 18.500v3M14 18.500v3" stroke="#2b2140" stroke-width="1.600" stroke-linecap="round"/>',
+  bow: '<path d="M7 3c9 1 13 5 14 14" fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round"/><path d="m7 3 14 14" stroke="currentColor" stroke-width="1.300"/><path d="M4 20 18 6M4 20l.5-4M4 20l4-.5M18.500 5.500l-4.500.8 3.700 3.700z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   close: '<path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>',
   newTab:
     '<path d="M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',

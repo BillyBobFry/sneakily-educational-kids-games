@@ -18,48 +18,13 @@
   display: none;
 }
 
-/* What the player has added up. Under the number to make, and beside it when there's more width than height. */
+/* What the player has added up. Under the king's health, and beside the number to make when there's more width than height. */
 .slash-sum {
   position: absolute;
   top: calc(var(--top) + 100px);
   left: 50%;
-  width: max-content;
   max-width: 94vw;
   translate: -50% 0;
-  transform-origin: top;
-  color: var(--paper);
-  font-size: 40px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  text-align: center;
-  -webkit-text-stroke: 10px var(--ink);
-  paint-order: stroke fill;
-  pointer-events: none;
-}
-.slash-sum[hidden] {
-  display: none;
-}
-.slash-sum b {
-  display: inline-block;
-  color: var(--sun);
-  font-size: 1.4em;
-}
-.slash-sum p {
-  margin: 0;
-  font-size: 0.7em;
-}
-.slash-sum.long {
-  font-size: 28px;
-}
-.slash-sum[data-verdict='over'] b,
-.slash-sum[data-verdict='short'] b {
-  animation: slash-look 0.5s var(--spring) 2;
-}
-@keyframes slash-look {
-  50% {
-    scale: 1.35;
-  }
 }
 @media (orientation: landscape) {
   .slash-sum {
@@ -67,18 +32,5 @@
     left: calc(50% + 84px);
     translate: none;
     text-align: left;
-  }
-}
-@media (orientation: landscape) and (max-height: 520px) {
-  .slash-sum {
-    font-size: 32px;
-  }
-  .slash-sum.long {
-    font-size: 24px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .slash-sum b {
-    animation: none !important;
   }
 }

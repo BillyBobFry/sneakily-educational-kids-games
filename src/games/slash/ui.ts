@@ -4,7 +4,7 @@ import { createShell } from '../../shell/shell'
 import { steerWith } from '../../shell/steer'
 import { createWardrobe, upTo } from '../../shell/wardrobe'
 import { dialogIsOpen } from '../../ui/dialog'
-import { progressBar } from '../../ui/display'
+import { progressBar, sumBoard } from '../../ui/display'
 import { el } from '../../ui/dom'
 import { icon } from '../../ui/icons'
 import { loadArt } from '../../world/art'
@@ -72,11 +72,9 @@ export async function startSlash(root: HTMLElement) {
   const health = progressBar(t.slash.health)
   health.element.classList.add('slash-health')
   // At the top, beside the number to make, because a thumb covers the bottom.
-  const adding = el('span')
-  const total = el('b')
-  const off = el('p')
-  const sum = el('div', { class: 'slash-sum', role: 'status', hidden: true }, el('div', {}, adding, ' ', total), off)
-  shell.world.append(canvas, hint, health.element, sum)
+  const sum = sumBoard()
+  sum.element.classList.add('slash-sum')
+  shell.world.append(canvas, hint, health.element, sum.element)
 
   // Behind the loading screen, in case this browser can't draw in 3D.
   const game: SlashGame = await shell.load(
@@ -92,13 +90,19 @@ export async function startSlash(root: HTMLElement) {
         goal: (target) => shell.setGoal(String(target), t.slash.goal(target)),
         health: (fraction) => health.set(fraction),
         sum(made) {
-          sum.hidden = !made
-          if (!made) return
-          sum.dataset.verdict = made.verdict
-          sum.classList.toggle('long', made.numbers.length > 3)
-          adding.textContent = made.numbers.length > 1 ? t.slash.sum(made.numbers) : ''
-          total.textContent = String(made.total)
-          off.textContent = made.verdict === 'over' || made.verdict === 'short' ? t.slash[made.verdict](made.off) : ''
+          if (!made) {
+            sum.set(null)
+            return
+          }
+          const { numbers, verdict, off } = made
+          const missed = verdict === 'over' || verdict === 'short'
+          sum.set({
+            sum: numbers.length > 1 ? t.slash.sum(numbers) : '',
+            total: String(made.total),
+            note: missed ? t.slash[verdict](off) : '',
+            long: numbers.length > 3,
+            look: missed,
+          })
         },
         over(ending) {
           const lines = t.slash.won

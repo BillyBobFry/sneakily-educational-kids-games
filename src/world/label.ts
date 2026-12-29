@@ -2,11 +2,39 @@ import * as THREE from 'three'
 import { drawBadge } from './badge'
 
 /** Whose number it is. They differ in shape as well as colour (UX-36). */
-export type Kind = 'foe' | 'chosen' | 'boss'
+export type Kind = 'foe' | 'chosen' | 'boss' | 'friend' | 'picked'
 /** The most numbers to keep drawings of. */
 const KEPT = 90
 
 const made = new Map<string, THREE.CanvasTexture>()
+
+/** A pointed shield, for somebody on the player's side. Gold while they're picked. */
+function drawShield(canvas: HTMLCanvasElement, words: string, picked: boolean) {
+  canvas.width = canvas.height = 256
+  const g = canvas.getContext('2d')!
+  g.beginPath()
+  g.moveTo(34, 34)
+  g.lineTo(222, 34)
+  g.lineTo(222, 126)
+  g.quadraticCurveTo(216, 198, 128, 236)
+  g.quadraticCurveTo(40, 198, 34, 126)
+  g.closePath()
+  g.lineJoin = 'round'
+  g.lineWidth = 34
+  g.strokeStyle = '#2b2140'
+  g.stroke()
+  g.lineWidth = 14
+  g.strokeStyle = '#2f7de1'
+  g.stroke()
+  g.fillStyle = picked ? '#ffd23f' : '#ffffff'
+  g.fill()
+  const size = words.length > 1 ? 138 : 164
+  g.font = `800 ${size}px "Baloo 2", sans-serif`
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillStyle = '#2b2140'
+  g.fillText(words, 128, 120 + size * 0.07, 170)
+}
 
 function draw(kind: Kind, words: string) {
   const key = `${kind} ${words}`
@@ -19,6 +47,7 @@ function draw(kind: Kind, words: string) {
   }
   const canvas = document.createElement('canvas')
   if (kind === 'boss') drawBadge(canvas, words)
+  else if (kind === 'friend' || kind === 'picked') drawShield(canvas, words, kind === 'picked')
   else {
     canvas.width = canvas.height = 256
     const g = canvas.getContext('2d')!
@@ -63,7 +92,7 @@ export class Label {
     private size: number,
   ) {
     this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true, toneMapped: false }))
-    this.sprite.renderOrder = { boss: 7, chosen: 7, foe: 6 }[kind]
+    this.sprite.renderOrder = { boss: 7, chosen: 7, picked: 8, foe: 6, friend: 5 }[kind]
   }
 
   /** `swell` makes it bounce when it changes. */

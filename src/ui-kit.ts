@@ -5,7 +5,17 @@ import './ui/kit.css'
 import './ui-kit.css'
 import { bigButton, letterButton, pillButton, roundButton, setSwatch, textButton, tileButton } from './ui/buttons'
 import { createDialog } from './ui/dialog'
-import { banner, goalBadge, pictureCard, progressBar, starRow, thought, wordmark, wordTiles } from './ui/display'
+import {
+  banner,
+  goalBadge,
+  pictureCard,
+  progressBar,
+  starRow,
+  sumBoard,
+  thought,
+  wordmark,
+  wordTiles,
+} from './ui/display'
 import { el, type Child } from './ui/dom'
 import { checkField, newTabLink, selectField } from './ui/fields'
 import { icon, iconNames, type IconName } from './ui/icons'
@@ -57,6 +67,8 @@ waiting.disabled = true
 
 const goal = goalBadge('castle')
 goal.set('12', 'The castle needs 12')
+const sum = sumBoard()
+sum.set({ sum: '7 − 5 =', total: '2', note: '2 left!' })
 const bar = progressBar('Loading')
 bar.set(0.6)
 
@@ -147,6 +159,7 @@ document
       'sky',
       wordmark('Knight Bridge'),
       banner('You did it!'),
+      sum.element,
     ),
     section(
       'Picture card',

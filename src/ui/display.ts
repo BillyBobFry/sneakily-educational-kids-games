@@ -59,6 +59,38 @@ export function wordTiles() {
   }
 }
 
+/** What a sum board says: a sum, its total, and a note under it, such as `7 − 5 =`, `2` and `2 left!`. */
+export interface SumWords {
+  sum: string
+  total: string
+  note?: string
+  /** For a sum with a lot of numbers in it. */
+  long?: boolean
+  /** Makes the total bounce, because the note is about it. */
+  look?: boolean
+}
+
+/** What a player has just worked out, on top of a game. Near the top, because a thumb covers the bottom. */
+export function sumBoard() {
+  const sum = el('span')
+  const total = el('b')
+  const note = el('p')
+  const element = el('div', { class: 'ui-sum', role: 'status', hidden: true }, el('div', {}, sum, ' ', total), note)
+  return {
+    element,
+    /** Null puts it away. */
+    set(words: SumWords | null) {
+      element.hidden = !words
+      if (!words) return
+      element.classList.toggle('long', !!words.long)
+      element.classList.toggle('look', !!words.look)
+      sum.textContent = words.sum
+      total.textContent = words.total
+      note.textContent = words.note ?? ''
+    },
+  }
+}
+
 /** A thought bubble with a picture of what somebody needs. */
 export function thought() {
   const image = el('img', { alt: '', width: '256', height: '256', draggable: 'false' })
