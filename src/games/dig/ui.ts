@@ -1,7 +1,7 @@
-import { hush, unlockAudio } from '../../audio'
+import { hush } from '../../audio'
 import { words } from '../../settings'
 import { createShell } from '../../shell/shell'
-import { dialogIsOpen } from '../../ui/dialog'
+import { steerWith } from '../../shell/steer'
 import { el } from '../../ui/dom'
 import { icon } from '../../ui/icons'
 import './dig.css'
@@ -27,7 +27,7 @@ export async function startDig(root: HTMLElement) {
     retry: () => game.next(),
   })
   const canvas = el('canvas')
-  const hint = el('div', { class: 'dig-hint', hidden: true }, icon('hand'))
+  const hint = el('div', { class: 'shell-pull', hidden: true }, icon('hand'))
   shell.world.append(canvas, hint)
 
   const showBones = () => {
@@ -50,65 +50,10 @@ export async function startDig(root: HTMLElement) {
       }),
   )
 
-  // ---- Finger or mouse: the dog digs towards it ----
-
-  const at = (e: PointerEvent) => {
-    const box = canvas.getBoundingClientRect()
-    return { x: e.clientX - box.left, y: e.clientY - box.top }
-  }
-  let finger: number | null = null
-  canvas.addEventListener('pointerdown', (e) => {
-    unlockAudio()
-    if (game.phase !== 'dig') return
-    e.preventDefault()
-    finger = e.pointerId
-    canvas.setPointerCapture(finger)
-    game.point(at(e))
-  })
-  canvas.addEventListener('pointermove', (e) => {
-    if (e.pointerId === finger) game.point(at(e))
-  })
-  for (const end of ['pointerup', 'pointercancel'] as const) {
-    canvas.addEventListener(end, (e) => {
-      if (e.pointerId !== finger) return
-      finger = null
-      game.point(null)
-    })
-  }
-
-  // ---- Keyboard: arrows, or W, A, S and D ----
-
-  const ways: Record<string, [number, number]> = {
-    arrowleft: [-1, 0],
-    a: [-1, 0],
-    arrowright: [1, 0],
-    d: [1, 0],
-    arrowup: [0, -1],
-    w: [0, -1],
-    arrowdown: [0, 1],
-    s: [0, 1],
-  }
-  const held = new Set<string>()
-  const steer = () => {
-    const all = [...held].map((key) => ways[key])
-    game.steer(
-      all.reduce((sum, [x]) => sum + x, 0),
-      all.reduce((sum, [, y]) => sum + y, 0),
-    )
-  }
-  addEventListener('keydown', (e) => {
-    const key = e.key.toLowerCase()
-    if (!(key in ways) || dialogIsOpen() || game.phase !== 'dig' || e.ctrlKey || e.metaKey || e.altKey) return
-    e.preventDefault()
-    held.add(key)
-    steer()
-  })
-  addEventListener('keyup', (e) => {
-    if (held.delete(e.key.toLowerCase())) steer()
-  })
-  addEventListener('blur', () => {
-    held.clear()
-    steer()
+  steerWith(canvas, {
+    active: () => game.phase === 'dig',
+    point: (at) => game.point(at),
+    steer: (x, y) => game.steer(x, y),
   })
 
   // ---- The loop ----

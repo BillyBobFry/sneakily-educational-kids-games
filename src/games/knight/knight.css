@@ -1,0 +1,15 @@
+/* Where things go in Number Knight. The controls themselves are in ui/. */
+.shell-world canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* On the ground in front of the knight, clear of the number over his head. */
+.shell-pull {
+  top: 78%;
+  /* From side to side, so that it doesn't point anyone out. */
+  --pull-from: -22vw;
+  --pull-to: 22vw, 0;
+}

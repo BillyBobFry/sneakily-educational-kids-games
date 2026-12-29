@@ -17,6 +17,8 @@ What a game should be like is in the [product specification](product-spec.md) an
 
 `npm run lint` checks these rules. When two games need the same thing, move it to `src/world/`, `src/shell/` or `src/ui/`. Don't copy it, and don't import it from the other game.
 
+To let a player steer someone by holding, tapping or using the arrow keys, use `steerWith` from `src/shell/steer.ts`.
+
 ## What's in `src/world/`
 
 | File | What it does |

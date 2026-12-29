@@ -13,6 +13,9 @@ export class Stage {
   private wantFrom = new THREE.Vector3()
   private wantTo = new THREE.Vector3()
   private point = new THREE.Vector3()
+  private pointer = new THREE.Vector2()
+  private ray = new THREE.Raycaster()
+  private level = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
   private shaking = 0
   private time = 0
   private calm = matchMedia('(prefers-reduced-motion: reduce)')
@@ -82,6 +85,15 @@ export class Stage {
     this.point.set(x, y, z).project(this.camera)
     const { clientWidth, clientHeight } = this.canvas
     return { x: ((this.point.x + 1) / 2) * clientWidth, y: ((1 - this.point.y) / 2) * clientHeight }
+  }
+
+  /** The place on level ground under a spot on the page, or null if that's the sky. */
+  onGround(x: number, y: number) {
+    const { clientWidth, clientHeight } = this.canvas
+    this.pointer.set((x / clientWidth) * 2 - 1, 1 - (y / clientHeight) * 2)
+    this.ray.setFromCamera(this.pointer, this.camera)
+    const hit = this.ray.ray.intersectPlane(this.level, this.point)
+    return hit && { x: hit.x, z: hit.z }
   }
 
   /** A picture of one thing on white, to show on the page. */
