@@ -4,7 +4,7 @@ import { getLocale } from '../../locale'
 import { progress, resetProgress, save } from '../../progress'
 import { BridgeGame, type Phase, type Result } from './game'
 import { colours, owned, skins } from './gear'
-import { loadPack, type PackId } from './art/pack'
+import { loadPack, type Pack, type PackId } from './art/pack'
 
 const icon = (path: string, extra = '') =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" ${extra}>${path}</svg>`
@@ -34,7 +34,7 @@ export async function startBridge(root: HTMLElement) {
 
   root.innerHTML = `
     <canvas></canvas>
-    <div class="loading" role="progressbar" aria-label="${t.bridge.loading}"><i>${icons.colour}</i><div><b></b></div></div>
+    <div class="loading" role="progressbar" aria-label="${t.bridge.loading}"><i>${icons.colour}</i><div><b></b></div><button class="round" aria-label="${t.bridge.retry}" hidden>${icons.retry}</button></div>
     <div class="count" hidden><span></span></div>
     <div class="hint" hidden>${icons.hand}</div>
     <header>
@@ -115,11 +115,21 @@ export async function startBridge(root: HTMLElement) {
 
   const curtain = $('.loading')
   const loading = (fraction: number | null) => {
-    curtain.classList.toggle('done', fraction === null)
+    curtain.classList.toggle('gone', fraction === null)
     curtain.querySelector('b')!.style.width = `${(fraction ?? 1) * 100}%`
   }
   const wanted: PackId = new URLSearchParams(location.search).get('art') === 'kaykit' ? 'kaykit' : 'original'
-  const pack = await loadPack(wanted, loading)
+  // If the connection drops, wait for a tap and then try again.
+  const load = (): Promise<Pack> =>
+    loadPack(wanted, loading).catch(async (error) => {
+      console.error(error)
+      const again = curtain.querySelector('button')!
+      again.hidden = false
+      await new Promise((resolve) => again.addEventListener('click', resolve, { once: true }))
+      again.hidden = true
+      return load()
+    })
+  const pack = await load()
   game.usePack(pack)
   // Building everything for the first frame takes a moment, so do it behind the loading screen.
   game.render()

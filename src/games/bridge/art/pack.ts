@@ -106,9 +106,14 @@ export class Pack {
 }
 
 const fetchModel = async (url: string): Promise<GLTF> => {
-  const response = await fetch(url)
+  // Some hosts only serve common kinds of file, so a build can wrap models up as text.
+  const wrapped = import.meta.env.VITE_MODELS === 'text'
+  const response = await fetch(wrapped ? `${url}.json` : url)
   if (!response.ok) throw new Error(`Couldn't load ${url}`)
-  return new GLTFLoader().parseAsync(await response.arrayBuffer(), '')
+  const model = wrapped
+    ? Uint8Array.from(atob((await response.json()).model), (c) => c.charCodeAt(0)).buffer
+    : await response.arrayBuffer()
+  return new GLTFLoader().parseAsync(model, '')
 }
 
 /**

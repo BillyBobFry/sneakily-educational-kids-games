@@ -177,9 +177,10 @@ export function addComparison(root: HTMLElement, game: BridgeGame, first: Pack, 
       renderer.getSize(size)
       const aspect = size.x / size.y
       room.camera.aspect = aspect
-      // Leave space for the buttons underneath on tall screens.
-      room.camera.fov = aspect < 1 ? 40 : 34
-      room.camera.setViewOffset(size.x, size.y, 0, aspect < 1 ? size.y * 0.055 : size.y * 0.09, size.x, size.y)
+      // Leave space for the buttons, which are underneath on tall screens and beside on wide ones.
+      const wide = aspect > 1.1
+      room.camera.fov = wide ? 26 : 40
+      room.camera.setViewOffset(size.x, size.y, wide ? size.x * 0.21 : 0, wide ? 0 : size.y * 0.055, size.x, size.y)
       room.camera.updateProjectionMatrix()
       room.render(renderer, dt, environment)
       return true

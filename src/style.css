@@ -239,14 +239,18 @@ dialog button { min-height: 50px; border-radius: 25px; }
 .quiet { margin-bottom: 10px; background: #efeaf8; }
 .done { background: var(--sun); font-weight: 800; font-size: 20px; }
 
+/* Wide screens: the name goes on the left and the buttons on the right, so the knights can be seen */
+@media (min-aspect-ratio: 11/10) {
+  .title-screen { flex-direction: row; align-items: center; padding: 60px max(4vw, 28px) 4vh; }
+  h1 { font-size: clamp(56px, 8.8vw, 140px); }
+}
+
 /* Phones held sideways */
 @media (orientation: landscape) and (max-height: 520px) {
-  .title-screen { padding: 24px 20px 18px; }
-  h1 { font-size: 64px; }
-  h1 span { display: inline; }
+  .title-screen { padding: 50px max(28px, env(safe-area-inset-right)) 10px max(28px, env(safe-area-inset-left)); }
+  h1 { font-size: 72px; -webkit-text-stroke-width: 11px; }
   .big { width: 84px; height: 84px; padding: 20px; }
   .count { font-size: 48px; }
-  .actions { position: absolute; right: max(28px, env(safe-area-inset-right)); bottom: 24px; }
   .wardrobe { display: grid; grid-template-columns: repeat(2, auto); }
   .result { inset: 60px 0 0 54%; justify-content: center; padding: 0 16px 10px; }
   .result h2 { font-size: 44px; }
@@ -272,9 +276,9 @@ dialog button { min-height: 50px; border-radius: 25px; }
   background: radial-gradient(#a9e4ff, #4fa9ee);
   transition: opacity 0.35s;
 }
-.loading.done { opacity: 0; pointer-events: none; }
+.loading.gone { opacity: 0; pointer-events: none; }
 .loading i { width: 92px; --pick: #e63950; animation: sway 1s ease-in-out infinite alternate; }
-.loading.done i { animation: none; }
+.loading.gone i { animation: none; }
 .loading div { width: 220px; height: 26px; padding: 4px; border: 4px solid var(--ink); border-radius: 15px; background: #fff; }
 .loading b { display: block; width: 0; height: 100%; border-radius: 8px; background: linear-gradient(#ffe066, #ffa81f); transition: width 0.2s; }
 @keyframes sway { from { rotate: -9deg; } to { rotate: 9deg; } }

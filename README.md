@@ -46,6 +46,8 @@ python art/blender/knight.py     # also goblin.py, ogre.py and world.py
 DRAFT=1 python art/blender/knight.py     # rougher pictures, but much faster
 ```
 
+Afterwards, run `node art/slim.mjs` to make the models smaller to download.
+
 For the free set, download the KayKit Adventurers, Skeletons, Medieval Hexagon and Dungeon Remastered packs into one folder:
 
 ```sh

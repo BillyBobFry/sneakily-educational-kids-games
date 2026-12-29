@@ -33,7 +33,12 @@
 .chips button { flex: 1 1 auto; min-height: 44px; padding: 2px 3px 0; border: 3px solid var(--ink); border-radius: 22px; background: #fff; font-size: 15px; white-space: nowrap; }
 .chips button[aria-pressed='true'] { background: var(--ink); color: #fff; }
 .chips.gear button { background: var(--sun); }
-@media (orientation: landscape) and (max-height: 520px) {
-  .compare .closer { right: auto; left: max(20px, env(safe-area-inset-left)); bottom: 24px; }
+@media (min-aspect-ratio: 11/10) {
+  .compare .closer { right: auto; left: max(28px, 4vw); bottom: 24px; width: auto; padding: 2px 18px 0; }
+  .showroom { justify-content: center; align-items: flex-end; padding-right: max(3vw, 20px); gap: 10px; }
+  .showroom .top, .controls { width: min(42vw, 460px); }
+  .chips { flex-wrap: wrap; }
+}
+@media (min-aspect-ratio: 11/10) and (max-height: 520px) {
   .showroom p { display: none; }
 }
