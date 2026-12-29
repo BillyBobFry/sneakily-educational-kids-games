@@ -1,5 +1,5 @@
 import { seeded, type Random } from '../../random'
-import { beats, lineUps, makePlan, Siege, type Level, type Plan } from './siege'
+import { lineUps, makePlan, Siege, type Level, type Round } from './siege'
 
 /** Pretend players, who play whole rounds in pretend real time. Only the tests use this. */
 
@@ -26,7 +26,7 @@ const anybody = (siege: Siege, random: Random) => {
   return ways[Math.floor(random() * ways.length)]
 }
 const right = (gang: number[], siege: Siege, random: Random) => {
-  const ways = lineUps(siege.archers, siege.posts.length).filter((way) => beats(way, gang))
+  const ways = lineUps(siege.archers, siege.posts.length).filter((way) => siege.wins(way, gang))
   return ways[Math.floor(random() * ways.length)]
 }
 /** Gets it right this often, and otherwise puts anybody anywhere. */
@@ -35,6 +35,15 @@ const mostly =
   (gang, siege, random) =>
     (random() < often ? right : (_: number[], ...rest: [Siege, Random]) => anybody(...rest))(gang, siege, random)
 
+/** Always has somebody gold, with anybody else. */
+const shiny: Player['choose'] = (_, siege, random) => {
+  const ways = lineUps(siege.archers, siege.posts.length)
+  const gold = ways.filter((way) => way.some((n) => siege.power.has(n)))
+  const some = gold.length ? gold : ways
+  // Whoever was just there never wins twice, so they've learnt to change somebody.
+  const fresh = some.filter((way) => way.some((n) => !siege.posts.includes(n)))
+  return fresh[Math.floor(random() * fresh.length)]
+}
 const biggest: Player['choose'] = (_, siege) => siege.archers.slice(-siege.posts.length).toReversed()
 
 export const players = {
@@ -42,6 +51,7 @@ export const players = {
   careful: { think: 8, move: 3, choose: mostly(0.87), dawdles: true },
   learning: { think: 4, move: 2, choose: mostly(0.7) },
   random: { think: 0.5, move: 0.5, choose: (_, siege, random) => anybody(siege, random) },
+  shiny: { think: 0.5, move: 0.5, choose: shiny },
   biggest: { think: 0.5, move: 0.5, choose: biggest, strengthen: (offers) => Math.max(...offers) },
   lazy: { think: 2, move: 1, choose: mostly(1), lazy: true },
   guesser: {
@@ -133,7 +143,7 @@ export function playRound(level: Level, player: Player, random: Random, plan = m
 
 /** Making a round takes longer than playing one, so everybody plays the same ones. */
 const POOL = 60
-const pools = new Map<Level, Plan[]>()
+const pools = new Map<Level, Round[]>()
 const pool = (level: Level) => {
   const made = pools.get(level) ?? Array.from({ length: POOL }, (_, i) => makePlan(level, seeded(i * 31 + 7)))
   pools.set(level, made)

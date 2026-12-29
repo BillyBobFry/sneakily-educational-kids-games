@@ -3,7 +3,7 @@ import { words } from '../../settings'
 import { createShell } from '../../shell/shell'
 import { steerWith } from '../../shell/steer'
 import { createWardrobe, upTo } from '../../shell/wardrobe'
-import { bigButton, setIconButton } from '../../ui/buttons'
+import { bigButton, hearEveryTap, setIconButton } from '../../ui/buttons'
 import { dialogIsOpen } from '../../ui/dialog'
 import { pointer, sumBoard, sumPicture } from '../../ui/display'
 import { el } from '../../ui/dom'
@@ -70,6 +70,7 @@ export async function startBones(root: HTMLElement) {
   const lesson = sumPicture()
   const sum = sumBoard()
   const call = bigButton({ id: 'call', icon: 'play', label: t.bones.go, onPress: () => game.call() })
+  hearEveryTap(call)
   const corner = el('div', { class: 'bones-call', hidden: true }, call)
   sum.element.classList.add('bones-sum')
   lesson.element.classList.add('bones-sum')
@@ -99,7 +100,7 @@ export async function startBones(root: HTMLElement) {
           if (!news) sum.set(null)
           else if (news.kind === 'start') sum.set({ sum: '', total: '', note: t.bones.say.start })
           else if (news.kind === 'power') sum.set({ sum: t.bones.power, total: '' })
-          else if (news.kind === 'plus') sum.set({ sum: t.bones.plus(news.n), total: String(news.total), look: true })
+          else if (news.kind === 'arrows') sum.set({ sum: t.bones.arrows[news.power - 1], total: '' })
           else if (news.kind === 'big') sum.set({ sum: '', total: '', note: t.bones.big(news.archer) })
           else {
             const { from, off, left, kind } = news

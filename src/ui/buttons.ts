@@ -26,6 +26,34 @@ export function setIconButton(button: HTMLButtonElement, name: IconName, label: 
   button.setAttribute('aria-label', label)
 }
 
+/**
+ * Makes sure a button hears every tap, for one that's pressed in the middle of dragging things about.
+ * Chrome throws away a tap that comes within a quarter of a second of a drag: the finger goes down and up, but there's no click.
+ */
+export function hearEveryTap(button: HTMLButtonElement) {
+  let missing = 0
+  let made = -Infinity
+  button.addEventListener('pointerup', (e) => {
+    const { left, right, top, bottom } = button.getBoundingClientRect()
+    const inside = e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom
+    if (e.pointerType !== 'touch' || !inside) return
+    clearTimeout(missing)
+    missing = window.setTimeout(() => {
+      made = performance.now()
+      button.click()
+    }, 80)
+  })
+  button.addEventListener(
+    'click',
+    (e) => {
+      clearTimeout(missing)
+      // The real one turned up late, so it's been heard already.
+      if (e.isTrusted && performance.now() - made < 400) e.stopImmediatePropagation()
+    },
+    true,
+  )
+}
+
 /** Colours a `colour` or `face` icon to show the current choice. */
 export function setSwatch(element: HTMLElement, colour: string) {
   element.style.setProperty('--swatch', colour)

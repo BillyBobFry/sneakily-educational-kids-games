@@ -79,6 +79,13 @@ function slashTexture() {
 
 type Spot = { x: number; y: number; z: number }
 
+/** Where an arrow is, from 0 to 1 of the way there. */
+const flight = ({ from, to }: { from: Spot; to: Spot }, t: number): Spot => ({
+  x: from.x + (to.x - from.x) * t,
+  y: from.y + (to.y - from.y) * t + Math.sin(t * Math.PI) * 2.4,
+  z: from.z + (to.z - from.z) * t,
+})
+
 /** Confetti, dust, splashes, sword slashes, arrows and POWs. */
 export class Effects {
   readonly group = new THREE.Group()
@@ -89,7 +96,7 @@ export class Effects {
     CAPACITY,
   )
   private sprites = new Sprites()
-  private arrows: { from: Spot; to: Spot; time: number; onHit: () => void }[] = []
+  private arrows: { from: Spot; to: Spot; time: number; onHit: () => void; size: number; fire: boolean }[] = []
   /** Only in games that load arrows. */
   private arrowMesh?: THREE.InstancedMesh
   private slashes = Array.from({ length: 5 }, () => {
@@ -201,8 +208,29 @@ export class Effects {
     s.size = size
   }
 
-  shoot(from: Spot, to: Spot, onHit: () => void) {
-    this.arrows.push({ from, to, time: 0, onHit })
+  /** `fire` leaves a trail of flames behind it. */
+  shoot(from: Spot, to: Spot, onHit: () => void, { size = 1, fire = false } = {}) {
+    this.arrows.push({ from, to, time: 0, onHit, size, fire })
+  }
+
+  /** A fireball with a ring that rushes outwards. `size` is how far it reaches. */
+  explode(x: number, y: number, z: number, size: number) {
+    this.sprites.add(RING, x, y, z, '#ffffff', { from: 0.4, to: size * 2.2, life: 0.4 })
+    this.sprites.add(RING, x, y, z, '#ffd23f', { from: 0.2, to: size * 1.6, life: 0.55 })
+    this.sprites.add(SPARK, x, y, z, '#fff7d6', { from: size, to: size * 1.8, life: 0.22 })
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2
+      const out = (1 + Math.random() * 2.2) * size
+      this.sprites.add(PUFF, x, y, z, ['#ffd23f', '#ff9a3c', '#ff5a2a', '#fff1c4'][i % 4], {
+        vx: Math.cos(a) * out,
+        vy: Math.abs(Math.sin(a)) * out * 0.8 + 1,
+        vz: Math.sin(a) * out * 0.6,
+        drag: 3,
+        life: 0.45 + Math.random() * 0.45,
+        from: 0.3 * size,
+        to: 0.08 * size,
+      })
+    }
   }
 
   splash(x: number, z: number, y = -3) {
@@ -299,6 +327,14 @@ export class Effects {
     }
     for (const a of this.arrows) {
       a.time += dt / 0.4
+      // Not at the very end, where it would hide a number.
+      if (a.fire && a.time < 0.75) {
+        const { x, y, z } = flight(a, Math.min(1, a.time))
+        this.drift({ x, y, z }, { x: 0, y: 0.6, z: 0 }, a.time % 0.2 < 0.1 ? '#ffd23f' : '#ff7a2a', {
+          size: 0.4 * a.size,
+          life: 0.35,
+        })
+      }
       if (a.time >= 1) a.onHit()
     }
     this.arrows = this.arrows.filter((a) => a.time < 1)
@@ -341,17 +377,12 @@ export class Effects {
   private drawArrows() {
     const { arrowMesh, dummy } = this
     if (!arrowMesh) return
-    dummy.scale.setScalar(1)
     arrowMesh.count = Math.min(30, this.arrows.length)
-    this.arrows.slice(0, 30).forEach(({ from, to, time }, i) => {
-      const at = (t: number) =>
-        [
-          from.x + (to.x - from.x) * t,
-          from.y + (to.y - from.y) * t + Math.sin(t * Math.PI) * 2.4,
-          from.z + (to.z - from.z) * t,
-        ] as const
-      dummy.position.set(...at(time))
-      dummy.lookAt(...at(time + 0.05))
+    this.arrows.slice(0, 30).forEach((arrow, i) => {
+      const [here, ahead] = [flight(arrow, arrow.time), flight(arrow, arrow.time + 0.05)]
+      dummy.scale.setScalar(arrow.size)
+      dummy.position.set(here.x, here.y, here.z)
+      dummy.lookAt(ahead.x, ahead.y, ahead.z)
       dummy.updateMatrix()
       arrowMesh.setMatrixAt(i, dummy.matrix)
     })

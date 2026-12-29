@@ -13,6 +13,7 @@ The screens around a game are in `src/shell/`, which is built from the kit. [Bui
 | Control | Use it for |
 | --- | --- |
 | `bigButton` | The one thing to do next. At most one on a screen (UX-12). |
+| `hearEveryTap` | Not a control, but added to a button that’s pressed in the middle of dragging things. Chrome loses a tap that comes straight after a drag, and this catches it. |
 | `roundButton` | Everything else a child can press |
 | `pillButton` | A short fact that can sometimes be pressed, such as the level |
 | `tileButton` | One of a grid of choices, open or locked |

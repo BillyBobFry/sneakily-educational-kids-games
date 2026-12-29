@@ -5,20 +5,23 @@ import type { Random } from '../../random'
  * No graphics in here, so whole rounds can be played by pretend players. See players.ts.
  */
 
+/**
+ * `one` is a crowd who all have the same number. `both` is two different numbers, so either will do for a boom.
+ * A `horde` is led by somebody who can be beaten, with a giant and others who never could be. Only a boom gets rid of them.
+ * The `king` comes last, on his own.
+ */
+export type Gang = 'one' | 'both' | 'horde' | 'king'
+
 export interface Level {
   /** How many places there are for archers. Nobody is hit more times than this. */
   posts: 2 | 3
   /** How many archers there are to choose from. */
   archers: number
-  /** The smallest and biggest numbers on a skeleton. */
+  /** The smallest and biggest numbers on a skeleton that has to be beaten. */
   from: number
   to: number
-  /** The biggest in the first wave. They only get bigger than this because an archer got stronger. */
-  first: number
-  /** How many different numbers are in each gang, for each wave. The very last one is the king. */
-  waves: number[][]
-  /** How many skeletons there are of each, when a gang has only one number. They come in crowds as archers get stronger. */
-  crowds: number[]
+  /** The gangs in each wave. An archer gets stronger after every wave but the last. */
+  waves: Gang[][]
   /** How far they walk in a second. */
   speed: number
 }
@@ -29,42 +32,36 @@ export const LEVELS: Level[] = [
     posts: 2,
     archers: 3,
     from: 3,
-    to: 14,
-    first: 10,
+    to: 10,
     waves: [
-      [1, 1],
-      [1, 1],
-      [1, 1, 1],
+      ['one', 'one'],
+      ['horde', 'one'],
+      ['horde', 'horde', 'king'],
     ],
-    crowds: [1, 2, 3],
     speed: 1.8,
   },
   {
     posts: 2,
     archers: 4,
     from: 4,
-    to: 16,
-    first: 10,
+    to: 10,
     waves: [
-      [1, 1],
-      [1, 1, 1],
-      [1, 1, 1],
+      ['one', 'one'],
+      ['horde', 'one', 'horde'],
+      ['horde', 'one', 'king'],
     ],
-    crowds: [1, 2, 3],
     speed: 1.9,
   },
   {
     posts: 2,
     archers: 4,
     from: 3,
-    to: 18,
-    first: 10,
+    to: 10,
     waves: [
-      [1, 2],
-      [2, 1, 2],
-      [2, 2, 1],
+      ['one', 'one'],
+      ['horde', 'both', 'horde'],
+      ['horde', 'one', 'king'],
     ],
-    crowds: [1, 2, 3],
     speed: 1.9,
   },
   {
@@ -72,13 +69,11 @@ export const LEVELS: Level[] = [
     archers: 4,
     from: 8,
     to: 20,
-    first: 15,
     waves: [
-      [1, 1],
-      [2, 1, 2],
-      [2, 2, 1],
+      ['one', 'one'],
+      ['horde', 'both', 'horde'],
+      ['horde', 'one', 'king'],
     ],
-    crowds: [1, 2, 3],
     speed: 1.9,
   },
   {
@@ -86,16 +81,18 @@ export const LEVELS: Level[] = [
     archers: 4,
     from: 5,
     to: 20,
-    first: 20,
     waves: [
-      [1, 1],
-      [2, 1, 2],
-      [2, 2, 1],
+      ['one', 'one'],
+      ['horde', 'both', 'horde'],
+      ['horde', 'one', 'king'],
     ],
-    crowds: [1, 2, 3],
     speed: 2.1,
   },
 ]
+/** How many skeletons there are in each kind of gang, for each wave. */
+const SIZES: Record<Gang, number[]> = { one: [1, 2, 3], both: [2, 2, 2], horde: [3, 3, 4], king: [1, 1, 1] }
+/** Far too big for anybody to beat with a sum, for each wave. */
+const GIANTS = [[30], [30, 40, 50], [100]]
 export const levelAt = (level: number) => LEVELS[Math.min(level, LEVELS.length - 1)]
 
 /** One arrow. If it's bigger than what's left, it bounces off and does nothing. */
@@ -104,8 +101,26 @@ export const hit = (left: number, archer: number) => (archer > left ? left : lef
 /** What's left of somebody after passing these archers, in order. */
 export const after = (n: number, archers: readonly number[]) => archers.reduce(hit, n)
 
-/** Whether these archers beat a whole gang. */
-export const beats = (archers: readonly number[], gang: readonly number[]) => gang.every((n) => after(n, archers) === 0)
+/** How many times each archer has been made stronger. 1 is boom arrows, and 2 is mega ones. */
+export type Power = ReadonlyMap<number, number>
+const NOBODY: Power = new Map()
+
+/** How big a boom there is when these archers beat somebody: 0 for none, 1 for their gang, 2 for the next one as well. */
+export function boom(n: number, archers: readonly number[], power: Power) {
+  let left = n
+  let size = 0
+  for (const archer of archers) {
+    const now = hit(left, archer)
+    if (now !== left) size = Math.max(size, power.get(archer) ?? 0)
+    left = now
+    if (left === 0) return size
+  }
+  return 0
+}
+
+/** Whether these archers beat a whole gang: everybody in it, or anybody at all if that makes a boom. */
+export const beats = (archers: readonly number[], gang: readonly number[], power = NOBODY) =>
+  gang.every((n) => after(n, archers) === 0) || gang.some((n) => boom(n, archers, power) > 0)
 
 /** Every way to fill the places. */
 export function lineUps(archers: readonly number[], posts: number): number[][] {
@@ -119,15 +134,14 @@ export function lineUps(archers: readonly number[], posts: number): number[][] {
 }
 
 export interface Plan {
-  /** The archers for this wave, smallest first. No two are the same. */
-  archers: number[]
   /** The gangs in this wave, in the order they march. */
   gangs: number[][]
-  /**
-   * What comes after it, for each archer that could be made twice as strong. Nobody can choose badly,
-   * because the next skeletons are made for whoever was chosen. Empty after the last wave.
-   */
+  /** What comes after it, for each archer who could be made stronger. Empty after the last wave. */
   next: Map<number, Plan>
+}
+export interface Round extends Plan {
+  /** The archers for this whole round, smallest first. No two are the same. */
+  archers: number[]
 }
 
 const whole = (random: Random, from: number, to: number) => from + Math.floor(random() * (to - from + 1))
@@ -135,110 +149,109 @@ const pick = <T>(random: Random, list: readonly T[]) => list[Math.floor(random()
 
 /** The most ways of filling the places that can beat a gang, or it's too easy to do by luck. */
 const LUCKY = 1 / 3
-/** How much stronger an archer gets. */
-export const TWICE = 2
-/** Swaps one archer for the same one, only stronger. */
-const stronger = (archers: readonly number[], chosen: number) => archers.map((n) => (n === chosen ? n * TWICE : n))
-const inOrder = (archers: readonly number[]) => archers.toSorted((a, b) => a - b)
+export const stronger = (power: Power, archer: number): Power =>
+  new Map(power).set(archer, (power.get(archer) ?? 0) + 1)
 
 /**
  * A round of numbers. Every gang can be beaten, but never by whoever beat the gang before,
  * so there's always something to work out, and leaving the archers alone always goes wrong.
  */
-export function makePlan(level: Level, random: Random): Plan {
+export function makePlan(level: Level, random: Random): Round {
   // Anybody bigger than this would be no use to anyone.
-  const strongest = Math.min(level.first - 1, 10)
+  const strongest = Math.min(level.to - 1, 10)
   for (;;) {
     const all = new Set<number>()
     while (all.size < level.archers) all.add(whole(random, 1, strongest))
-    const archers = inOrder([...all])
-    // Saves a lot of trying. Everybody has to be some use, and different from the rest, once they're stronger.
-    if (archers.some((n) => all.has(n * TWICE) || n * TWICE + (n === archers[0] ? archers[1] : archers[0]) > level.to))
-      continue
-    const plan = planWave(level, random, archers)
-    if (plan) return plan
+    const archers = [...all].toSorted((a, b) => a - b)
+    if (!everybodyMatters(level, archers)) continue
+    const plan = planWave(level, random, archers, { wave: 0, power: NOBODY, last: [] })
+    if (plan) return { archers, ...plan }
   }
 }
 
-/**
- * The very first round, which starts the same way for everybody. The second gang only needs one archer moved,
- * and then anybody at all can get stronger.
- */
-export function firstPlan(level: Level, random: Random): Plan {
-  const archers = [1, 3, 4]
-  const gangs = [[7], [5]]
+/** Whether each archer helps to beat at least two numbers, so that anybody is worth making stronger. Saves a lot of trying. */
+const everybodyMatters = ({ posts, from, to }: Level, archers: number[]) =>
+  archers.every((archer) => {
+    const sums = lineUps(archers, posts)
+      .filter((way) => way.includes(archer))
+      .map((way) => way.reduce((sum, n) => sum + n, 0))
+    return new Set(sums.filter((n) => n >= from && n <= to && !archers.includes(n))).size >= 2
+  })
+
+/** The very first round, which starts the same way for everybody. The second gang only needs one archer moved. */
+export function firstPlan(level: Level, random: Random): Round {
+  const archers = [1, 3, 5]
+  const gangs = [[8], [6]]
   for (;;) {
-    const next = planNext(level, random, { wave: 0, archers, gangs })
+    const next = planNext(level, random, archers, { wave: 0, power: NOBODY, last: gangs[1] })
     if (next) return { archers, gangs, next }
   }
 }
 
-interface Before {
+interface Sofar {
   wave: number
-  archers: number[]
-  gangs: number[][]
+  power: Power
+  /** The last gang of the wave before. */
+  last: number[]
 }
 
 /** One wave, and everything that could come after it. Null if it doesn't work out. */
-function planWave(level: Level, random: Random, archers: number[], before?: Before & { chosen: number }): Plan | null {
-  const { posts, from, to, first, waves } = level
-  const wave = before ? before.wave + 1 : 0
+function planWave(level: Level, random: Random, archers: number[], { wave, power, last }: Sofar): Plan | null {
+  const { posts, from, to, waves } = level
   const ways = lineUps(archers, posts)
-  const numbers = Array.from({ length: (before ? to : first) - from + 1 }, (_, i) => from + i)
-  const winners = new Map(numbers.map((n) => [n, ways.filter((way) => after(n, way) === 0)]))
-  const beatable = numbers.filter((n) => winners.get(n)!.length)
+  const numbers = Array.from({ length: to - from + 1 }, (_, i) => from + i)
+  const beatable = numbers.filter((n) => ways.some((way) => after(n, way) === 0))
   /** Somebody no archer can beat alone, so that matching numbers up is never enough. */
   const tough = beatable.filter((n) => !archers.includes(n))
   if (tough.length < 2) return null
+  const hopeless = numbers.filter((n) => !beatable.includes(n))
+  const winners = (gang: number[]) => ways.filter((way) => beats(way, gang, power))
 
   const gangs: number[][] = []
-  // Whoever beat the last gang is still standing there, one of them stronger.
-  const last = before?.gangs.at(-1)
-  let done = last
-    ? lineUps(before!.archers, posts)
-        .filter((way) => beats(way, last))
-        .map((way) => String(stronger(way, before!.chosen)))
-    : []
-  for (const [i, size] of waves[wave].entries()) {
-    const king = wave === waves.length - 1 && i === waves[wave].length - 1
-    const seen = gangs.slice(-2).flat()
+  let done = last.length ? winners(last) : []
+  /** A mega boom could skip a gang, so then it can't be whoever beat the one before that either. */
+  const mega = [...power.values()].some((size) => size > 1)
+  let earlier: number[][] = []
+  for (const kind of waves[wave]) {
+    const seen = [...last, ...gangs.slice(-2).flat()]
+    const [giants, size] = [GIANTS[wave], SIZES[kind][wave]]
+    const followers = () => [
+      pick(random, giants),
+      ...Array.from({ length: size - 2 }, () => pick(random, hopeless.length ? hopeless : giants)),
+    ]
     const choices = tough
-      .filter((n) => !king || n >= tough.at(-2)!)
-      .flatMap((n) => (size === 1 ? [[n]] : beatable.filter((m) => m !== n).map((m) => [n, m])))
-      .map((gang) => ({
-        gang,
-        wins: winners.get(gang[0])!.filter((way) => gang.every((n) => winners.get(n)!.includes(way))),
-      }))
+      // One of the biggest, if there are enough to choose from.
+      .filter((n) => kind !== 'king' || tough.length < 4 || n >= tough.at(-2)!)
+      .flatMap((n) => {
+        if (kind === 'both') return beatable.filter((m) => m !== n).map((m) => [n, m])
+        return kind === 'horde' ? [[n, ...followers()]] : [[n]]
+      })
+      .map((gang) => ({ gang, wins: winners(gang) }))
       .filter(({ wins }) => wins.length > 0 && wins.length <= ways.length * LUCKY)
-      .filter(({ wins }) => !wins.some((way) => done.includes(String(way))))
-      // Whoever has just got stronger is always the one who's needed first.
-      .filter(({ wins }) => i > 0 || !before || wins.every((way) => way.includes(before.chosen * TWICE)))
+      .filter(({ wins }) => !wins.some((way) => done.includes(way) || earlier.includes(way)))
     if (!choices.length) return null
-    const fresh = choices.filter(({ gang }) => !gang.some((n) => seen.includes(n)))
+    const fresh = choices.filter(({ gang }) => !gang.some((n) => n <= to && seen.includes(n)))
     const { gang, wins } = pick(random, fresh.length ? fresh : choices)
-    gangs.push(size > 1 && random() < 0.5 ? gang.toReversed() : gang)
-    done = wins.map(String)
+    gangs.push(kind === 'both' && random() < 0.5 ? gang.toReversed() : gang)
+    if (mega && gangs.length > 1) earlier = done
+    done = wins
   }
-  if (wave === waves.length - 1) return { archers, gangs, next: new Map() }
-  const next = planNext(level, random, { wave, archers, gangs })
-  return next && { archers, gangs, next }
+  if (wave === waves.length - 1) return { gangs, next: new Map() }
+  const next = planNext(level, random, archers, { wave, power, last: gangs.at(-1)! })
+  return next && { gangs, next }
 }
 
-/**
- * Tries making each archer stronger. The first time, that must be anybody at all, because nobody wants to hear that
- * their favourite can't. After that some are as strong as they can be, but there are always at least two to choose from.
- */
-function planNext(level: Level, random: Random, before: Before): Map<number, Plan> | null {
+/** Tries making each archer stronger. It must work for anybody, because nobody wants to hear that their favourite can't. */
+function planNext(level: Level, random: Random, archers: number[], sofar: Sofar): Map<number, Plan> | null {
   const next = new Map<number, Plan>()
-  for (const chosen of before.archers) {
-    const archers = inOrder(stronger(before.archers, chosen))
-    if (new Set(archers).size < archers.length) continue
-    for (let tries = 0; tries < 6 && !next.has(chosen); tries++) {
-      const plan = planWave(level, random, archers, { ...before, chosen })
-      if (plan) next.set(chosen, plan)
-    }
+  for (const chosen of archers) {
+    const then = { ...sofar, wave: sofar.wave + 1, power: stronger(sofar.power, chosen) }
+    let plan: Plan | null = null
+    for (let tries = 0; tries < 6 && !plan; tries++) plan = planWave(level, random, archers, then)
+    if (!plan) return null
+    next.set(chosen, plan)
   }
-  return next.size >= (before.wave ? 2 : before.archers.length) ? next : null
+  return next
 }
 
 // ---- The march ----
@@ -255,8 +268,8 @@ export const TRACK = {
 } as const
 /** How close together a gang walks. */
 export const CLOSE = 2.3
-/** Seconds between a gang passing the last archer and the next one reaching the first, at the very least. */
-const BREATHER = 2.5
+/** Seconds between the back of one gang and the front of the next. */
+const BREATHER = 1.5
 /** How far along the next gang stops, which is as soon as they've climbed out, until the one in front is dealt with. */
 const WAIT_AT = 0.5
 /**
@@ -294,6 +307,8 @@ export type Happening =
   | { kind: 'hit' | 'clang'; walker: Walker; post: number; archer: number; before: number; left: number }
   /** Past the last archer, with some left. */
   | { kind: 'missed'; walker: Walker }
+  /** A gold archer helped to beat somebody, so these go too. `mega` is when it reaches the next gang. */
+  | { kind: 'boom'; walker: Walker; others: Walker[]; mega: boolean }
   /** At the gate. `bonk` is false for the rest of a gang, who don't do any more harm. */
   | { kind: 'through'; walker: Walker; bonk: boolean }
   /** The right archers are waiting for it, so it stops creeping. */
@@ -306,6 +321,9 @@ export class Siege {
   readonly posts: (number | null)[]
   /** This wave. It moves on when an archer is made stronger. */
   plan: Plan
+  readonly archers: readonly number[]
+  /** How strong each archer is. */
+  power: Power = NOBODY
   walkers: Walker[] = []
   guards = GUARDS
   wave = 0
@@ -334,11 +352,12 @@ export class Siege {
 
   constructor(
     readonly level: Level,
-    plan: Plan,
+    plan: Round,
     /** Goes up from 1 each time they lose, to make it gentler. */
     private readonly ease = 1,
   ) {
     this.plan = plan
+    this.archers = plan.archers
     this.posts = Array.from({ length: level.posts }, () => null)
     this.line()
   }
@@ -351,15 +370,9 @@ export class Siege {
     return this.level.speed / this.ease
   }
 
-  /** How far one gang walks behind another. By then the one in front has passed everybody. */
+  /** How far one gang walks behind another. They all wait at the far end, so they're in sight before they're needed. */
   get gap() {
-    const longest = Math.max(...this.sizes(this.wave))
-    return this.marks.at(-1)! - this.marks[0] + (longest - 1) * CLOSE + BREATHER * this.speed * this.ease
-  }
-
-  /** Everybody there is, on a place or not. */
-  get archers() {
-    return this.plan.archers
+    return Math.max(...this.sizes(this.wave)) * CLOSE + BREATHER * this.speed * this.ease
   }
 
   /** The gang to get ready for. */
@@ -372,12 +385,15 @@ export class Siege {
     return this.choosing ? [...this.plan.next.keys()] : []
   }
 
-  /** How many are in each gang of a wave. The king comes alone. */
+  /** How many are in each gang of a wave. */
   private sizes(wave: number) {
-    const { waves, crowds } = this.level
-    return waves[wave].map((size, i) =>
-      size > 1 || (wave === waves.length - 1 && i === waves[wave].length - 1) ? size : crowds[wave],
-    )
+    return this.level.waves[wave].map((kind) => SIZES[kind][wave])
+  }
+
+  /** What kind of gang the player has to get ready for. */
+  get kind(): Gang | null {
+    const { coming } = this
+    return coming === null ? null : this.level.waves.flat()[coming]
   }
 
   /** Whether the player has somebody in every place. */
@@ -419,7 +435,7 @@ export class Siege {
           left: n,
           at: -i * this.gap - j * CLOSE,
           gang: before + i,
-          king: this.wave === this.level.waves.length - 1 && i === sizes.length - 1,
+          king: this.level.waves[this.wave][i] === 'king',
           passed: 0,
           state: 'march' as const,
         }
@@ -427,16 +443,20 @@ export class Siege {
     )
   }
 
-  /** Makes somebody twice as strong, wherever they are. Then the next wave turns up. */
+  /** Gives somebody boom arrows, or mega ones if they have those already. Then the next wave turns up. */
   strengthen(archer: number) {
     const next = this.choosing && this.plan.next.get(archer)
     if (!next) return false
-    const post = this.posts.indexOf(archer)
-    if (post >= 0) this.posts[post] = archer * TWICE
+    this.power = stronger(this.power, archer)
     this.plan = next
     this.choosing = false
     this.line()
     return true
+  }
+
+  /** Whether these archers would beat a gang, with whatever arrows they have. */
+  wins(archers: readonly number[], gang: readonly number[]) {
+    return beats(archers, gang, this.power)
   }
 
   /** Puts an archer in a place. Whoever was there swaps, or goes back to wait. */
@@ -497,7 +517,7 @@ export class Siege {
     if (before >= this.wait || this.still < this.wait) return []
     const gang = this.walkers.filter((walker) => walker.gang === this.coming).map((walker) => walker.n)
     const { coming } = this
-    const right = beats(
+    const right = this.wins(
       this.posts.map((n) => n!),
       gang,
     )
@@ -508,6 +528,28 @@ export class Siege {
     }
     this.start()
     return [{ kind: 'run', gang: coming! }]
+  }
+
+  /** Whether somebody further back is about to blow up the whole gang, so it doesn't matter who gets past. */
+  private saved({ gang }: Walker) {
+    const now = this.posts.map((n) => n ?? Infinity)
+    return this.walkers.some(
+      (each) =>
+        each.gang === gang &&
+        each.state === 'march' &&
+        each.passed < this.marks.length &&
+        boom(each.n, now, this.power) > 0,
+    )
+  }
+
+  /** Everybody else in the gang goes too. A mega one also reaches the gang behind, but never the king. */
+  private explode(walker: Walker, mega: boolean): Happening {
+    const others = this.walkers.filter(
+      (each) =>
+        each.state === 'march' && (each.gang === walker.gang || (mega && each.gang === walker.gang + 1 && !each.king)),
+    )
+    for (const each of others) each.state = 'beaten'
+    return { kind: 'boom', walker, others, mega: others.some((each) => each.gang !== walker.gang) }
   }
 
   update(dt: number): Happening[] {
@@ -534,9 +576,15 @@ export class Siege {
         }
         if (walker.left === 0) {
           walker.state = 'beaten'
+          const size = boom(
+            walker.n,
+            this.posts.map((n) => n ?? Infinity),
+            this.power,
+          )
+          if (size) happened.push(this.explode(walker, size > 1))
           break
         }
-        if (walker.passed === this.marks.length) happened.push({ kind: 'missed', walker })
+        if (walker.passed === this.marks.length && !this.saved(walker)) happened.push({ kind: 'missed', walker })
       }
       if (walker.state === 'march' && walker.at >= TRACK[this.level.posts].gate) {
         walker.state = 'through'
