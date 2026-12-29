@@ -62,11 +62,23 @@ export async function startSlash(root: HTMLElement) {
     point: (at) => game.point(at),
     steer: () => {},
   })
-  // With a keyboard, press the numbers themselves. 0 is ten.
+  // With a keyboard, type the numbers themselves. A 1 waits a moment, in case it's the start of 13.
+  let typed = ''
+  let waiting = 0
+  const pick = () => {
+    clearTimeout(waiting)
+    game.pickByNumber(Number(typed))
+    typed = ''
+  }
   addEventListener('keydown', (e) => {
     if (game.phase !== 'fight' || dialogIsOpen() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
-    if (/^\d$/.test(e.key)) game.pickByNumber(Number(e.key) || 10)
-    else if (e.key === 'Backspace' || e.key === 'Escape') game.letGo()
+    if (/^\d$/.test(e.key)) {
+      typed += e.key
+      clearTimeout(waiting)
+      const longer = game.numbers.some((n) => String(n).length > typed.length && String(n).startsWith(typed))
+      if (longer) waiting = window.setTimeout(pick, 600)
+      else pick()
+    } else if (e.key === 'Backspace' || e.key === 'Escape') game.letGo()
   })
 
   /** In the first round, a hand draws a line through the only two there are. */

@@ -11,7 +11,7 @@ import { colours, skins } from '../../world/looks'
 import { Outdoors } from '../../world/outdoors'
 import { dressBrute, dressFoe } from '../../world/skeletons'
 import { Stage } from '../../world/stage'
-import { gust, HOP, judge, levelAt, nextNumber, solvable, starsFor, sum, targetAt, type Level } from './horde'
+import { gust, HOP, judge, levelAt, nextNumber, pace, solvable, starsFor, sum, targetAt, type Level } from './horde'
 import { levels, progress, won } from './progress'
 import { Trail, type Point } from './trail'
 
@@ -54,6 +54,20 @@ interface Guard extends Point {
   time: number
   yaw: number
 }
+/** A finger on the screen. */
+interface Press {
+  x: number
+  y: number
+  /** Who it landed on, and whether they were already chosen. */
+  foe?: Foe
+  was: boolean
+  /** Far enough to be a swipe and not a tap. */
+  moved: boolean
+  /** Everybody this swipe has been through. */
+  caught: Foe[]
+  /** The swipe is lost, so the rest of it does nothing. */
+  spent: boolean
+}
 interface Strike {
   foes: Foe[]
   at: number
@@ -72,6 +86,8 @@ const ROOM = 2.5
 const SIZE = 1.2
 /** How high up the numbers are. */
 const TALL = 2.4
+/** How far from the knights a hop has to stop. */
+const LAST = 0.8
 /** Seconds to dash from one skeleton to the next. */
 const DASH = 0.12
 /** Seconds of seeing stars after going over. */
@@ -123,7 +139,7 @@ export class SlashGame {
   private losses = 0
   private ended = 0
   private last: { x: number; y: number } | null = null
-  private pressed: { x: number; y: number; foe?: Foe; was: boolean; moved: boolean } | null = null
+  private pressed: Press | null = null
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -229,7 +245,7 @@ export class SlashGame {
 
   private pickNumber() {
     const numbers = this.marching.map((foe) => foe.n)
-    return nextNumber(numbers, this.target, this.level.most, this.random)
+    return nextNumber(numbers, this.target, this.level, this.random)
   }
 
   private laneX(lane: number) {
@@ -268,8 +284,10 @@ export class SlashGame {
     this.nextFoe -= dt
     // Quicker when there's nothing useful to do, so that nobody is left waiting.
     const numbers = marching.map((foe) => foe.n)
-    if (marching.length < this.level.few || !solvable(numbers, this.target)) this.nextFoe = Math.min(this.nextFoe, 0.7)
-    if (this.nextFoe > 0 || marching.length >= this.level.crowd) return
+    const stuck = !solvable(numbers, this.target, this.level.size)
+    if (marching.length < this.level.few || stuck) this.nextFoe = Math.min(this.nextFoe, 0.7)
+    // One more than usual if that's who they need.
+    if (this.nextFoe > 0 || (marching.length >= this.level.crowd && !stuck)) return
     const free = Array.from({ length: LANES }, (_, lane) => lane).filter((lane) =>
       marching.every((foe) => foe.lane !== lane || foe.z > FAR + ROOM),
     )
@@ -312,9 +330,10 @@ export class SlashGame {
         // Nobody walks through whoever is in front.
         const ahead = this.foes.filter((other) => other.state === 'march' && other.lane === foe.lane && other.z > foe.z)
         const limit = Math.min(...ahead.map((other) => other.z - ROOM * 0.8), LINE + 1)
-        const step = (this.level.speed / this.ease) * dt
+        const slow = pace((foe.z - FAR) / (LINE - FAR))
+        const step = (this.level.speed / this.ease) * slow * dt
         foe.z = Math.max(foe.z + Math.min(0, hop), Math.min(limit, foe.z + hop + step))
-        figure.play('run', { fade: 0.2, speed: 0.55 })
+        figure.play('run', { fade: 0.2, speed: 0.25 + 0.3 * slow })
       } else figure.play(foe.n % 2 ? 'bored' : 'idle', { fade: 0.2 })
       foe.x += (this.laneX(foe.lane) - foe.x) * Math.min(1, dt * 6)
       if (foe.z >= LINE) this.raid(foe)
@@ -380,30 +399,37 @@ export class SlashGame {
   point(at: { x: number; y: number } | null) {
     const { pressed } = this
     if (!at) {
-      // Tapping somebody again lets them go, and so does tapping the ground.
-      if (pressed && !pressed.moved) {
-        if (!pressed.foe) this.letGo()
-        else if (pressed.was) this.unchoose(pressed.foe)
-      }
       this.pressed = this.last = null
+      if (!pressed || pressed.spent) return
+      // Tapping somebody again lets them go, and so does tapping the ground.
+      if (!pressed.moved && !pressed.foe) this.letGo()
+      else if (!pressed.moved && pressed.was) this.unchoose(pressed.foe!)
+      // A swipe has to make the number exactly, or it's over. Taps can carry on adding up.
+      else if (!this.slash() && pressed.caught.length > 1) this.letGo()
       return
     }
     if (!pressed) {
       const foe = this.under(at, 1.05)
-      this.pressed = { ...at, foe, was: !!foe && this.chain.includes(foe), moved: false }
+      const was = !!foe && this.chain.includes(foe)
+      this.pressed = { ...at, foe, was, moved: false, caught: foe ? [foe] : [], spent: this.dizzy > 0 }
       this.last = at
       if (foe) this.choose(foe)
       return
     }
     if (Math.hypot(at.x - pressed.x, at.y - pressed.y) > TAP) pressed.moved = true
-    if (!pressed.moved) return
+    if (!pressed.moved || pressed.spent) return
     // Looks all along the way, because a quick finger jumps.
     const from = this.last ?? at
     const steps = Math.max(1, Math.ceil(Math.hypot(at.x - from.x, at.y - from.y) / 8))
     for (let i = 1; i <= steps; i++) {
       const t = i / steps
       const foe = this.under({ x: from.x + (at.x - from.x) * t, y: from.y + (at.y - from.y) * t }, 0.62)
-      if (foe) this.choose(foe)
+      if (!foe || pressed.caught.includes(foe)) continue
+      // A swipe is only what it goes through, not what was tapped before it.
+      if (pressed.caught.length === 1) this.chain = this.chain.filter((other) => pressed.caught.includes(other))
+      pressed.caught.push(foe)
+      this.choose(foe)
+      if (this.dizzy > 0) break
     }
     this.last = at
   }
@@ -411,7 +437,14 @@ export class SlashGame {
   /** For a keyboard: the nearest one with this number. */
   pickByNumber(n: number) {
     const foe = this.marching.find((other) => other.n === n && !this.chain.includes(other))
-    if (foe) this.choose(foe)
+    if (!foe) return
+    this.choose(foe)
+    this.slash()
+  }
+
+  /** Everybody's number, for a keyboard to pick from. */
+  get numbers() {
+    return this.marching.map((foe) => foe.n)
   }
 
   letGo() {
@@ -432,25 +465,30 @@ export class SlashGame {
     this.chain.push(foe)
     foe.swell = this.swell = 1
     sfx.join(this.chain.length)
-    const { say } = words().slash
-    const numbers = this.chain.map((other) => other.n)
-    const total = sum(numbers)
-    const verdict = judge(total, this.target)
-    if (verdict === 'more') speak(say.count(total))
-    else if (verdict === 'over') this.spill(total)
-    else {
-      speak(say.made(numbers))
-      const { guards } = this
-      this.strikes.push({ foes: this.chain, at: 0, time: 0, from: { ...guards[0] } })
-      for (const other of this.chain) other.state = 'marked'
-      this.endStroke()
-    }
+    const total = this.total
+    if (judge(total, this.target) === 'over') this.spill(total)
+    else speak(words().slash.say.count(total))
+  }
+
+  private get total() {
+    return sum(this.chain.map((foe) => foe.n))
+  }
+
+  /** Swings the sword, if what's chosen makes the number exactly. Says whether it did. */
+  private slash() {
+    const { chain } = this
+    if (this.phase !== 'fight' || judge(this.total, this.target) !== 'made') return false
+    speak(words().slash.say.made(chain.map((foe) => foe.n)))
+    this.strikes.push({ foes: chain, at: 0, time: 0, from: { ...this.guards[0] } })
+    for (const foe of chain) foe.state = 'marked'
+    this.endStroke()
+    return true
   }
 
   /** The sword stops here, however far the finger goes on. */
   private endStroke() {
     this.chain = []
-    if (this.pressed) Object.assign(this.pressed, { foe: undefined, moved: true })
+    if (this.pressed) this.pressed.spent = true
   }
 
   /** Too many. The sword bounces off, and they all hop closer. */
@@ -459,7 +497,8 @@ export class SlashGame {
     this.dizzy = DIZZY
     for (const foe of this.marching) {
       const slashed = this.chain.includes(foe)
-      foe.hop = slashed ? HOP.slashed : HOP.others
+      // Never all the way, so there's always time to put it right.
+      foe.hop = Math.max(0, Math.min(slashed ? HOP.slashed : HOP.others, LINE - LAST - foe.z))
       if (slashed) this.effects.impact(foe.x, 1.4, foe.z, 1)
     }
     this.endStroke()
@@ -766,7 +805,7 @@ export class SlashGame {
     const lines = this.strikes.map(({ foes }) => foes.filter((foe) => foe.state === 'marked').map(chest))
     const line = this.chain.map(chest)
     // Follows the finger, until it's lifted.
-    if (line.length && this.pressed?.moved && this.last) {
+    if (line.length && this.pressed?.moved && !this.pressed.spent && this.last) {
       const at = this.stage.onGround(this.last.x, this.last.y)
       if (at) line.push({ x: at.x, y: 0.3, z: at.z })
     }

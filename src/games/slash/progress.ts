@@ -11,15 +11,15 @@ export const progress = store.data
 export const save = store.save
 
 /** These will move to the curriculum if the game stays. */
-export const levels = createLevels(store, () => [
-  {
-    label: enGB.slash.levels,
-    levels: LEVELS.map(({ targets }) => ({
-      id: `slash-${targets[0]}`,
+export const levels = createLevels(store, () =>
+  ([2, 3] as const).map((size) => ({
+    label: size === 2 ? enGB.slash.pairs : enGB.slash.threes,
+    levels: LEVELS.filter((level) => level.size === size).map(({ targets }) => ({
+      id: `slash-${size === 2 ? '' : 'threes-'}${targets[0]}`,
       label: enGB.slash.level(targets[0], targets.at(-1)!),
     })),
-  },
-])
+  })),
+)
 
 /** Every win opens the next level. Says whether there was one. */
 export function won(): boolean {

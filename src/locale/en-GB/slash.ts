@@ -1,8 +1,9 @@
 export const slash = {
   title: 'Skeleton Slash',
   about:
-    'Skeletons march towards your child’s knights, and the king at the back shows a number. Your child slashes through skeletons that add up to it exactly, by drawing a line through them or tapping them. Longer slashes do more damage. Going over makes the skeletons hop closer, so guessing doesn’t win.',
-  levels: 'Numbers that add up to a total',
+    'Skeletons march towards your child’s knights, and the king at the back shows a number. Your child slashes through skeletons that add up to it exactly, by drawing a line through them or tapping them. There’s always a pair that does it, until the later levels bring in adding three. Going over makes the skeletons hop closer, so guessing doesn’t win.',
+  pairs: 'Pairs of numbers that add up to a total',
+  threes: 'Adding three numbers',
   level: (from: number, to: number) => (from === to ? `Making ${to}` : `Making ${from} to ${to}`),
   goal: (n: number) => `Make ${n}`,
   health: 'How strong the king still is',
