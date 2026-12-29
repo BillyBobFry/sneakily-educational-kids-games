@@ -1,0 +1,5 @@
+import '@fontsource/baloo-2/latin-600.css'
+import '@fontsource/baloo-2/latin-800.css'
+import '../ui/tokens.css'
+import '../ui/kit.css'
+import './shell.css'

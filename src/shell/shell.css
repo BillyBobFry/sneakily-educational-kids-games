@@ -26,8 +26,7 @@ body {
 }
 .shell-top button { pointer-events: auto; }
 .shell-top .ui-pill:disabled { pointer-events: none; }
-/* The corner holds home while playing, and the grown-ups' settings on the title screen. */
-[data-screen='title'] :is(#home, .ui-goal), #app:not([data-screen='title']) #settings { display: none; }
+[data-screen='title'] .ui-goal { display: none; }
 /* Below the home button, clear of the game's own numbers (UX-206). */
 #app:not([data-screen='title']) #level {
   position: absolute;
@@ -79,6 +78,7 @@ body {
 }
 .shell-loading.gone { opacity: 0; visibility: hidden; transition: opacity 0.35s, visibility 0s 0.35s; }
 .shell-loading i { width: 92px; --swatch: #e63950; animation: shell-sway 1s ease-in-out infinite alternate; }
+.shell-loading p { max-width: 280px; margin: 0; font-size: 18px; line-height: 1.35; text-align: center; }
 .shell-loading.gone i { animation: none; }
 @keyframes shell-sway { from { rotate: -9deg; } to { rotate: 9deg; } }
 

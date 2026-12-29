@@ -1,24 +1,19 @@
-import { hush, setVoiceLanguage, sfx, unlockAudio } from '../audio'
-import { getCurriculum } from '../curriculum'
-import { getLocale } from '../locale'
-import { canChooseLevel, chooseLevel, currentLevel } from '../levels'
-import { progress, save } from '../progress'
+import { hush, sfx } from '../audio'
+import type { GameInfo } from '../games/info'
 import { bigButton, pillButton, roundButton, setIconButton } from '../ui/buttons'
 import { banner, goalBadge, progressBar, starRow, wordmark } from '../ui/display'
 import { el } from '../ui/dom'
 import { icon, type IconName } from '../ui/icons'
-import { createGrownUps } from './grown-ups'
 import { createLevelPicker } from './level-picker'
+import { soundButton, speakLocale, startPage } from './page'
 
 /**
  * Everything around a game: the title screen, the buttons along the top, the
- * result, the level picker and the grown-ups' settings. A game draws its world
- * in `shell.world` and tells the shell what has happened.
+ * result and the level picker. A game draws its world in `shell.world` and tells
+ * the shell what has happened.
  */
 export interface ShellOptions {
-  name: string
-  /** One or two sentences for grown-ups about what the player does. */
-  about: string
+  game: GameInfo
   goalIcon: IconName
   loadingIcon: IconName
   /** Buttons above Play on the title screen, such as choosing a helmet. */
@@ -47,50 +42,37 @@ export interface Outcome {
 export type Shell = ReturnType<typeof createShell>
 
 export function createShell(root: HTMLElement, options: ShellOptions) {
-  const text = () => getLocale(getCurriculum(progress.curriculum).locale)
-  const t = text()
-  setVoiceLanguage(t.lang)
-  document.documentElement.lang = t.lang
-  document.title = options.name
-
-  // Browsers only allow sound after a tap, so any button will do.
-  root.addEventListener('click', unlockAudio, true)
+  const { levels } = options.game
+  startPage(root)
+  const t = speakLocale(options.game.name)
 
   const world = el('div', { class: 'shell-world' })
 
   // ---- Along the top ----
 
-  const levelPicker = createLevelPicker(t, (level) => {
-    chooseLevel(level)
+  const levelPicker = createLevelPicker(t, levels, (level) => {
+    levels.choose(level)
     options.next()
   })
-  const grownUps = createGrownUps(t, options.about, options.toTitle)
-  const settings = roundButton({ id: 'settings', icon: 'settings', label: t.settings.title, onPress: grownUps.open })
-  const home = roundButton({ id: 'home', icon: 'home', label: t.shell.home, onPress: options.toTitle })
-  const goal = goalBadge(options.goalIcon)
-  const level = pillButton({ id: 'level', onPress: levelPicker.open })
-  const sound = roundButton({
-    id: 'sound',
-    icon: 'sound',
-    label: t.shell.soundOff,
+  // Always the way out: from a round to the title screen, and from there to all the games.
+  const home = roundButton({
+    id: 'home',
+    icon: 'home',
+    label: t.shell.home,
     onPress: () => {
-      save({ sound: !progress.sound })
-      if (progress.sound) sfx.pick()
-      else hush()
-      showSound()
+      if (root.dataset.screen === 'title') location.assign('./')
+      else options.toTitle()
     },
   })
-  const showSound = () =>
-    progress.sound
-      ? setIconButton(sound, 'sound', t.shell.soundOff)
-      : setIconButton(sound, 'mute', t.shell.soundOn)
+  const goal = goalBadge(options.goalIcon)
+  const level = pillButton({ id: 'level', onPress: levelPicker.open })
 
   // ---- Screens ----
 
   const title = el(
     'section',
     { class: 'shell-title' },
-    wordmark(options.name),
+    wordmark(options.game.name(t)),
     el(
       'div',
       { class: 'shell-actions' },
@@ -113,36 +95,38 @@ export function createShell(root: HTMLElement, options: ShellOptions) {
   const bar = progressBar(t.shell.loading)
   const loadAgain = roundButton({ icon: 'retry', label: t.shell.retry, onPress: () => {} })
   loadAgain.hidden = true
+  // Words for a grown-up. The button is all a child needs (UX-14).
+  const problem = el('p', { role: 'alert' })
   const curtain = el(
     'div',
     { class: 'shell-loading' },
     el('i', {}, icon(options.loadingIcon)),
     bar.element,
     loadAgain,
+    problem,
   )
 
   root.replaceChildren(
     world,
-    el('header', { class: 'shell-top' }, settings, home, goal.element, level, sound),
+    el('header', { class: 'shell-top' }, home, goal.element, level, soundButton(t)),
     title,
     result,
     curtain,
     levelPicker.element,
-    grownUps.element,
   )
-  showSound()
 
   const showLevel = () => {
-    level.textContent = text().shell.level(currentLevel() + 1)
+    level.textContent = t.shell.level(levels.current() + 1)
   }
 
   function show(screen: 'title' | 'playing' | 'result') {
+    if (screen === 'title') hush()
     root.dataset.screen = screen
     title.hidden = screen !== 'title'
     result.hidden = screen !== 'result'
     showLevel()
     // While playing it only says which level this is, so a stray tap does nothing.
-    level.disabled = screen === 'playing' || !canChooseLevel()
+    level.disabled = screen === 'playing' || !levels.canChoose()
     level.classList.remove('up')
   }
 
@@ -178,8 +162,10 @@ export function createShell(root: HTMLElement, options: ShellOptions) {
         } catch (error) {
           console.error(error)
           loadAgain.hidden = false
+          problem.textContent = t.shell.loadFailed
           await new Promise((resolve) => loadAgain.addEventListener('click', resolve, { once: true }))
           loadAgain.hidden = true
+          problem.textContent = ''
         }
       }
     },

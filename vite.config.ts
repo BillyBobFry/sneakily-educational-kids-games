@@ -8,6 +8,6 @@ export default defineConfig({
   build: {
     // Three.js alone is larger than Vite's default warning size.
     chunkSizeWarningLimit: 900,
-    rolldownOptions: { input: ['index.html', 'ui-kit.html'] },
+    rolldownOptions: { input: ['index.html', 'knight-bridge.html', 'ui-kit.html'] },
   },
 })

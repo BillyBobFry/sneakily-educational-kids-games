@@ -5,7 +5,7 @@ import './ui/kit.css'
 import './ui-kit.css'
 import { bigButton, pillButton, roundButton, setSwatch, textButton, tileButton } from './ui/buttons'
 import { createDialog } from './ui/dialog'
-import { banner, goalBadge, progressBar, starRow, wordmark } from './ui/display'
+import { banner, goalBadge, pictureCard, progressBar, starRow, wordmark } from './ui/display'
 import { el, type Child } from './ui/dom'
 import { checkField, newTabLink, selectField } from './ui/fields'
 import { icon, iconNames, type IconName } from './ui/icons'
@@ -45,7 +45,7 @@ const off = checkField({ label: 'Something that is off', id: 'kit-off', onChange
 const dialog = createDialog({
   title: 'Choose a level',
   content: [el('div', { class: 'ui-tiles' }, tile(1), tile(2, 'current'), tile(3, 'locked'))],
-  close: { text: 'Close', look: 'quiet' },
+  close: { text: 'Close', look: 'icon' },
 })
 
 document.querySelector('main')!.append(
@@ -57,6 +57,7 @@ document.querySelector('main')!.append(
   section('Tiles', 'A grid of choices: open, current and locked.', 'paper', el('div', { class: 'ui-tiles' }, tile(1), tile(2, 'current'), tile(3, 'locked'))),
   section('Goal, stars and progress', 'What to aim for, how it went, and how long to wait.', 'sky', goal.element, starRow(3, '3 out of 3 stars'), starRow(1, '1 out of 3 stars'), bar.element),
   section('Words over a game', 'Outlined, so they can be read on any picture.', 'sky', wordmark('Knight Bridge'), banner('You did it!')),
+  section('Picture card', 'A game to choose. The whole card is one link.', 'sky', pictureCard({ href: 'knight-bridge', picture: 'art/knight-bridge.webp', name: 'Knight Bridge' })),
   section('Dialog', 'Closes with its button, Escape or a tap outside.', 'paper', textButton({ text: 'Open a dialog', look: 'main', onPress: dialog.open }), textButton({ text: 'Quiet button', look: 'quiet', onPress: nothing })),
   section('For grown-ups', 'Fields and links. Never on a child’s screen.', 'paper', select.element, on.element, off.element, newTabLink({ text: 'Licences and credits', href: 'licences.txt', opensNewTab: '(opens in a new tab)' })),
   section('Icons', 'One picture for each meaning.', 'paper', ...iconNames.map((name) => el('figure', {}, el('i', {}, icon(name)), el('figcaption', {}, name)))),

@@ -1,0 +1,19 @@
+import type { Levels } from '../levels'
+import type { Locale } from '../locale'
+
+/**
+ * What the rest of the site needs to know about a game. The front page loads
+ * this for every game, so it must never bring in the game itself.
+ */
+export interface GameInfo {
+  /** The game's web address, and the name of its page: `<id>.html`. */
+  id: string
+  /** A 6 by 5 picture of the game, for choosing it. */
+  picture: string
+  name: (words: Locale) => string
+  /** One or two sentences for grown-ups about what the player does. */
+  about: (words: Locale) => string
+  levels: Levels
+  /** Deletes this game's progress, and nothing else. */
+  reset: () => void
+}

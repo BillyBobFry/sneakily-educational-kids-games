@@ -1,0 +1,5 @@
+import { bridge } from './bridge/info'
+import type { GameInfo } from './info'
+
+/** Every game on the front page, in order. */
+export const games: GameInfo[] = [bridge]

@@ -24,7 +24,7 @@ Read the file that matches the task before starting, and follow it.
 - **This repository is public.** Never add anything about a real child or family.
 - **Controls come from `src/ui/`, and the screens around a game from `src/shell/`** (UX-37).
 - **Every word comes from `src/locale/`** (UX-32).
-- **Keep saved progress working.** Never rename the storage key or a saved field without converting old saves.
+- **Keep saved progress working.** Never rename a storage key or a saved field without converting old saves.
 - **Only add art, sound or fonts with a licence that allows it,** and record it in `public/licences.txt`.
 - A change that adds or alters a UX rule or a kit control updates its document in the same change.
 

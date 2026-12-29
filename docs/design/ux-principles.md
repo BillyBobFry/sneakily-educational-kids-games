@@ -18,7 +18,9 @@ Rules below 200 share their numbers with our other projects, so an improvement c
 
 **UX-200 Playable without reading.** A child must be able to start, play, retry and change things using pictures, numbers and voice alone. Words on a child's screen are a bonus, never the only way to know something. The exception is a game where reading is the skill being practised.
 
-**UX-207 Two audiences, two places.** Children's screens never mention maths, English, the curriculum or difficulty. That all lives behind the settings button, for grown-ups. So does every link that leaves the site.
+This holds at every age and level. Children of the same age read very differently, and a good reader loses nothing by hearing the words too. Grown-ups can turn spoken help off.
+
+**UX-207 Two audiences, two places.** Children's screens never mention maths, English, the curriculum or difficulty. That all lives behind the settings button on the front page, for grown-ups. So does every link that leaves the site.
 
 **UX-208 Show, don't explain.** Teach a game by letting the player do the first thing, with a moving hint if they wait. No tutorial screens and no paragraphs. Play begins within two taps of opening a game.
 
@@ -38,7 +40,7 @@ Rules below 200 share their numbers with our other projects, so an improvement c
 
 **UX-1 One screen, one purpose.** The title screen starts a game, the game is for playing, and the result says what happened. Don't combine them.
 
-**UX-205 The same thing in the same place.** Every game uses the shell. Home is top left while playing, and the grown-ups' settings take that corner on the title screen. Sound is top right, the goal is top centre, and the level sits under Home. The big button is at the bottom, or on the right when the screen is wide. A game never moves, restyles or replaces these.
+**UX-205 The same thing in the same place.** Every game uses the shell. Home is top left. It goes back one step: from a round to the game's title screen, and from there to the front page, where the grown-ups' settings take that corner. Sound is top right, the goal is top centre, and the level sits under Home. The big button is at the bottom, or on the right when the screen is wide. A game never moves, restyles or replaces these.
 
 **UX-206 Keep clear of the game.** Nothing in the shell may cover a number, word or character the player needs. Check on a 320px wide phone and on a phone held sideways, with the longest labels.
 
@@ -66,13 +68,13 @@ Rules below 200 share their numbers with our other projects, so an improvement c
 
 **UX-11 React at once.** Every press does something visible within 100ms. Anything longer shows that it is loading.
 
-**UX-14 When something breaks.** Show a retry button, not an error message. Never lose progress. Explain what went wrong only where a grown-up will see it.
+**UX-14 When something breaks.** Show a retry button first, which is all a child needs. Under it, one plain sentence tells a grown-up what to try. Never lose progress.
 
 **UX-15 Ask twice before deleting.** Only deleting progress needs confirming. The button itself changes to say what a second press will do. Never use the browser's own pop-ups.
 
 **UX-9 Everything saves itself.** There is no Save button anywhere. A change takes effect and is kept as soon as it is made.
 
-**UX-18 Remember choices.** Sound, colours, gear and level are as the player left them.
+**UX-18 Remember choices.** Sound, colours, gear and level are as the player left them. Sound and curriculum are for the whole site. Everything else belongs to one game, and starting one game again never touches another.
 
 ## Sound
 
@@ -103,7 +105,7 @@ Rules below 200 share their numbers with our other projects, so an improvement c
 | game | something to play, such as Knight Bridge | app, activity |
 | level | how hard the game is, from 1 up | stage, step, difficulty |
 | star | how well a round went, out of three | point, score |
-| home | the game's title screen | menu, back |
+| home | one step back: the game's title screen, then the front page | menu, back |
 | grown-ups | anyone looking after the player | parents, adults |
 
 **UX-60 Mechanics.** Sentence case. No full stop on labels and buttons. Numbers are numerals.
@@ -116,7 +118,7 @@ Rules below 200 share their numbers with our other projects, so an improvement c
 
 **UX-52 Numbers hold still.** A number that changes in place doesn't make things around it shift.
 
-**UX-39 Locale is a setting.** It follows the chosen curriculum. Don't assume every language reads left to right.
+**UX-39 Locale is a setting.** It follows the chosen curriculum, and changes the words straight away. Don't assume every language reads left to right.
 
 **UX-40 Room to grow.** Other languages can be a third longer than English. Labels wrap or the space grows. Nothing is cut off.
 
@@ -125,13 +127,3 @@ Rules below 200 share their numbers with our other projects, so an improvement c
 **UX-37 Controls come from the kit.** Games never make their own buttons, dialogs or icons, and never restyle the kit's. If something is missing, add it to the kit first.
 
 **UX-38 Check how it looks by eye.** Look at an upright phone, a small phone (320px), a phone on its side and a computer. Then squint: the big button and the thing that matters most should still stand out. Automated tests check what a player can do, not how it is styled.
-
-## Known gaps
-
-Fix these when you next work on that part.
-
-- UX-200: the level picker's title and Close button, and the result's words after winning new gear, are not spoken.
-- UX-14: if a game can't load, the only explanation is in the browser's console.
-- UX-39: the settings read the locale once, so a second language would need the page to reload.
-- The site has no page for choosing between games yet. It needs one before the second game goes live, and Home will then need a way to reach it.
-- Levels and progress are shared by the whole site. They need separating for each game before the second one.

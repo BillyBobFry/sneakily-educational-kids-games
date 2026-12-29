@@ -1,8 +1,5 @@
 import { hush, sfx, unlockAudio } from '../../audio'
-import { getCurriculum } from '../../curriculum'
-import { currentLevel } from '../../levels'
-import { getLocale } from '../../locale'
-import { progress, save } from '../../progress'
+import { words } from '../../settings'
 import { createShell } from '../../shell/shell'
 import { roundButton, setSwatch } from '../../ui/buttons'
 import { dialogIsOpen } from '../../ui/dialog'
@@ -12,10 +9,11 @@ import { loadPack } from './art/pack'
 import './bridge.css'
 import { BridgeGame, type Phase, type Result } from './game'
 import { colours, owned, skins } from './gear'
+import { bridge } from './info'
+import { levels, progress, save } from './progress'
 
 export async function startBridge(root: HTMLElement) {
-  const text = () => getLocale(getCurriculum(progress.curriculum).locale)
-  const t = text()
+  const t = words()
 
   // ---- Choosing how the knights look ----
 
@@ -54,8 +52,7 @@ export async function startBridge(root: HTMLElement) {
   // ---- Everything around the game ----
 
   const shell = createShell(root, {
-    name: t.bridge.title,
-    about: t.bridge.about,
+    game: bridge,
     goalIcon: 'castle',
     loadingIcon: 'colour',
     extras: Object.values(wardrobe),
@@ -78,7 +75,7 @@ export async function startBridge(root: HTMLElement) {
   let shownCount: number | null = null
   let resultTimer = 0
 
-  const game: BridgeGame = new BridgeGame(canvas, {
+  const makeGame = () => new BridgeGame(canvas, {
     count(value, x, y) {
       if (value !== shownCount) {
         shownCount = value
@@ -97,11 +94,13 @@ export async function startBridge(root: HTMLElement) {
       hint.hidden = !waiting
     },
     castle(strength) {
-      shell.setGoal(String(strength), text().bridge.castleNeeds(strength))
+      shell.setGoal(String(strength), t.bridge.castleNeeds(strength))
     },
     phase: showPhase,
   })
 
+  // Behind the loading screen, in case this browser can't draw in 3D.
+  const game: BridgeGame = await shell.load(async () => makeGame())
   const pack = await shell.load(loadPack)
   game.usePack(pack)
   // Building everything for the first frame takes a moment, so do it behind the loading screen.
@@ -118,19 +117,18 @@ export async function startBridge(root: HTMLElement) {
   }
 
   function showResult(won: boolean, { stars, missing, reward, levelUp }: Result) {
-    const { bridge, shell: words } = text()
     if (!won) {
       // Show the gap as that many missing friends, in tens-frame rows of five.
       const friends = Array.from({ length: missing }, () => el('i', {}, icon('knight')))
       const picture = el('div', { class: 'bridge-missing' }, ...friends)
-      shell.showResult({ won, heading: bridge.missing(missing), picture, levelUp })
+      shell.showResult({ won, heading: t.bridge.missing(missing), picture, levelUp })
       return
     }
     const heading = reward
-      ? bridge.reward[reward.kind]
+      ? t.bridge.reward[reward.kind]
       : levelUp
-        ? `${words.level(currentLevel() + 1)}!`
-        : bridge.won
+        ? t.shell.levelUp(levels.current() + 1)
+        : t.bridge.won
     shell.showResult({ won, heading, stars, levelUp })
   }
 

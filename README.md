@@ -30,7 +30,9 @@ The site is hosted on [Vercel](https://vercel.com), set up by [`vercel.json`](ve
 | `src/curriculum/` | What is taught, in what order. Add a curriculum here and it appears in the settings. |
 | `src/locale/` | All words, written and spoken |
 | `src/ui/` | The UI Kit: every button, dialog and icon. See them all at `/ui-kit.html` |
-| `src/shell/` | The screens around every game: title, top bar, result, levels and settings |
+| `src/shell/` | The screens around every game: title, top bar, result, levels and grown-ups' settings |
+| `src/home/` | The front page, for choosing a game |
+| `src/games/index.ts` | The list of games. [How to add one](docs/design/ui-kit.md#adding-a-game) |
 | `src/games/bridge/level.ts` | The rules and level generator for Knight Bridge, with tests beside it |
 | `src/games/bridge/art/` | Loading and drawing characters and scenery |
 | `src/games/bridge/` | The rest of Knight Bridge: movement, effects and controls |

@@ -1,4 +1,4 @@
-import { progress } from './progress'
+import { settings } from './settings'
 
 /** Sound effects are made in code, so there are no audio files to load or license. */
 let ctx: AudioContext | null = null
@@ -29,7 +29,7 @@ interface Tone {
 }
 
 function tone({ from, to = from, length, type = 'sine', volume = 1, delay = 0 }: Tone) {
-  if (!ctx || !out || !progress.sound) return
+  if (!ctx || !out || !settings.data.sound) return
   const t = ctx.currentTime + delay
   const osc = ctx.createOscillator()
   const gain = ctx.createGain()
@@ -45,7 +45,7 @@ function tone({ from, to = from, length, type = 'sine', volume = 1, delay = 0 }:
 }
 
 function noise(length: number, cutoff: number, volume: number) {
-  if (!ctx || !out || !progress.sound) return
+  if (!ctx || !out || !settings.data.sound) return
   const buffer = ctx.createBuffer(1, ctx.sampleRate * length, ctx.sampleRate)
   const data = buffer.getChannelData(0)
   for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 2
@@ -118,7 +118,7 @@ export function hush() {
 /** Text-to-speech is fine for numbers and phrases. Phonics will need real recordings. */
 export function speak(text: string) {
   const synth = window.speechSynthesis
-  if (!synth || !progress.voice || !progress.sound) return
+  if (!synth || !settings.data.voice || !settings.data.sound) return
   synth.cancel()
   const line = new SpeechSynthesisUtterance(text)
   line.lang = lang

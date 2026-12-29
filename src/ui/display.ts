@@ -50,3 +50,13 @@ export function progressBar(label: string) {
     },
   }
 }
+
+/** A picture to press, with a name under it. Goes to another page. */
+export function pictureCard({ href, picture, name }: { href: string; picture: string; name: string }) {
+  return el(
+    'a',
+    { class: 'ui-card', href, draggable: 'false' },
+    el('img', { src: picture, alt: '', width: '900', height: '750', draggable: 'false' }),
+    el('span', {}, name),
+  )
+}

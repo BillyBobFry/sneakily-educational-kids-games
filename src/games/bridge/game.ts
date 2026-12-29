@@ -1,9 +1,6 @@
 import * as THREE from 'three'
 import { hush, sfx, speak } from '../../audio'
-import { getCurriculum } from '../../curriculum'
-import { getLocale } from '../../locale'
-import { currentLevel, currentStep, levelLost, levelWon } from '../../levels'
-import { progress, save } from '../../progress'
+import { words } from '../../settings'
 import { Castle } from './castle'
 import { Crowd } from './crowd'
 import { Effects } from './effects'
@@ -12,6 +9,7 @@ import type { LineUp, Pack } from './art/pack'
 import { LANE_X, Obstacle, waveBanners } from './gates'
 import { colours, rewards, type Reward } from './gear'
 import { applyOp, makeLevel, seeded, stars, type Level, type Op, type Side } from './level'
+import { currentStep, levels, progress, save } from './progress'
 import { Scenery } from './scenery'
 
 export type Phase = 'title' | 'run' | 'attack' | 'won' | 'lost'
@@ -146,7 +144,7 @@ export class BridgeGame {
   }
 
   get locale() {
-    return getLocale(getCurriculum(progress.curriculum).locale)
+    return words()
   }
 
   /** Puts on whatever the player has chosen. */
@@ -187,7 +185,7 @@ export class BridgeGame {
   /** The first retry is the same castle, so what they noticed pays off. Then it changes. */
   retry() {
     if (this.fails >= 2) {
-      levelLost()
+      levels.lost()
       this.newLevel()
     } else {
       this.build()
@@ -462,7 +460,7 @@ export class BridgeGame {
 
   private win() {
     const earned = stars(this.level, this.count)
-    const levelUp = levelWon(earned, this.fails)
+    const levelUp = levels.won(earned, this.fails)
     const wins = progress.wins + 1
     const reward = rewards.find((r) => r.wins === wins)
     save({
@@ -476,7 +474,12 @@ export class BridgeGame {
     for (const x of [-4, 0, 4]) this.effects.burst(x, 3, this.castleZ + 4, 50, 9)
     const lines = this.locale.say.won
     const cheer = lines[wins % lines.length]
-    speak(levelUp ? `${cheer} ${this.locale.shell.level(currentLevel() + 1)}!` : cheer)
+    const { bridge, shell } = this.locale
+    const news = [
+      ...(reward ? [bridge.reward[reward.kind]] : []),
+      ...(levelUp ? [shell.levelUp(levels.current() + 1)] : []),
+    ]
+    speak([cheer, ...news].join(' '))
     this.setPhase('won', { stars: earned, missing: 0, reward, levelUp })
   }
 

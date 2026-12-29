@@ -18,7 +18,7 @@ svg { display: block; width: 100%; height: 100%; }
   outline-offset: 3px;
 }
 /* These sit on top of a game, so the ring is white against their own dark edge. */
-:is(.ui-round, .ui-big, .ui-pill):focus-visible { outline: 5px solid var(--paper); }
+:is(.ui-round, .ui-big, .ui-pill, .ui-card):focus-visible { outline: 5px solid var(--paper); }
 .ui-round, .ui-big, .ui-tile { display: grid; place-items: center; flex: none; }
 .ui-round, .ui-big, .ui-pill, .ui-tile { transition: translate 0.08s, box-shadow 0.08s; }
 
@@ -95,6 +95,27 @@ svg { display: block; width: 100%; height: 100%; }
 .ui-text-button.quiet { background: var(--paper-quiet); }
 .ui-text-button.main { background: var(--sun); font-size: 20px; font-weight: 800; }
 .ui-text-button:active { box-shadow: inset 0 0 0 3px var(--ink); }
+
+/* A game to choose. */
+.ui-card {
+  position: relative;
+  flex: 0 1 460px;
+  max-width: 100%;
+  min-width: 260px;
+  overflow: hidden;
+  border: 5px solid var(--ink);
+  border-radius: 36px;
+  background: var(--ink);
+  box-shadow: 0 9px 0 var(--ink);
+  color: var(--paper);
+  text-align: center;
+  text-decoration: none;
+  touch-action: manipulation;
+  transition: translate 0.08s, box-shadow 0.08s;
+}
+.ui-card:active { translate: 0 7px; box-shadow: 0 2px 0 var(--ink); }
+.ui-card img { display: block; width: 100%; height: auto; }
+.ui-card span { display: block; padding: 8px 14px 4px; font-size: 30px; font-weight: 800; line-height: 1.25; }
 
 /* ---- Words and pictures on top of a game ---- */
 
@@ -177,7 +198,9 @@ svg { display: block; width: 100%; height: 100%; }
 .ui-dialog-body { display: flex; flex-direction: column; padding: 24px; }
 .ui-dialog h2 { margin: 0 0 6px; font-size: 30px; font-weight: 800; line-height: 1.1; }
 .ui-dialog p { margin: 0 0 14px; }
-.ui-dialog .ui-text-button + .ui-text-button { margin-top: 12px; }
+.ui-dialog-body > .ui-round { align-self: center; margin-bottom: 5px; }
+.ui-section { display: flex; flex-direction: column; margin: 8px 0 18px; padding-top: 16px; border-top: 2px solid var(--paper-shade); }
+.ui-section h3 { margin: 0 0 2px; font-size: 22px; font-weight: 800; }
 .ui-dialog:has(.ui-tiles) { width: min(360px, calc(100vw - 28px)); }
 .ui-dialog:has(.ui-tiles) h2 { text-align: center; }
 .ui-small { font-size: 15px; }
@@ -207,10 +230,11 @@ svg { display: block; width: 100%; height: 100%; }
   .ui-stars i { width: 60px; height: 60px; }
   .ui-tiles { grid-template-columns: repeat(6, 1fr); }
   .ui-tile { height: 72px; }
+  .ui-card { flex-basis: 300px; }
   .ui-dialog:has(.ui-tiles) { width: min(560px, calc(100vw - 28px)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ui-stars .on, .ui-pill.up { animation: none; }
-  .ui-round, .ui-big, .ui-pill, .ui-tile, .ui-progress b { transition: none; }
+  .ui-round, .ui-big, .ui-pill, .ui-tile, .ui-card, .ui-progress b { transition: none; }
 }

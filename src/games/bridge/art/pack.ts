@@ -106,8 +106,7 @@ export async function loadPack(progress: (fraction: number) => void = () => {}):
   }
   // KayKit's characters came first, so the extra equipment is in a file of its own.
   const gear = track(fetchModel(`${base}gear.glb`))
-  const [knight, foe, brute, world] = await Promise.all(names.map(load))
-  const loose = await gear
+  const [loose, knight, foe, brute, world] = await Promise.all([gear, ...names.map(load)] as const)
   const cast = (role: Role, { model, map }: Awaited<ReturnType<typeof load>>) => {
     const { unit, middle, capacity, finish } = roles[role]
     const rig = new Rig(model, unit, middle)

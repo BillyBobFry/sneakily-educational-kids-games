@@ -1,46 +1,84 @@
-import { allSteps, getCurriculum, type DifficultyStep } from './curriculum'
-import { progress, save } from './progress'
+import { settings } from './settings'
+import type { Saved } from './storage'
+
+/** Where a player has got to in one game. Each game saves its own. */
+export interface LevelProgress {
+  /** The curriculum these levels belong to. */
+  curriculum: string
+  /** Position along the levels. The whole part is the current one, counting from 0. */
+  skill: number
+  /** The highest level reached so far, which stays open after going back to an earlier one. */
+  reached: number
+  /** The id of a level fixed by a grown-up, or null to move up by playing. */
+  fixedStep: string | null
+}
+
+export const firstLevel: LevelProgress = { curriculum: 'england', skill: 0, reached: 0, fixedStep: null }
+
+export interface LevelGroup {
+  label: string
+  levels: { id: string; label: string }[]
+}
+
+export type Levels = ReturnType<typeof createLevels>
 
 /**
- * Levels, as players see them. Each one is a step of the curriculum. Playing
- * well moves you up, but you only ever go back down by choosing to.
+ * A game's levels, as players see them. Playing well moves you up, but you only
+ * ever go back down by choosing to. `groups` lists the levels for a curriculum.
  */
+export function createLevels(progress: Saved<LevelProgress>, groups: (curriculum: string) => LevelGroup[]) {
+  /** Levels from another curriculum mean nothing in this one, so start again. */
+  const now = () => {
+    const { curriculum } = settings.data
+    if (progress.data.curriculum !== curriculum) progress.save({ ...firstLevel, curriculum })
+    return progress.data
+  }
+  const all = () => groups(settings.data.curriculum)
+  const list = () => all().flatMap((group) => group.levels)
+  const last = () => list().length - 1
 
-const steps = () => allSteps(getCurriculum(progress.curriculum))
+  const fixed = () => now().fixedStep
+  const current = () => {
+    const at = list().findIndex((level) => level.id === fixed())
+    return at >= 0 ? at : Math.min(last(), Math.floor(now().skill))
+  }
+  const highest = () => Math.min(last(), Math.max(now().reached, Math.floor(now().skill)))
+  /** Not while a grown-up has fixed the level. */
+  const canChoose = () => fixed() === null
 
-export const levelCount = () => steps().length
+  return {
+    groups: all,
+    count: () => list().length,
+    current,
+    highest,
+    canChoose,
+    fixed,
 
-/** The level being played, counting from 0. */
-export function currentLevel(): number {
-  const fixed = steps().findIndex((step) => step.id === progress.fixedStep)
-  return fixed >= 0 ? fixed : Math.min(levelCount() - 1, Math.floor(progress.skill))
-}
+    choose(level: number) {
+      if (!canChoose() || level < 0 || level > highest() || level === current()) return
+      progress.save({ reached: highest(), skill: level })
+    },
 
-export const currentStep = (): DifficultyStep => steps()[currentLevel()]
+    /** For grown-ups: always play this level, or null to go back to moving up. */
+    fix(id: string | null) {
+      now()
+      progress.save({ fixedStep: id })
+    },
 
-/** The highest level that can be chosen. */
-export const highestLevel = () =>
-  Math.min(levelCount() - 1, Math.max(progress.reached, Math.floor(progress.skill)))
+    /** Moves along after a win, and says whether that reached the next level. */
+    won(stars: number, triesLost: number): boolean {
+      if (!canChoose()) return false
+      const before = current()
+      const gain = triesLost > 0 ? 0.15 : [0, 0.1, 0.3, 0.5][stars]
+      const skill = Math.min(list().length - 0.01, now().skill + gain)
+      progress.save({ skill, reached: Math.max(highest(), Math.floor(skill)) })
+      return current() > before
+    },
 
-/** A grown-up can fix the level in the settings, and then it can't be changed here. */
-export const canChooseLevel = () => progress.fixedStep === null
-
-export function chooseLevel(level: number) {
-  if (!canChooseLevel() || level < 0 || level > highestLevel() || level === currentLevel()) return
-  save({ reached: highestLevel(), skill: level })
-}
-
-/** Moves along after a win, and says whether that reached the next level. */
-export function levelWon(stars: number, triesLost: number): boolean {
-  if (!canChooseLevel()) return false
-  const before = currentLevel()
-  const gain = triesLost > 0 ? 0.15 : [0, 0.1, 0.3, 0.5][stars]
-  const skill = Math.min(levelCount() - 0.01, progress.skill + gain)
-  save({ skill, reached: Math.max(highestLevel(), Math.floor(skill)) })
-  return currentLevel() > before
-}
-
-/** Slips back a little after losing, but never below the level being played. */
-export function levelLost() {
-  save({ skill: Math.max(Math.floor(progress.skill), progress.skill - 0.3) })
+    /** Slips back a little after losing, but never below the level being played. */
+    lost() {
+      const { skill } = now()
+      progress.save({ skill: Math.max(Math.floor(skill), skill - 0.3) })
+    },
+  }
 }
