@@ -1,7 +1,8 @@
 import { hush, sfx, unlockAudio } from '../../audio'
 import { words } from '../../settings'
 import { createShell } from '../../shell/shell'
-import { bigButton, letterButton, roundButton, setSwatch } from '../../ui/buttons'
+import { createWardrobe, upTo } from '../../shell/wardrobe'
+import { bigButton, letterButton } from '../../ui/buttons'
 import { dialogIsOpen } from '../../ui/dialog'
 import { thought, wordTiles } from '../../ui/display'
 import { el } from '../../ui/dom'
@@ -23,24 +24,29 @@ export async function startWizard(root: HTMLElement) {
 
   // ---- Choosing how the wizard looks ----
 
-  const choices = { colour: colours, skin: skins }
-  const wardrobeButton = (kind: keyof typeof choices) =>
-    roundButton({
-      id: kind,
-      icon: kind === 'colour' ? 'wizard' : 'face',
-      label: t.wizard[kind],
-      onPress: () => {
-        save({ [kind]: (progress[kind] + 1) % choices[kind].length })
-        game.dress()
-        showWardrobe()
-        sfx.pick()
+  const wardrobe = createWardrobe(
+    [
+      {
+        id: 'colour',
+        icon: 'wizard',
+        label: t.wizard.colour,
+        options: () => upTo(colours.length),
+        chosen: () => progress.colour,
+        choose: (colour) => save({ colour }),
+        swatches: colours,
       },
-    })
-  const wardrobe = { colour: wardrobeButton('colour'), skin: wardrobeButton('skin') }
-  const showWardrobe = () => {
-    setSwatch(wardrobe.colour, colours[progress.colour % colours.length])
-    setSwatch(wardrobe.skin, skins[progress.skin % skins.length])
-  }
+      {
+        id: 'skin',
+        icon: 'face',
+        label: t.shell.change.skin,
+        options: () => upTo(skins.length),
+        chosen: () => progress.skin,
+        choose: (skin) => save({ skin }),
+        swatches: skins,
+      },
+    ],
+    () => game.dress(),
+  )
 
   // ---- Everything around the game ----
 
@@ -48,7 +54,7 @@ export async function startWizard(root: HTMLElement) {
     game: wizard,
     goalIcon: 'spell',
     loadingIcon: 'wizard',
-    extras: Object.values(wardrobe),
+    extras: wardrobe.buttons,
     toTitle: () => game.toTitle(),
     play: () => game.play(),
     next: () => game.next(),
@@ -180,7 +186,7 @@ export async function startWizard(root: HTMLElement) {
   game.useArt(art)
   // Building everything for the first frame takes a moment, so do it behind the loading screen.
   game.render()
-  showWardrobe()
+  wardrobe.show()
   shell.loaded()
 
   function showResult({ won, stars, missing, levelUp }: Result) {

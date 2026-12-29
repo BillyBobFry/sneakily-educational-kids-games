@@ -17,6 +17,12 @@ export const site = {
     levelLocked: (n: number) => `Level ${n}, locked`,
     chooseLevel: 'Choose a level',
     close: 'Close',
+    change: {
+      colour: 'Change colour',
+      skin: 'Change face',
+      helmet: 'Change helmet',
+      sword: 'Change sword',
+    },
     stars: (n: number) => `${n} out of 3 stars`,
     opensNewTab: '(opens in a new tab)',
     loadFailed: 'The game couldn’t start. Check the internet connection, or try a different browser.',

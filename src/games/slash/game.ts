@@ -12,13 +12,14 @@ import { Outdoors } from '../../world/outdoors'
 import { dressBrute, dressFoe } from '../../world/skeletons'
 import { Stage } from '../../world/stage'
 import { gust, HOP, judge, levelAt, nextNumber, pace, solvable, starsFor, sum, targetAt, type Level } from './horde'
+import { SLASHES, type Prize } from './prizes'
 import { levels, progress, won } from './progress'
 import { Trail, type Point } from './trail'
 
 export const wanted: Wanted = { characters: ['knight', 'foe', 'brute'], scenery: ['forest'] }
 
 export type Phase = 'title' | 'fight' | 'won' | 'lost' | 'over'
-export type Ending = { won: true; stars: number; levelUp: boolean } | { won: false; left: number }
+export type Ending = { won: true; stars: number; levelUp: boolean; prize?: Prize } | { won: false; left: number }
 
 interface Events {
   phase: (phase: Phase) => void
@@ -127,6 +128,8 @@ export class SlashGame {
   /** Nothing marches until the player has made a move. */
   begun = false
   private nextFoe = 0
+  /** They've just won something to wear. */
+  private admiring = false
   private dressed = 0
   private strikes: Strike[] = []
   private returning: { time: number; from: Point } | null = null
@@ -180,17 +183,13 @@ export class SlashGame {
     this.labels.clear()
     this.labels.add(this.myLabel.sprite, this.kingLabel.sprite)
 
-    const helmet = progress.wins % this.art.choices('knight', 'helmet')
-    const sword = progress.wins % this.art.choices('knight', 'sword')
+    this.admiring = false
     this.guards = [0, -1.9, 1.9].map((x, i) => {
-      const gear = ['cape', 'tabard', 'skirt', 'shield0', `helmet${helmet}`, `crest${helmet}`, `sword${sword}`]
-      const figure = this.art.figure('knight', ...gear)
-      figure.team.set(colours[i % colours.length])
-      figure.skin.set(skins[i % skins.length])
-      figure.play('idle')
+      const figure = this.art.figure('knight').play('idle')
       const home = { x, y: 0, z: LINE + (i ? 2.1 : 1.6) }
       return { ...home, home, figure, state: 'here' as const, time: 0, yaw: Math.PI }
     })
+    this.dress()
     this.king = dressBrute(this.art, true)
     this.kingAt = { ...KING, vy: 0, gone: false, tumble: 0 }
 
@@ -204,6 +203,19 @@ export class SlashGame {
     }
     this.events.goal(this.target)
     this.events.health(1)
+  }
+
+  /** Puts on whatever the player has chosen. The other two are plain, so that theirs stands out. */
+  dress() {
+    const { colour, skin } = progress
+    this.guards.forEach(({ figure }, i) => {
+      const { helmet, sword } = i ? { helmet: 0, sword: 0 } : progress
+      const gear = ['cape', 'tabard', 'skirt', 'shield0', `helmet${helmet}`, `crest${helmet}`, `sword${sword}`]
+      figure.wearing = new Set(['body', ...gear])
+      figure.team.set(colours[(colour + i) % colours.length])
+      figure.skin.set(skins[(skin + i) % skins.length])
+    })
+    this.trail.colour = SLASHES[progress.sword] ?? SLASHES[0]
   }
 
   /** The very first round, where a hand shows what to do. */
@@ -688,8 +700,20 @@ export class SlashGame {
   private finish() {
     const happy = this.phase === 'won'
     this.go('over')
-    if (happy) this.events.over({ won: true, stars: starsFor(this.left), levelUp: won() })
-    else this.events.over({ won: false, left: this.health })
+    if (!happy) {
+      this.events.over({ won: false, left: this.health })
+      return
+    }
+    const { levelUp, prize } = won()
+    if (prize) {
+      this.admiring = true
+      this.dress()
+      const { x, z } = this.guards[0]
+      this.effects.sparkle(x, 2.4, z, 40, 1.6)
+      this.effects.burst(x, 3, z, 60, 6)
+      speak(words().slash.say.prize(prize.name))
+    }
+    this.events.over({ won: true, stars: starsFor(this.left), levelUp, prize })
   }
 
   // ---- Every frame ----
@@ -817,13 +841,20 @@ export class SlashGame {
   private placeCamera() {
     const { stage } = this
     const { upright, sideways } = stage
+    // How much shorter this screen is than a tall phone, which leaves less room between the buttons.
+    const short = Math.max(0, stage.camera.aspect - 0.47) * 22
     if (this.phase === 'title') {
-      stage.look([Math.sin(this.time * 0.3) * 1.2, 2.5, LINE + (upright ? 10 : 8.4)], [0, upright ? 1.2 : 1.5, LINE])
+      const back = upright ? 10 + short : 8.4
+      stage.look([Math.sin(this.time * 0.3) * 1.2, 2.5, LINE + back], [0, upright ? 1.2 - short * 0.45 : 1.5, LINE])
     } else if (this.phase === 'fight') {
-      // Further out on short phones, where the buttons take up more of the screen.
-      const short = Math.max(0, stage.camera.aspect - 0.47) * 22
       if (upright) stage.look([0, 19 + short, 18 + short * 0.8], [0, 0, -short * 0.6])
       else stage.look([0, 23, 19], [0, 0, sideways ? -1.6 : -1])
+    } else if (this.admiring) {
+      // Right up close, to see what they've won.
+      const { x, z } = this.guards[0].home
+      const beside = sideways ? 1.9 : 0
+      if (upright) stage.look([x, 2.6, z + 7.5 + short], [x, 0.4 - short * 0.3, z])
+      else stage.look([x + beside, 2.6, z + 6.5], [x + beside, sideways ? 1.4 : 0.6, z])
     } else {
       // Close enough to see who's cheering, or laughing.
       const beside = sideways ? 4 : 0

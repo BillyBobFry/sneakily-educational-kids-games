@@ -2,23 +2,66 @@ import { hush } from '../../audio'
 import { words } from '../../settings'
 import { createShell } from '../../shell/shell'
 import { steerWith } from '../../shell/steer'
+import { createWardrobe, upTo } from '../../shell/wardrobe'
 import { dialogIsOpen } from '../../ui/dialog'
 import { progressBar } from '../../ui/display'
 import { el } from '../../ui/dom'
 import { icon } from '../../ui/icons'
 import { loadArt } from '../../world/art'
+import { colours, skins } from '../../world/looks'
 import { run } from '../../world/stage'
 import { SlashGame, wanted } from './game'
 import { slash } from './info'
-import { levels, progress } from './progress'
+import { owned } from './prizes'
+import { beaten, levels, progress, save } from './progress'
 import './slash.css'
 
 export async function startSlash(root: HTMLElement) {
   const t = words()
+  const wardrobe = createWardrobe(
+    [
+      {
+        id: 'colour',
+        icon: 'colour',
+        label: t.shell.change.colour,
+        options: () => upTo(colours.length),
+        chosen: () => progress.colour,
+        choose: (colour) => save({ colour }),
+        swatches: colours,
+      },
+      {
+        id: 'skin',
+        icon: 'face',
+        label: t.shell.change.skin,
+        options: () => upTo(skins.length),
+        chosen: () => progress.skin,
+        choose: (skin) => save({ skin }),
+        swatches: skins,
+      },
+      {
+        id: 'helmet',
+        icon: 'helmet',
+        label: t.shell.change.helmet,
+        options: () => owned('helmet', beaten()),
+        chosen: () => progress.helmet,
+        choose: (helmet) => save({ helmet }),
+      },
+      {
+        id: 'sword',
+        icon: 'sword',
+        label: t.shell.change.sword,
+        options: () => owned('sword', beaten()),
+        chosen: () => progress.sword,
+        choose: (sword) => save({ sword }),
+      },
+    ],
+    () => game.dress(),
+  )
   const shell = createShell(root, {
     game: slash,
     goalIcon: 'crown',
     loadingIcon: 'sword',
+    extras: wardrobe.buttons,
     toTitle: () => game.toTitle(),
     play: () => game.play(),
     next: () => game.next(),
@@ -35,8 +78,10 @@ export async function startSlash(root: HTMLElement) {
     async () =>
       new SlashGame(canvas, {
         phase(phase) {
-          if (phase === 'title') shell.showTitle()
-          else if (phase !== 'over') shell.showPlaying()
+          if (phase === 'title') {
+            wardrobe.show()
+            shell.showTitle()
+          } else if (phase !== 'over') shell.showPlaying()
           health.element.hidden = phase !== 'fight'
         },
         goal: (target) => shell.setGoal(String(target), t.slash.goal(target)),
@@ -44,8 +89,9 @@ export async function startSlash(root: HTMLElement) {
         over(ending) {
           const lines = t.slash.won
           if (ending.won) {
-            const { stars, levelUp } = ending
-            shell.showResult({ won: true, heading: lines[(progress.wins - 1) % lines.length], stars, levelUp })
+            const { stars, levelUp, prize } = ending
+            const heading = prize ? t.slash.prize(prize.name) : lines[(progress.wins - 1) % lines.length]
+            shell.showResult({ won: true, heading, stars, levelUp })
           } else shell.showResult({ won: false, heading: t.slash.left(ending.left), levelUp: false })
         },
       }),

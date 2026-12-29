@@ -32,8 +32,14 @@ export class Trail {
       part.count = 0
       this.group.add(part)
     }
-    return { mesh, joint }
+    return { mesh, joint, material }
   })
+
+  /** The middle of the line. */
+  set colour(colour: string) {
+    this.layers.at(-1)!.material.color.set(colour)
+  }
+
   private readonly from = new THREE.Vector3()
   private readonly to = new THREE.Vector3()
   private readonly up = new THREE.Vector3(0, 1, 0)

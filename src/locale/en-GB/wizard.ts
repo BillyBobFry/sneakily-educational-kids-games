@@ -53,7 +53,6 @@ export const wizard = {
   about:
     'Your child is a wizard whose spells change words. Swapping one letter turns a skeleton’s bat into a hat that drops over his eyes. The new word is only read aloud after they cast it, so they have to read it first. Some letters make words that aren’t real. Those turn into little monsters, and the game always says that they aren’t real words.',
   colour: 'Change robe',
-  skin: 'Change face',
   cast: 'Cast the spell',
   letter: (letter: string) => `Letter ${letter}`,
   spells: (n: number) => (n === 1 ? '1 spell left' : `${n} spells left`),

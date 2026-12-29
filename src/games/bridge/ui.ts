@@ -1,10 +1,10 @@
-import { hush, sfx, unlockAudio } from '../../audio'
+import { hush, unlockAudio } from '../../audio'
 import { words } from '../../settings'
 import { createShell } from '../../shell/shell'
-import { roundButton, setSwatch } from '../../ui/buttons'
+import { createWardrobe, upTo } from '../../shell/wardrobe'
 import { dialogIsOpen } from '../../ui/dialog'
 import { el } from '../../ui/dom'
-import { icon, type IconName } from '../../ui/icons'
+import { icon } from '../../ui/icons'
 import { loadArt } from '../../world/art'
 import { colours, skins } from '../../world/looks'
 import { run } from '../../world/stage'
@@ -19,37 +19,45 @@ export async function startBridge(root: HTMLElement) {
 
   // ---- Choosing how the knights look ----
 
-  const choices = {
-    colour: () => colours.length,
-    skin: () => skins.length,
-    helmet: () => Math.min(game.helmets, owned('helmet', progress.wins)),
-    sword: () => Math.min(game.swords, owned('sword', progress.wins)),
-  }
-  const wardrobeButton = (kind: keyof typeof choices, name: IconName) =>
-    roundButton({
-      id: kind,
-      icon: name,
-      label: t.bridge[kind],
-      onPress: () => {
-        save({ [kind]: (progress[kind] + 1) % choices[kind]() })
-        game.dress()
-        showWardrobe()
-        sfx.pick()
+  const wardrobe = createWardrobe(
+    [
+      {
+        id: 'colour',
+        icon: 'colour',
+        label: t.shell.change.colour,
+        options: () => upTo(colours.length),
+        chosen: () => progress.colour,
+        choose: (colour) => save({ colour }),
+        swatches: colours,
       },
-    })
-  const wardrobe = {
-    colour: wardrobeButton('colour', 'colour'),
-    skin: wardrobeButton('skin', 'face'),
-    helmet: wardrobeButton('helmet', 'helmet'),
-    sword: wardrobeButton('sword', 'sword'),
-  }
-  const showWardrobe = () => {
-    setSwatch(wardrobe.colour, colours[progress.colour % colours.length])
-    setSwatch(wardrobe.skin, skins[progress.skin % skins.length])
-    // These two only appear once there is something to swap.
-    wardrobe.helmet.hidden = owned('helmet', progress.wins) < 2
-    wardrobe.sword.hidden = owned('sword', progress.wins) < 2
-  }
+      {
+        id: 'skin',
+        icon: 'face',
+        label: t.shell.change.skin,
+        options: () => upTo(skins.length),
+        chosen: () => progress.skin,
+        choose: (skin) => save({ skin }),
+        swatches: skins,
+      },
+      {
+        id: 'helmet',
+        icon: 'helmet',
+        label: t.shell.change.helmet,
+        options: () => upTo(owned('helmet', progress.wins)),
+        chosen: () => progress.helmet,
+        choose: (helmet) => save({ helmet }),
+      },
+      {
+        id: 'sword',
+        icon: 'sword',
+        label: t.shell.change.sword,
+        options: () => upTo(owned('sword', progress.wins)),
+        chosen: () => progress.sword,
+        choose: (sword) => save({ sword }),
+      },
+    ],
+    () => game.dress(),
+  )
 
   // ---- Everything around the game ----
 
@@ -57,11 +65,11 @@ export async function startBridge(root: HTMLElement) {
     game: bridge,
     goalIcon: 'castle',
     loadingIcon: 'colour',
-    extras: Object.values(wardrobe),
+    extras: wardrobe.buttons,
     toTitle: () => {
       game.dress()
       game.toTitle()
-      showWardrobe()
+      wardrobe.show()
     },
     play: () => game.play(),
     next: () => game.next(),
@@ -134,7 +142,7 @@ export async function startBridge(root: HTMLElement) {
     shell.showResult({ won, heading, stars, levelUp })
   }
 
-  showWardrobe()
+  wardrobe.show()
 
   // ---- Choosing a side: swipe, tap or arrow keys ----
 

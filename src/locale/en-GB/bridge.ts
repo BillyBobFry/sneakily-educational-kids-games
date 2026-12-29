@@ -11,10 +11,6 @@ export const bridge = {
   title: 'Knight Bridge',
   about:
     'Your child leads an army of knights, picking the gate that makes it biggest. Ten knights join up to make a giant, so 23 looks like two giants and three knights. In a fight, each skeleton knocks out one knight.',
-  colour: 'Change colour',
-  skin: 'Change face',
-  helmet: 'Change helmet',
-  sword: 'Change sword',
   castleNeeds: (n: number) => `The castle needs ${n}`,
   won: 'You did it!',
   reward: { helmet: 'New helmet!', sword: 'New sword!' },

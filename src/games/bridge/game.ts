@@ -129,14 +129,6 @@ export class BridgeGame {
     this.stage.cut()
   }
 
-  get helmets() {
-    return this.art.choices('knight', 'helmet')
-  }
-
-  get swords() {
-    return this.art.choices('knight', 'sword')
-  }
-
   get locale() {
     return words()
   }
