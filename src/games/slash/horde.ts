@@ -3,7 +3,7 @@ import type { Random } from '../../random'
 /** The numbers: who marches in, and which of them add up. No graphics in here. */
 
 export interface Level {
-  /** The numbers to make, in order. The king changes to the next one as he gets weaker. */
+  /** The numbers to make. Each round has just one, and winning moves on to the next. */
   targets: number[]
   /** How many numbers it can take to make one: a pair, or three. Never needs more than this. */
   size: 2 | 3
@@ -25,21 +25,20 @@ export interface Level {
  */
 export const LEVELS: Level[] = [
   { targets: [5], size: 2, most: 4, health: 10, every: 3.8, speed: 0.5, crowd: 5, few: 4 },
-  { targets: [6, 7], size: 2, most: 5, health: 14, every: 3.8, speed: 0.52, crowd: 6, few: 4 },
-  { targets: [8, 9], size: 2, most: 7, health: 16, every: 3.8, speed: 0.54, crowd: 6, few: 5 },
-  { targets: [10], size: 2, most: 9, health: 18, every: 4, speed: 0.5, crowd: 7, few: 5 },
-  { targets: [11, 12, 13], size: 2, most: 9, health: 20, every: 3.8, speed: 0.54, crowd: 7, few: 5 },
-  { targets: [14, 16, 18], size: 2, most: 12, health: 22, every: 3.7, speed: 0.56, crowd: 7, few: 5 },
-  { targets: [20], size: 2, most: 15, health: 24, every: 3.6, speed: 0.58, crowd: 7, few: 5 },
-  { targets: [10, 12], size: 3, most: 5, health: 28, every: 3.4, speed: 0.54, crowd: 8, few: 6 },
-  { targets: [13, 15], size: 3, most: 7, health: 27, every: 3.2, speed: 0.58, crowd: 8, few: 6 },
-  { targets: [16, 18, 20], size: 3, most: 9, health: 30, every: 3, speed: 0.62, crowd: 9, few: 6 },
+  { targets: [6, 7], size: 2, most: 5, health: 14, every: 3.8, speed: 0.52, crowd: 5, few: 4 },
+  { targets: [8, 9], size: 2, most: 7, health: 16, every: 3.8, speed: 0.54, crowd: 5, few: 4 },
+  { targets: [10], size: 2, most: 9, health: 18, every: 4, speed: 0.5, crowd: 6, few: 4 },
+  { targets: [11, 12, 13], size: 2, most: 9, health: 20, every: 3.8, speed: 0.54, crowd: 6, few: 4 },
+  { targets: [14, 16, 18], size: 2, most: 12, health: 22, every: 3.7, speed: 0.56, crowd: 6, few: 4 },
+  { targets: [20], size: 2, most: 15, health: 24, every: 3.6, speed: 0.58, crowd: 6, few: 4 },
+  { targets: [10, 12], size: 3, most: 5, health: 28, every: 3.4, speed: 0.54, crowd: 7, few: 5 },
+  { targets: [13, 15], size: 3, most: 7, health: 27, every: 3.2, speed: 0.58, crowd: 7, few: 5 },
+  { targets: [16, 18, 20], size: 3, most: 9, health: 30, every: 3, speed: 0.62, crowd: 7, few: 5 },
 ]
 export const levelAt = (level: number) => LEVELS[Math.min(level, LEVELS.length - 1)]
 
-/** The number to make when the king has this much health left. */
-export const targetAt = ({ targets, health }: Level, left: number) =>
-  targets[Math.min(targets.length - 1, Math.max(0, Math.floor((1 - left / health) * targets.length)))]
+/** The number to make. It stays the same for a whole round, and after losing. */
+export const targetFor = ({ targets }: Level, wins: number) => targets[wins % targets.length]
 
 export type Verdict = 'more' | 'made' | 'over'
 export const judge = (total: number, target: number): Verdict =>
@@ -72,7 +71,7 @@ export function nextNumber(numbers: readonly number[], target: number, { most, s
   // Any smaller, and nobody would be big enough to go with it.
   const least = Math.max(1, target - top * (size - 1))
   if (numbers.length && !solvable(numbers, target, size)) {
-    const fits = gaps(numbers, target, size).filter((n) => n >= 1 && (n <= top || size === 2))
+    const fits = gaps(numbers, target, size).filter((n) => n >= 1 && n <= top)
     if (fits.length) return fits[Math.floor(random() * fits.length)]
     // It takes three, so this is the second of them, and leaves something that can be the third.
     return whole(random, Math.max(least, target - numbers[0] - top), top)

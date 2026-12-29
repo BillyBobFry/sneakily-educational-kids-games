@@ -71,7 +71,12 @@ export async function startSlash(root: HTMLElement) {
   const hint = el('div', { class: 'shell-pull', hidden: true }, icon('hand'))
   const health = progressBar(t.slash.health)
   health.element.classList.add('slash-health')
-  shell.world.append(canvas, hint, health.element)
+  // At the top, beside the number to make, because a thumb covers the bottom.
+  const adding = el('span')
+  const total = el('b')
+  const off = el('p')
+  const sum = el('div', { class: 'slash-sum', role: 'status', hidden: true }, el('div', {}, adding, ' ', total), off)
+  shell.world.append(canvas, hint, health.element, sum)
 
   // Behind the loading screen, in case this browser can't draw in 3D.
   const game: SlashGame = await shell.load(
@@ -86,6 +91,15 @@ export async function startSlash(root: HTMLElement) {
         },
         goal: (target) => shell.setGoal(String(target), t.slash.goal(target)),
         health: (fraction) => health.set(fraction),
+        sum(made) {
+          sum.hidden = !made
+          if (!made) return
+          sum.dataset.verdict = made.verdict
+          sum.classList.toggle('long', made.numbers.length > 3)
+          adding.textContent = made.numbers.length > 1 ? t.slash.sum(made.numbers) : ''
+          total.textContent = String(made.total)
+          off.textContent = made.verdict === 'over' || made.verdict === 'short' ? t.slash[made.verdict](made.off) : ''
+        },
         over(ending) {
           const lines = t.slash.won
           if (ending.won) {

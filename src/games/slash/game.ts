@@ -11,7 +11,7 @@ import { colours, skins } from '../../world/looks'
 import { Outdoors } from '../../world/outdoors'
 import { dressBrute, dressFoe } from '../../world/skeletons'
 import { Stage } from '../../world/stage'
-import { gust, HOP, judge, levelAt, nextNumber, pace, solvable, starsFor, sum, targetAt, type Level } from './horde'
+import { gust, HOP, judge, levelAt, nextNumber, pace, solvable, starsFor, sum, targetFor, type Level } from './horde'
 import { SLASHES, type Prize } from './prizes'
 import { levels, progress, won } from './progress'
 import { Trail, type Point } from './trail'
@@ -21,12 +21,23 @@ export const wanted: Wanted = { characters: ['knight', 'foe', 'brute'], scenery:
 export type Phase = 'title' | 'fight' | 'won' | 'lost' | 'over'
 export type Ending = { won: true; stars: number; levelUp: boolean; prize?: Prize } | { won: false; left: number }
 
+/** `short` and `over` are mistakes, `off` by how many. */
+export type Verdict = 'adding' | 'made' | 'short' | 'over'
+export interface Sum {
+  numbers: number[]
+  total: number
+  off: number
+  verdict: Verdict
+}
+
 interface Events {
   phase: (phase: Phase) => void
-  /** The number to make has changed. */
+  /** The number to make in this round. */
   goal: (target: number) => void
   /** How much the king has left, from 0 to 1. */
   health: (fraction: number) => void
+  /** What the player has added up, or null to put it away. */
+  sum: (sum: Sum | null) => void
   over: (ending: Ending) => void
 }
 
@@ -68,6 +79,8 @@ interface Press {
   caught: Foe[]
   /** The swipe is lost, so the rest of it does nothing. */
   spent: boolean
+  /** Seconds since the finger last moved. */
+  still: number
 }
 interface Strike {
   foes: Foe[]
@@ -77,13 +90,14 @@ interface Strike {
 }
 
 const RADIUS = 13
-const LANES = 4
 /** Where they climb out, where the knights stand, and where the king does. */
 const FAR = -6
 const LINE = 6.2
 const KING: Point = { x: 0, y: 0, z: -10 }
-/** The least room between two in the same column. */
-const ROOM = 2.5
+/** The least room between two in the same column. The columns are at least this far apart too. */
+const ROOM = 3.3
+/** Nobody new arrives where they'd be in the way, if there's anywhere else. */
+const CLEAR = 1.9
 const SIZE = 1.2
 /** How high up the numbers are. */
 const TALL = 2.4
@@ -92,7 +106,16 @@ const LAST = 0.8
 /** Seconds to dash from one skeleton to the next. */
 const DASH = 0.12
 /** Seconds of seeing stars after going over. */
-const DIZZY = 1.4
+const DIZZY = 2.2
+/** How many mistakes in a row they'll wait for. */
+const PATIENCE = 2
+/** How near a finger has to be: to pass through somebody, and to start or stop on them. */
+const PASS = { number: 0.5, body: 0.3 }
+const REST = { number: 1.05, body: 1.05 }
+/** Seconds of keeping still that count as stopping. */
+const STILL = 0.12
+/** Seconds that a sum stays up after it's finished. */
+const READ = 2.4
 /** How far down the page the king's number has to stay, to be clear of the buttons. */
 const TOP = 138
 /** Moving less than this many pixels is a tap. */
@@ -115,7 +138,6 @@ export class SlashGame {
   private effects!: Effects
   private readonly trail = new Trail()
   private readonly labels = new THREE.Group()
-  private readonly myLabel = new Label('me', 2)
   private readonly kingLabel = new Label('boss', 2.8)
   private guards: Guard[] = []
   private king!: Figure
@@ -134,10 +156,11 @@ export class SlashGame {
   private strikes: Strike[] = []
   private returning: { time: number; from: Point } | null = null
   private dizzy = 0
-  /** The total that was too many, for as long as the knight sees stars. */
-  private spilt = 0
-  private swell = 0
-  private kingSwell = 0
+  /** How many times they've gone over since they last got one right. */
+  private slips = 0
+  /** Seconds left to look at a sum. */
+  private reading = Infinity
+  private summing = false
   /** How many times in a row the king has won. The skeletons are then a little slower. */
   private losses = 0
   private ended = 0
@@ -172,16 +195,17 @@ export class SlashGame {
   private newRound() {
     this.level = levelAt(levels.current())
     this.health = this.level.health
-    this.target = targetAt(this.level, this.health)
+    this.target = targetFor(this.level, progress.wins)
     this.foes = []
     this.chain = []
     this.strikes = []
     this.returning = this.last = this.pressed = null
     this.begun = false
-    this.dizzy = this.swell = this.kingSwell = 0
+    this.dizzy = this.slips = 0
     this.nextFoe = 1
     this.labels.clear()
-    this.labels.add(this.myLabel.sprite, this.kingLabel.sprite)
+    this.labels.add(this.kingLabel.sprite)
+    this.showSum(null)
 
     this.admiring = false
     this.guards = [0, -1.9, 1.9].map((x, i) => {
@@ -198,8 +222,13 @@ export class SlashGame {
       this.addFoe(2, 1, -0.5)
       this.addFoe(3, 2, 0.8)
     } else {
-      const lanes = [1, 2, 0, 3]
-      lanes.forEach((lane, i) => this.addFoe(this.pickNumber(), lane, 0.6 - i * 1.3))
+      const places = [
+        { lane: 1, z: 0.6 },
+        { lane: 2, z: -1.2 },
+        { lane: 0, z: -2.6 },
+        { lane: 1, z: -4.4 },
+      ]
+      for (const { lane, z } of places) this.addFoe(this.pickNumber(), lane, z)
     }
     this.events.goal(this.target)
     this.events.health(1)
@@ -224,6 +253,7 @@ export class SlashGame {
   }
 
   private go(phase: Phase) {
+    if (phase !== 'fight') this.showSum(null)
     this.phase = phase
     this.events.phase(phase)
   }
@@ -262,8 +292,33 @@ export class SlashGame {
 
   private laneX(lane: number) {
     // On a wide screen the king's number and the goal are in the middle, so they keep to the sides (UX-206).
-    const [inner, outer] = this.stage.upright ? [1.4, 3.6] : [4, 7.2]
-    return (lane < LANES / 2 ? -1 : 1) * (lane === 0 || lane === LANES - 1 ? outer : inner)
+    return (this.stage.upright ? [-3.5, 0, 3.5] : [-8, -4, 4, 8])[lane]
+  }
+
+  private get lanes() {
+    return this.stage.upright ? 3 : 4
+  }
+
+  /** Turning the screen upright leaves one column fewer. */
+  private laneOf(foe: Foe) {
+    return Math.min(foe.lane, this.lanes - 1)
+  }
+
+  /** How many would be in the way of slashing from here to the nearest partner for this number. */
+  private inTheWay(n: number, x: number, z: number) {
+    const { marching } = this
+    const ways = marching
+      .filter((foe) => foe.n + n === this.target)
+      .map((to) => {
+        const [dx, dz] = [to.x - x, to.z - z]
+        const long = dx * dx + dz * dz || 1
+        return marching.filter((foe) => {
+          if (foe === to) return false
+          const t = Math.max(0, Math.min(1, ((foe.x - x) * dx + (foe.z - z) * dz) / long))
+          return Math.hypot(x + dx * t - foe.x, z + dz * t - foe.z) < CLEAR
+        }).length
+      })
+    return Math.min(...ways)
   }
 
   private addFoe(n: number, lane: number, z: number) {
@@ -300,12 +355,15 @@ export class SlashGame {
     if (marching.length < this.level.few || stuck) this.nextFoe = Math.min(this.nextFoe, 0.7)
     // One more than usual if that's who they need.
     if (this.nextFoe > 0 || (marching.length >= this.level.crowd && !stuck)) return
-    const free = Array.from({ length: LANES }, (_, lane) => lane).filter((lane) =>
-      marching.every((foe) => foe.lane !== lane || foe.z > FAR + ROOM),
-    )
+    const free = Array.from({ length: this.lanes }, (_, lane) => ({ lane, order: this.random() }))
+      .filter(({ lane }) => marching.every((foe) => this.laneOf(foe) !== lane || foe.z > FAR + ROOM))
+      .toSorted((a, b) => a.order - b.order)
     if (!free.length) return
-    const lane = free[Math.floor(this.random() * free.length)]
-    const { x, z } = this.addFoe(this.pickNumber(), lane, FAR + this.random() * 0.6)
+    const n = this.pickNumber()
+    const [{ lane }] = free
+      .map((place) => ({ ...place, blocked: this.inTheWay(n, this.laneX(place.lane), FAR) }))
+      .toSorted((a, b) => (a.blocked === b.blocked ? 0 : a.blocked - b.blocked))
+    const { x, z } = this.addFoe(n, lane, FAR)
     this.effects.poof(x, 0.8, z, 1.1)
     sfx.pop()
     // Fewer of them after losing, as well as slower.
@@ -316,11 +374,11 @@ export class SlashGame {
   private blowBack(far: number) {
     if (far <= 0) return
     sfx.whoosh()
-    for (let lane = 0; lane < LANES; lane++) {
+    for (let lane = 0; lane < this.lanes; lane++) {
       let least = FAR - 0.5
       // Whoever is furthest back goes first.
       for (const foe of this.marching.toReversed()) {
-        if (foe.lane !== lane) continue
+        if (this.laneOf(foe) !== lane) continue
         foe.hop = Math.min(0, Math.max(foe.z - far, least) - foe.z)
         least = foe.z + foe.hop + ROOM
         this.effects.dust(foe.x, 0, foe.z, 5, 1.2)
@@ -340,14 +398,17 @@ export class SlashGame {
         foe.hop -= hop
         lift = Math.min(0.7, Math.abs(foe.hop) * 0.6)
         // Nobody walks through whoever is in front.
-        const ahead = this.foes.filter((other) => other.state === 'march' && other.lane === foe.lane && other.z > foe.z)
-        const limit = Math.min(...ahead.map((other) => other.z - ROOM * 0.8), LINE + 1)
-        const slow = pace((foe.z - FAR) / (LINE - FAR))
+        const ahead = this.marching.filter((other) => this.laneOf(other) === this.laneOf(foe) && other.z > foe.z)
+        const limit = Math.min(...ahead.map((other) => other.z - ROOM), LINE + 1)
+        // They stop to laugh while the sum that was wrong is up, so there's time to look at it.
+        // Not for one mistake after another, or guessing would keep them away.
+        const stopped = this.dizzy > 0 && this.slips <= PATIENCE
+        const slow = stopped ? 0 : pace((foe.z - FAR) / (LINE - FAR))
         const step = (this.level.speed / this.ease) * slow * dt
         foe.z = Math.max(foe.z + Math.min(0, hop), Math.min(limit, foe.z + hop + step))
         figure.play('run', { fade: 0.2, speed: 0.25 + 0.3 * slow })
       } else figure.play(foe.n % 2 ? 'bored' : 'idle', { fade: 0.2 })
-      foe.x += (this.laneX(foe.lane) - foe.x) * Math.min(1, dt * 6)
+      foe.x += (this.laneX(this.laneOf(foe)) - foe.x) * Math.min(1, dt * 6)
       if (foe.z >= LINE) this.raid(foe)
     } else if (foe.state === 'marked') figure.play('flinch', { fade: 0.1 })
     else if (foe.state === 'thrown') this.throwAtKing(foe)
@@ -390,7 +451,7 @@ export class SlashGame {
   // ---- Choosing ----
 
   /** Whoever is under a spot on the page, if anyone is close enough. */
-  private under(at: { x: number; y: number }, reach: number) {
+  private under(at: { x: number; y: number }, reach: typeof PASS) {
     let best: Foe | undefined
     let least = Infinity
     for (const foe of this.marching) {
@@ -398,9 +459,15 @@ export class SlashGame {
       const label = this.stage.onPage(foe.x, top, foe.z)
       const body = this.stage.onPage(foe.x, foe.y + 0.9, foe.z)
       const side = this.stage.onPage(foe.x + 1, top, foe.z)
-      const far = Math.min(Math.hypot(label.x - at.x, label.y - at.y), Math.hypot(body.x - at.x, body.y - at.y))
-      // Never smaller than a fingertip.
-      if (far < least && far < Math.max(24, (side.x - label.x) * reach)) {
+      const wide = side.x - label.x
+      const toLabel = Math.hypot(label.x - at.x, label.y - at.y)
+      const toBody = Math.hypot(body.x - at.x, body.y - at.y)
+      // Fingers aim for numbers, and the next one's number is often close to somebody's feet.
+      const far = Math.min(toLabel, toBody * 1.8)
+      // Resting on somebody is never smaller than a fingertip.
+      const tip = reach === REST ? 24 : 0
+      const near = toLabel < Math.max(tip, wide * reach.number) || toBody < Math.max(tip, wide * reach.body)
+      if (near && far < least) {
         best = foe
         least = far
       }
@@ -411,39 +478,52 @@ export class SlashGame {
   point(at: { x: number; y: number } | null) {
     const { pressed } = this
     if (!at) {
+      if (pressed?.moved && !pressed.spent) this.rest(pressed)
       this.pressed = this.last = null
       if (!pressed || pressed.spent) return
       // Tapping somebody again lets them go, and so does tapping the ground.
       if (!pressed.moved && !pressed.foe) this.letGo()
       else if (!pressed.moved && pressed.was) this.unchoose(pressed.foe!)
       // A swipe has to make the number exactly, or it's over. Taps can carry on adding up.
-      else if (!this.slash() && pressed.caught.length > 1) this.letGo()
+      else if (!this.slash() && pressed.caught.length > 1) this.fallShort()
       return
     }
     if (!pressed) {
-      const foe = this.under(at, 1.05)
+      const foe = this.under(at, REST)
       const was = !!foe && this.chain.includes(foe)
-      this.pressed = { ...at, foe, was, moved: false, caught: foe ? [foe] : [], spent: this.dizzy > 0 }
+      this.pressed = { ...at, foe, was, moved: false, caught: foe ? [foe] : [], spent: this.dizzy > 0, still: 0 }
       this.last = at
       if (foe) this.choose(foe)
       return
     }
     if (Math.hypot(at.x - pressed.x, at.y - pressed.y) > TAP) pressed.moved = true
     if (!pressed.moved || pressed.spent) return
+    pressed.still = 0
     // Looks all along the way, because a quick finger jumps.
     const from = this.last ?? at
     const steps = Math.max(1, Math.ceil(Math.hypot(at.x - from.x, at.y - from.y) / 8))
     for (let i = 1; i <= steps; i++) {
       const t = i / steps
-      const foe = this.under({ x: from.x + (at.x - from.x) * t, y: from.y + (at.y - from.y) * t }, 0.62)
-      if (!foe || pressed.caught.includes(foe)) continue
-      // A swipe is only what it goes through, not what was tapped before it.
-      if (pressed.caught.length === 1) this.chain = this.chain.filter((other) => pressed.caught.includes(other))
-      pressed.caught.push(foe)
-      this.choose(foe)
-      if (this.dizzy > 0) break
+      const foe = this.under({ x: from.x + (at.x - from.x) * t, y: from.y + (at.y - from.y) * t }, PASS)
+      if (foe) this.catch(pressed, foe)
+      if (pressed.spent) break
     }
     this.last = at
+  }
+
+  /** The finger has stopped, so whoever is nearest is who they meant. Not if they've already made the number. */
+  private rest(pressed: Press) {
+    if (!this.last || judge(this.total, this.target) === 'made') return
+    const foe = this.under(this.last, REST)
+    if (foe) this.catch(pressed, foe)
+  }
+
+  private catch(pressed: Press, foe: Foe) {
+    if (pressed.caught.includes(foe)) return
+    // A swipe is only what it goes through, not what was tapped before it.
+    if (pressed.caught.length <= 1) this.chain = this.chain.filter((other) => pressed.caught.includes(other))
+    pressed.caught.push(foe)
+    this.choose(foe)
   }
 
   /** For a keyboard: the nearest one with this number. */
@@ -462,12 +542,37 @@ export class SlashGame {
   letGo() {
     if (!this.chain.length) return
     this.chain = []
+    this.showSum(null)
     sfx.leave()
+  }
+
+  /** Not enough. Nothing bad happens, but it shows how many more they needed. */
+  private fallShort() {
+    const { total } = this
+    this.showSum('short')
+    this.chain = []
+    sfx.leave()
+    speak(words().slash.say.short(total, this.target - total))
+  }
+
+  /** Shows what they've added up. Everything but `adding` is finished, so it goes after a moment. */
+  private showSum(verdict: Verdict | null) {
+    if (!verdict) {
+      if (this.summing) this.events.sum(null)
+      this.summing = false
+      this.reading = Infinity
+      return
+    }
+    const { target, total } = this
+    this.summing = true
+    this.reading = verdict === 'adding' ? Infinity : READ
+    this.events.sum({ numbers: this.chain.map((foe) => foe.n), total, off: Math.abs(target - total), verdict })
   }
 
   private unchoose(foe: Foe) {
     if (!this.chain.includes(foe)) return
     this.chain = this.chain.filter((other) => other !== foe)
+    this.showSum(this.chain.length ? 'adding' : null)
     sfx.leave()
   }
 
@@ -475,11 +580,15 @@ export class SlashGame {
     if (this.phase !== 'fight' || this.dizzy > 0 || foe.state !== 'march' || this.chain.includes(foe)) return
     this.begun = true
     this.chain.push(foe)
-    foe.swell = this.swell = 1
+    foe.swell = 1
     sfx.join(this.chain.length)
     const total = this.total
-    if (judge(total, this.target) === 'over') this.spill(total)
-    else speak(words().slash.say.count(total))
+    if (judge(total, this.target) === 'over') {
+      this.spill(total)
+      return
+    }
+    this.showSum('adding')
+    speak(words().slash.say.count(total))
   }
 
   private get total() {
@@ -491,6 +600,8 @@ export class SlashGame {
     const { chain } = this
     if (this.phase !== 'fight' || judge(this.total, this.target) !== 'made') return false
     speak(words().slash.say.made(chain.map((foe) => foe.n)))
+    this.showSum('made')
+    this.slips = 0
     this.strikes.push({ foes: chain, at: 0, time: 0, from: { ...this.guards[0] } })
     for (const foe of chain) foe.state = 'marked'
     this.endStroke()
@@ -505,8 +616,9 @@ export class SlashGame {
 
   /** Too many. The sword bounces off, and they all hop closer. */
   private spill(total: number) {
-    this.spilt = total
     this.dizzy = DIZZY
+    this.slips++
+    this.showSum('over')
     for (const foe of this.marching) {
       const slashed = this.chain.includes(foe)
       // Never all the way, so there's always time to put it right.
@@ -518,7 +630,7 @@ export class SlashGame {
     this.king.play('taunt', { loop: false, restart: true, fade: 0.1 })
     sfx.clang()
     sfx.laugh()
-    speak(words().slash.say.over(total))
+    speak(words().slash.say.over(total, total - this.target))
   }
 
   // ---- Fighting ----
@@ -614,14 +726,6 @@ export class SlashGame {
       return
     }
     this.king.play('hit', { loop: false, restart: true, fade: 0.03, speed: 1.4 })
-    const target = targetAt(this.level, this.health)
-    if (target === this.target) return
-    this.target = target
-    this.kingSwell = 1
-    this.events.goal(target)
-    this.effects.sparkle(KING.x, 5, this.kingAt.z, 24, 2.4)
-    sfx.giant()
-    speak(words().slash.say.change(target))
   }
 
   /** One got through. */
@@ -724,9 +828,14 @@ export class SlashGame {
     const dt = this.freeze > 0 ? elapsed * 0.08 : elapsed
     this.time += dt
     this.dizzy = Math.max(0, this.dizzy - dt)
-    this.swell = Math.max(0, this.swell - dt * 4)
-    this.kingSwell = Math.max(0, this.kingSwell - dt * 1.2)
     this.lineUp = emptyLineUp()
+    this.reading -= dt
+    if (this.reading <= 0) this.showSum(null)
+    const { pressed } = this
+    if (pressed?.moved && !pressed.spent) {
+      pressed.still += elapsed
+      if (pressed.still > STILL) this.rest(pressed)
+    }
 
     if (this.phase === 'fight') {
       this.strike(dt)
@@ -777,23 +886,6 @@ export class SlashGame {
     figure.scale = i ? 1.1 : 1.3
     figure.update(dt)
     this.lineUp.knight.push(figure)
-    if (i) return
-    // How much is in the slash so far.
-    const total = this.dizzy > 0 ? this.spilt : sum((this.strikes[0]?.foes ?? this.chain).map((foe) => foe.n))
-    const { sprite } = this.myLabel
-    sprite.visible = this.phase === 'fight' && guard.state === 'here' && total > 0
-    const wobble = this.dizzy > 0 ? Math.sin(this.time * 40) * 0.12 : 0
-    if (!sprite.visible) return
-    // On the grass in front, or beside them when the screen is wide, so that it never covers a skeleton.
-    const { upright } = this.stage
-    const x = guard.home.x + (upright ? 0 : 5) + wobble
-    this.myLabel.show(
-      String(total),
-      x,
-      upright ? 0.4 : 1.2,
-      guard.home.z + (upright ? 2.6 : 0),
-      1.25 + this.swell * 0.3,
-    )
   }
 
   private moveKing(dt: number) {
@@ -815,14 +907,15 @@ export class SlashGame {
     king.scale = 2.3
     king.update(dt)
     if (kingAt.y > -8) this.lineUp.brute.push(king)
-    this.kingLabel.sprite.visible = this.phase === 'fight'
+    // A sum goes in the same place on an upright phone, and the number is just above it anyway.
+    this.kingLabel.sprite.visible = this.phase === 'fight' && !(this.summing && stage.upright)
     if (this.phase !== 'fight') return
     let up = 6.4
     // On a short screen it would be behind the buttons (UX-206).
     while (up > 1.5 && this.stage.onPage(kingAt.x, up, kingAt.z).y < TOP) up -= 0.1
     // Then it goes beside him, so that his face still shows.
     const side = up < 5 ? 2.3 : 0
-    this.kingLabel.show(String(this.target), kingAt.x + side, up, kingAt.z, 1 + this.kingSwell * 0.7)
+    this.kingLabel.show(String(this.target), kingAt.x + side, up, kingAt.z, 1)
   }
 
   private drawTrail() {
@@ -847,7 +940,7 @@ export class SlashGame {
       const back = upright ? 10 + short : 8.4
       stage.look([Math.sin(this.time * 0.3) * 1.2, 2.5, LINE + back], [0, upright ? 1.2 - short * 0.45 : 1.5, LINE])
     } else if (this.phase === 'fight') {
-      if (upright) stage.look([0, 19 + short, 18 + short * 0.8], [0, 0, -short * 0.6])
+      if (upright) stage.look([0, 22 + short, 15.5 + short * 0.6], [0, 0, -0.6 - short * 0.6])
       else stage.look([0, 23, 19], [0, 0, sideways ? -1.6 : -1])
     } else if (this.admiring) {
       // Right up close, to see what they've won.

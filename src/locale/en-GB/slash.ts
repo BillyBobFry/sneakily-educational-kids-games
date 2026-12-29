@@ -25,15 +25,19 @@ export const slash = {
   health: 'How strong the king still is',
   left: (n: number) => `${n} more to bonk!`,
   won: ['King bonked!', 'Bye bye, king!', 'What a slash!'],
+  /** Followed by the total. */
+  sum: (numbers: number[]) => `${numbers.join(' + ')} =`,
+  over: (off: number) => `${off} too many!`,
+  short: (off: number) => `${off} more needed!`,
   prize: (name: PrizeName) => prizes[name],
   pow: ['SLASH!', 'POW!', 'BONK!', 'WHACK!'],
   say: {
     prize: (name: PrizeName) => `You won something new! ${prizes[name]}`,
     start: (n: number) => `Make ${n}!`,
-    change: (n: number) => `Now make ${n}!`,
     count: (n: number) => `${n}`,
     made: (numbers: number[]) => `${numbers.join(' and ')} makes ${numbers.reduce((sum, n) => sum + n, 0)}!`,
-    over: (n: number) => `${n}! Too many!`,
+    over: (n: number, off: number) => `${n}! That’s ${off} too many!`,
+    short: (n: number, off: number) => `${n}! You need ${off} more!`,
     left: (n: number) => `${n} more to bonk. Have another go!`,
   },
 }

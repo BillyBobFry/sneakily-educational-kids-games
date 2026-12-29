@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { seeded } from '../../random'
-import { gust, judge, LEVELS, nextNumber, pace, solvable, starsFor, targetAt } from './horde'
+import { gust, judge, LEVELS, nextNumber, pace, solvable, starsFor, targetFor } from './horde'
 
 describe('nextNumber', () => {
   const random = seeded(2)
@@ -21,19 +21,6 @@ describe('nextNumber', () => {
     expect(stuck).toEqual([])
     const late = pairs.filter(({ numbers, target }) => !solvable(numbers.slice(0, 2), target, 2))
     expect(late).toEqual([])
-  })
-
-  it('finds a pair for whoever is left after the king changes his number', () => {
-    const changed = LEVELS.filter(({ size }) => size === 2).flatMap((level) =>
-      level.targets.slice(1).flatMap((target, i) =>
-        Array.from({ length: level.targets[i] - 1 }, (_, n) => {
-          const numbers = [n + 1]
-          numbers.push(nextNumber(numbers, target, level, random))
-          return numbers[0] + numbers[1] === target
-        }),
-      ),
-    )
-    expect(new Set(changed)).toEqual(new Set([true]))
   })
 
   it('can always be done with three at most on the later levels, which mostly need all three', () => {
@@ -78,13 +65,9 @@ describe('pace', () => {
   })
 })
 
-describe('the king', () => {
-  it('goes through all his numbers, each bigger than the last', () => {
-    for (const level of LEVELS) {
-      const seen = Array.from({ length: level.health }, (_, hits) => targetAt(level, level.health - hits))
-      expect([...new Set(seen)]).toEqual(level.targets)
-      expect(seen.toSorted((a, b) => a - b)).toEqual(seen)
-    }
+describe('targetFor', () => {
+  it('moves on after winning, and goes through them all', () => {
+    for (const level of LEVELS) expect(level.targets.map((_, wins) => targetFor(level, wins))).toEqual(level.targets)
   })
 })
 
