@@ -117,19 +117,46 @@ export function firstPlan(level: Level, random: Random): Round {
   }
 }
 
-/** Null if it doesn't work out. */
-function makeWaves(level: Level, random: Random, archers: number[], first?: number[]): number[][] | null {
-  const { posts, from, to } = level
+/** What some archers can do on a level. */
+interface Chances {
+  ways: number[][]
+  /** The line-ups that beat each number. */
+  winners: (n: number) => number[][]
+  /** Numbers for gangs. `double` can be made with or without anybody, and `single` can't. */
+  numbers: number[]
+  double: number[]
+  single: number[]
+}
+/** There are only a few hundred sets of archers, and they come up again and again, so each is only worked out once. */
+const worked = new Map<string, Chances | null>()
+
+/** Null if they can't make enough numbers. */
+function workOut({ posts, from, to }: Level, archers: number[]): Chances | null {
   const ways = lineUps(archers, posts)
-  const winners = (n: number) => ways.filter((way) => beats(way, n))
+  const known = new Map<number, number[][]>()
+  const winners = (n: number) => {
+    const wins = known.get(n) ?? ways.filter((way) => beats(way, n))
+    known.set(n, wins)
+    return wins
+  }
   const luck = (n: number) => winners(n).length / ways.length
   const all = Array.from({ length: to - from + 1 }, (_, i) => from + i)
     // Nobody that one archer can beat alone, or matching numbers up would be enough.
     .filter((n) => !archers.includes(n) && luck(n) > 0)
   const numbers = all.filter((n) => luck(n) <= LUCKY)
+  if (numbers.length < 4) return null
   const double = all.filter((n) => luck(n) <= LUCKIER && twoWays(n, archers, posts))
   const single = numbers.filter((n) => !double.includes(n))
-  if (numbers.length < 4 || !double.length) return null
+  return double.length ? { ways, winners, numbers, double, single } : null
+}
+
+/** Null if it doesn't work out. */
+function makeWaves(level: Level, random: Random, archers: number[], first?: number[]): number[][] | null {
+  const key = [level.posts, level.from, level.to, archers].join(' ')
+  if (!worked.has(key)) worked.set(key, workOut(level, archers))
+  const chances = worked.get(key)
+  if (!chances) return null
+  const { ways, winners, numbers, double, single } = chances
 
   const waves: number[][] = first ? [first] : []
   for (let wave = waves.length; wave < level.waves.length; wave++) {

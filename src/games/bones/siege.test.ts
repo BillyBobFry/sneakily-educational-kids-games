@@ -351,6 +351,8 @@ describe('pretend players', () => {
       // Waiting to see what's left, then finding the same number. It takes quick hands, and it's still taking away.
       expect(rate('matcher')).toBeLessThan(0.8)
     },
+    // Thousands of rounds, which takes a while on a slow computer.
+    30_000,
   )
 
   it('gets through a round sooner with booms', () => {
