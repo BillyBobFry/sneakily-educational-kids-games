@@ -19,6 +19,10 @@ npm test
 npm run build    # creates a static site in dist/
 ```
 
+## Putting it online
+
+Every change to `main` is tested and built by [a GitHub workflow](.github/workflows/site.yml), then goes live on GitHub Pages if everything passes.
+
 ## Finding your way around
 
 | Path | What's there |

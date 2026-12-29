@@ -100,7 +100,7 @@ Phonics needs recorded sounds, because browser text-to-speech is poor at isolate
 
 ### Privacy (Proposed)
 
-No accounts and no tracking. Progress is saved only on the device.
+No accounts and no tracking. Progress is saved only on the device. The web host may keep its own security logs, which we tell parents about in the settings.
 
 ### Borrowing from existing games (Proposed)
 
