@@ -83,7 +83,7 @@ Every game sits inside the same shell, so buttons, results, levels and settings 
 
 ### Curriculum (Agreed)
 
-Follow the national curriculum in England first, starting with Reception to Year 2. Reception follows the early learning goals. The curriculum is a setting, even while there is only one option, and games take their skills and number ranges from it.
+Follow the national curriculum in England first, starting with Reception to Year 2. Reception follows the early learning goals. The USA comes second, from Kindergarten to Grade 2, and follows the Common Core. Some states have standards of their own. The curriculum is a setting, and games take their skills and number ranges from it.
 
 ### Languages and regions (Agreed)
 

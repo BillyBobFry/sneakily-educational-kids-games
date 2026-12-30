@@ -5,7 +5,6 @@ import { enGB } from '../../locale/en-GB'
 import { seeded } from '../../random'
 import { KING, makePath, placeOf, Round, SPELLS, stars, type Problem } from './round'
 
-const { problems, say } = enGB.wizard
 const steps = allSteps(getCurriculum('england'), 'words')
 /** Every country's levels, with the words for its own language. */
 const rounds = curricula.flatMap((curriculum) =>
@@ -17,7 +16,12 @@ const rounds = curricula.flatMap((curriculum) =>
   ),
 )
 
-describe('the words', () => {
+describe.each([
+  ['en-GB', 'british'],
+  ['en-US', 'american'],
+])('the words in %s', (id, spelling) => {
+  const { problems, say } = getLocale(id).wizard
+
   it.each(problems.map((p) => [p.start, p] as const))('%s only ever changes in one place', (_, problem) => {
     const words = [...Object.keys(problem.real), ...problem.madeUp]
     const place = placeOf(problem)
@@ -34,11 +38,13 @@ describe('the words', () => {
   })
 
   it('only calls a word made up if it isn’t in the dictionary', () => {
-    const lists = import.meta.glob<string[]>('/node_modules/wordlist-english/{english,british}-words-*.json', {
+    const lists = import.meta.glob<string[]>('/node_modules/wordlist-english/{english,british,american}-words-*.json', {
       eager: true,
       import: 'default',
     })
-    const dictionary = new Set(Object.values(lists).flat())
+    // Words that every country has, and words that only this one does.
+    const mine = Object.entries(lists).filter(([path]) => path.includes('/english-') || path.includes(`/${spelling}-`))
+    const dictionary = new Set(mine.flatMap(([, list]) => list))
     expect(dictionary.size).toBeGreaterThan(50_000)
     expect(problems.flatMap((p) => p.madeUp).filter((word) => dictionary.has(word))).toEqual([])
     expect(problems.flatMap((p) => Object.keys(p.real)).filter((word) => !dictionary.has(word))).toEqual([])
@@ -98,7 +104,7 @@ describe('a round', () => {
   /** Plays a whole round. `knows` is the chance of reading a word properly. */
   const play = (seed: number, knows: number) => {
     const r = seeded(seed + 1)
-    const round = new Round(makePath(steps[0], problems, r))
+    const round = new Round(makePath(steps[0], enGB.wizard.problems, r))
     while (round.stop && round.spells > 0) {
       const { problem, letters } = round.stop
       const left = letters.filter((letter) => !round.spent.has(letter))
@@ -136,7 +142,7 @@ describe('a round', () => {
   })
 
   it('says how many more spells it would have taken', () => {
-    const round = new Round(makePath(steps[0], problems, seeded(3)))
+    const round = new Round(makePath(steps[0], enGB.wizard.problems, seeded(3)))
     round.spells = 0
     expect(round.missing).toBe(6 + KING)
     round.at = 6
