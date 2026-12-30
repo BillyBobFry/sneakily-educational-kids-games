@@ -72,6 +72,9 @@ describe('where a new player starts', () => {
     ['england', 'reception', 'pictures-10', 'slash-3', 'bones-1'],
     ['england', 'year-1', 'y1-compare', 'slash-5', 'bones-1'],
     ['england', 'year-2', 'y2-tens', 'slash-threes-10', 'bones-5'],
+    ['scotland', 'primary-1', 'pictures-10', 'slash-3', 'bones-1'],
+    ['scotland', 'primary-2', 'y1-compare', 'slash-11', 'bones-3'],
+    ['scotland', 'primary-3', 'y2-tens', 'slash-threes-10', 'bones-5'],
     ['usa', 'kindergarten', 'pictures-10', 'slash-3', 'bones-1'],
     ['usa', 'grade-1', 'y1-compare', 'slash-11', 'bones-3'],
     ['usa', 'grade-2', 'y2-two-digits', 'slash-threes-13', 'bones-5'],
@@ -91,6 +94,9 @@ describe('getYear', () => {
     expect(getYear('usa', 'year-1').id).toBe('kindergarten')
     expect(getYear('usa', 'year-2').id).toBe('grade-1')
     expect(getYear('england', 'kindergarten').id).toBe('year-1')
+    expect(getYear('scotland', 'reception').id).toBe('primary-1')
+    expect(getYear('scotland', 'year-1').id).toBe('primary-2')
+    expect(getYear('usa', 'primary-2').id).toBe('kindergarten')
     expect(getYear('england', 'grade-1').id).toBe('year-2')
   })
 
