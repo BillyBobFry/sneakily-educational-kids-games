@@ -15,10 +15,9 @@ import { Stage } from '../../world/stage'
 import { frame, type Spot } from './camera'
 import { makeLayout, type Layout, type Place } from './layout'
 import { owned, type Prize } from './prizes'
-import { beaten, levels, progress, save, won } from './progress'
+import { beaten, currentStep, levels, progress, save, won } from './progress'
 import {
   firstPlan,
-  levelAt,
   beats,
   booms,
   lineUps,
@@ -193,7 +192,7 @@ export class BonesGame {
   private readonly random = seeded(Math.floor(Math.random() * 1e9))
 
   private plan: Round | null = null
-  private planned = -1
+  private planned?: string
   private built = ''
   private time = 0
   private freeze = 0
@@ -306,19 +305,21 @@ export class BonesGame {
   // ---- Starting and finishing ----
 
   private newSiege() {
-    const level = levels.current()
+    const level = levels.currentId()
     // The same skeletons again after losing.
     if (!this.plan || this.planned !== level) {
-      this.plan = this.teaching ? firstPlan(levelAt(level), this.random) : makePlan(levelAt(level), this.random)
+      // The gentle first gangs only fit the first level. A child in a later year is shown how on the level they start with.
+      const gentle = this.teaching && levels.current() === 0
+      this.plan = gentle ? firstPlan(currentStep(), this.random) : makePlan(currentStep(), this.random)
       this.planned = level
     }
-    const siege = new Siege(levelAt(level), this.plan, 1 + Math.min(3, this.losses) * 0.12)
+    const siege = new Siege(currentStep(), this.plan, 1 + Math.min(3, this.losses) * 0.12)
     return siege
   }
 
-  /** The first level, until they've won it. Arrows show how to beat the first wave. */
+  /** Until they've won for the first time, whichever level that's on. Arrows show how to beat the first wave. */
   get teaching() {
-    return levels.current() === 0 && !progress.taught
+    return !progress.taught && levels.current() <= levels.start()
   }
 
   /** Whether arrows should show exactly what to do: all of the first wave, and the first chance of a boom. */

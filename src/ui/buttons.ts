@@ -111,3 +111,37 @@ export function textButton(options: { text: string; look: 'main' | 'quiet'; onPr
   button.addEventListener('click', onPress)
   return button
 }
+
+/**
+ * A quiet button that asks twice before deleting something (UX-15). The first press changes
+ * its words to `confirm`, and `done` appears underneath after the second. Going elsewhere calls it off.
+ */
+export function sureButton(options: { text: string; confirm: string; done: string; onSure: () => void; id?: string }) {
+  const { text, confirm, done, onSure, id } = options
+  let sure = false
+  const ask = (asking: boolean) => {
+    sure = asking
+    button.textContent = asking ? confirm : text
+    button.classList.toggle('sure', asking)
+  }
+  const button = textButton({ text, look: 'quiet', id, onPress: () => {} })
+  const status = el('p', { class: 'ui-status', role: 'status' })
+  button.addEventListener('click', (e) => {
+    // The second half of a double tap is a stray tap, not an answer (UX-204).
+    if (e.detail > 1) return
+    status.textContent = ''
+    if (!sure) return ask(true)
+    ask(false)
+    onSure()
+    status.textContent = done
+  })
+  button.addEventListener('blur', () => ask(false))
+  return {
+    element: el('div', { class: 'ui-sure' }, button, status),
+    /** Goes back to how it began, such as when its dialog opens again. */
+    reset() {
+      ask(false)
+      status.textContent = ''
+    },
+  }
+}

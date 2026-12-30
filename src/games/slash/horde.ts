@@ -1,44 +1,10 @@
+import type { BondStep } from '../../curriculum'
 import type { Random } from '../../random'
 
 /** The numbers: who marches in, and which of them add up. No graphics in here. */
 
-export interface Level {
-  /** The numbers to make. Each round has just one, and winning moves on to the next. */
-  targets: number[]
-  /** How many numbers it can take to make one: a pair, or three. Never needs more than this. */
-  size: 2 | 3
-  /** The biggest number on a skeleton. */
-  most: number
-  /** How many skeletons have to hit the king. */
-  health: number
-  /** Seconds between new skeletons, how fast they march, and how many there can be at once. */
-  every: number
-  speed: number
-  crowd: number
-  /** With fewer than this, more come at once, so that there are always several to choose from. */
-  few: number
-}
-
-/**
- * Pairs all the way to 20 first, which is Year 1's work in England. Adding three numbers
- * is Year 2's, so it only starts after that, with numbers too small for most pairs to do it.
- */
-export const LEVELS: Level[] = [
-  { targets: [5], size: 2, most: 4, health: 10, every: 3.8, speed: 0.5, crowd: 5, few: 4 },
-  { targets: [6, 7], size: 2, most: 5, health: 14, every: 3.8, speed: 0.52, crowd: 5, few: 4 },
-  { targets: [8, 9], size: 2, most: 7, health: 16, every: 3.8, speed: 0.54, crowd: 5, few: 4 },
-  { targets: [10], size: 2, most: 9, health: 18, every: 4, speed: 0.5, crowd: 6, few: 4 },
-  { targets: [11, 12, 13], size: 2, most: 9, health: 20, every: 3.8, speed: 0.54, crowd: 6, few: 4 },
-  { targets: [14, 16, 18], size: 2, most: 12, health: 22, every: 3.7, speed: 0.56, crowd: 6, few: 4 },
-  { targets: [20], size: 2, most: 15, health: 24, every: 3.6, speed: 0.58, crowd: 6, few: 4 },
-  { targets: [10, 12], size: 3, most: 5, health: 28, every: 3.4, speed: 0.54, crowd: 7, few: 5 },
-  { targets: [13, 15], size: 3, most: 7, health: 27, every: 3.2, speed: 0.58, crowd: 7, few: 5 },
-  { targets: [16, 18, 20], size: 3, most: 9, health: 30, every: 3, speed: 0.62, crowd: 7, few: 5 },
-]
-export const levelAt = (level: number) => LEVELS[Math.min(level, LEVELS.length - 1)]
-
 /** The number to make. It stays the same for a whole round, and after losing. */
-export const targetFor = ({ targets }: Level, wins: number) => targets[wins % targets.length]
+export const targetFor = ({ targets }: BondStep, wins: number) => targets[wins % targets.length]
 
 export type Verdict = 'more' | 'made' | 'over'
 export const judge = (total: number, target: number): Verdict =>
@@ -82,7 +48,7 @@ const whole = (random: Random, from: number, to: number) => from + Math.floor(ra
  * The next skeleton's number. `numbers` are those already marching, nearest first.
  * If anybody has nobody to go with, the next one always goes with them, nearest first.
  */
-export function nextNumber(numbers: readonly number[], target: number, { most, size }: Level, random: Random) {
+export function nextNumber(numbers: readonly number[], target: number, { most, size }: BondStep, random: Random) {
   const top = Math.min(most, target - 1)
   // Any smaller, and nobody would be big enough to go with it.
   const least = Math.max(1, target - top * (size - 1))

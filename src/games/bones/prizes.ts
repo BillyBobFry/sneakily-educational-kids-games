@@ -3,6 +3,8 @@
 export type PrizeName = 'horns' | 'egg' | 'cone' | 'dragon' | 'crown'
 
 export interface Prize {
+  /** The id of the level it's for. */
+  level: string
   name: PrizeName
   /** Which helmet it is in the knight's model. This is what gets saved. */
   part: number
@@ -10,12 +12,15 @@ export interface Prize {
 
 /** In the order of the levels. */
 export const PRIZES: Prize[] = [
-  { name: 'horns', part: 1 },
-  { name: 'egg', part: 7 },
-  { name: 'cone', part: 6 },
-  { name: 'dragon', part: 5 },
-  { name: 'crown', part: 4 },
+  { level: 'bones-1', name: 'horns', part: 1 },
+  { level: 'bones-2', name: 'egg', part: 7 },
+  { level: 'bones-3', name: 'cone', part: 6 },
+  { level: 'bones-4', name: 'dragon', part: 5 },
+  { level: 'bones-5', name: 'crown', part: 4 },
 ]
 
-/** Every hat the player has, starting with the plain one. `beaten` is how many levels they've beaten. */
-export const owned = (beaten: number) => [0, ...PRIZES.slice(0, beaten).map((prize) => prize.part)]
+/** Every hat the player has, starting with the plain one. `beaten` has the ids of the levels they've beaten. */
+export const owned = (beaten: readonly string[]) => [
+  0,
+  ...PRIZES.filter(({ level }) => beaten.includes(level)).map((prize) => prize.part),
+]

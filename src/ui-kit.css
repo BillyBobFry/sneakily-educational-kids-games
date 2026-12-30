@@ -45,6 +45,9 @@ main > p {
   flex: 0 1 300px;
   margin: 0;
 }
+.sample .rows {
+  flex: 1 1 100%;
+}
 .sample .ui-field {
   flex: 1 1 260px;
 }

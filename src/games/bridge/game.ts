@@ -506,10 +506,12 @@ export class BridgeGame {
       // Afterwards, look lower so that the result panel sits below the action.
       const over = this.phase !== 'attack'
       const beside = over && stage.sideways ? 6 : 0
+      // Further back from a wall of more than 40, so the king on top can be seen. Comes closer as it falls.
+      const tall = Math.max(0, this.castle.wallTop - 6)
       const lower = over && !beside ? (upright ? 2.7 : 1.8) : 0
       stage.look(
-        [beside, upright ? 6.4 : 5.2, this.castleZ + (upright ? 20 : 17)],
-        [beside, (upright ? 1.7 : 2.5) - lower, this.castleZ],
+        [beside, (upright ? 6.4 : 5.2) + tall * 0.6, this.castleZ + (upright ? 20 + tall * 2 : 17 + tall * 3.5)],
+        [beside, (upright ? 1.7 + tall * 0.6 : 2.5 + tall) - lower, this.castleZ],
       )
     }
     stage.update(dt, this.phase === 'run' ? 5 : 2.6)

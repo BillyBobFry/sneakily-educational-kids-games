@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { sfx, speak } from '../../audio'
+import type { BondStep } from '../../curriculum'
 import { seeded } from '../../random'
 import { words } from '../../settings'
 import { emptyLineUp, type Art, type Wanted } from '../../world/art'
@@ -11,9 +12,9 @@ import { colours, skins } from '../../world/looks'
 import { Outdoors } from '../../world/outdoors'
 import { dressBrute, dressFoe } from '../../world/skeletons'
 import { Stage } from '../../world/stage'
-import { gust, HOP, judge, levelAt, lonely, nextNumber, pace, starsFor, sum, targetFor, type Level } from './horde'
+import { gust, HOP, judge, lonely, nextNumber, pace, starsFor, sum, targetFor } from './horde'
 import { SLASHES, type Prize } from './prizes'
-import { levels, progress, won } from './progress'
+import { currentStep, levels, progress, won } from './progress'
 import { Trail, type Point } from './trail'
 
 export const wanted: Wanted = { characters: ['knight', 'foe', 'brute'], scenery: ['forest'] }
@@ -128,7 +129,7 @@ const chest = ({ x, y, z }: Point): Point => ({ x, y: y + 1.1 * SIZE, z })
 export class SlashGame {
   phase: Phase = 'title'
   readonly stage: Stage
-  level!: Level
+  level!: BondStep
   foes: Foe[] = []
   /** Who the sword is going through, in order. */
   chain: Foe[] = []
@@ -197,7 +198,7 @@ export class SlashGame {
   // ---- Starting and finishing ----
 
   private newRound() {
-    this.level = levelAt(levels.current())
+    this.level = currentStep()
     this.health = this.level.health
     this.target = targetFor(this.level, progress.wins)
     this.foes = []
@@ -223,9 +224,14 @@ export class SlashGame {
     this.kingAt = { ...KING, vy: 0, gone: false, tumble: 0 }
 
     if (this.learning) {
-      // The only two there are make the number, so there's nothing to get wrong.
-      this.addFoe(2, 1, -0.5)
-      this.addFoe(3, 2, 0.8)
+      // The only ones there are make the number, so there's nothing to get wrong. They stand in a line, for one swipe.
+      const { size } = this.level
+      const lanes = [0, 1, 2].slice(3 - size)
+      const [from, to] = [this.laneX(1), this.laneX(2)]
+      lanes.forEach((lane, i) => {
+        const n = Math.floor((this.target + i) / size)
+        this.addFoe(n, lane, -0.5 + (1.3 * (this.laneX(lane) - from)) / (to - from))
+      })
     } else {
       const places = [
         { lane: 1, z: 0.6 },
@@ -252,9 +258,9 @@ export class SlashGame {
     this.trail.colour = SLASHES[progress.sword] ?? SLASHES[0]
   }
 
-  /** The very first round, where a hand shows what to do. */
+  /** The very first round, whichever level that's on, where a hand shows what to do. */
   get learning() {
-    return levels.current() === 0 && progress.wins === 0
+    return progress.wins === 0 && levels.current() <= levels.start()
   }
 
   private go(phase: Phase) {

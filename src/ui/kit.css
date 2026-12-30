@@ -33,7 +33,7 @@ svg {
   cursor: pointer;
   touch-action: manipulation;
 }
-:is(.ui-tile, .ui-text-button, .ui-link, .ui-field select, .ui-check input):focus-visible {
+:is(.ui-tile, .ui-text-button, .ui-link, .ui-field select, .ui-check input, .ui-fold summary):focus-visible {
   outline: 4px solid var(--ink);
   outline-offset: 3px;
 }
@@ -253,6 +253,9 @@ svg {
   background: var(--sun);
   font-size: 20px;
   font-weight: 800;
+}
+.ui-text-button.quiet.sure {
+  box-shadow: inset 0 0 0 3px var(--ink);
 }
 .ui-text-button:active {
   box-shadow: inset 0 0 0 3px var(--ink);
@@ -705,6 +708,68 @@ svg {
 .ui-dialog:has(.ui-tiles) h2 {
   text-align: center;
 }
+/* Lines that are only there when they have something to say. */
+:is(.ui-note, .ui-status):empty {
+  display: none;
+}
+p.ui-note {
+  margin: -8px 0 14px;
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+.ui-check + p.ui-note {
+  margin-left: 34px;
+}
+.ui-sure {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 14px;
+}
+p.ui-status {
+  margin: 8px 0 0;
+  text-align: center;
+}
+
+.ui-fold {
+  border-top: 2px solid var(--paper-shade);
+}
+.ui-fold summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  border-radius: 14px;
+  cursor: pointer;
+  list-style: none;
+  touch-action: manipulation;
+}
+.ui-fold summary::-webkit-details-marker {
+  display: none;
+}
+.ui-fold h4 {
+  flex: 1;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.ui-fold summary span {
+  color: var(--ink-soft);
+  font-size: 16px;
+  text-align: right;
+}
+.ui-fold summary svg {
+  flex: none;
+  width: 20px;
+  transition: rotate 0.15s;
+}
+.ui-fold[open] summary svg {
+  rotate: 180deg;
+}
+.ui-fold > div {
+  padding: 2px 0 18px;
+}
+
 .ui-small {
   font-size: 15px;
 }
@@ -746,6 +811,7 @@ svg {
   margin-bottom: 8px;
 }
 .ui-check input {
+  flex: none;
   width: 24px;
   height: 24px;
   accent-color: var(--link);
@@ -820,6 +886,7 @@ svg {
   .ui-tile,
   .ui-letter,
   .ui-card,
+  .ui-fold summary svg,
   .ui-progress b {
     transition: none;
   }

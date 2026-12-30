@@ -20,10 +20,15 @@ const store = saved('bridge-bunch', {
 export const progress = store.data
 export const save = store.save
 
-export const levels = createLevels(store, (curriculum) => levelGroups(curriculum, 'numbers'))
+/** The levels when they were saved by position. Only for reading those old saves, so never change it. */
+const OLD_ORDER = ['y1-compare', 'y1-take-away', 'y1-steps', 'y1-doubles', 'y1-mixed', 'y1-stretch']
 
-export const currentStep = () => allSteps(getCurriculum(settings.data.curriculum), 'numbers')[levels.current()]
+export const levels = createLevels(store, (curriculum) => levelGroups(curriculum, 'numbers'), OLD_ORDER)
 
-export function resetProgress() {
-  save({ ...firstLevel, curriculum: settings.data.curriculum, wins: 0, helmet: 0, sword: 0 })
+export const currentStep = () => {
+  const steps = allSteps(getCurriculum(settings.data.curriculum), 'numbers')
+  return steps.find(({ id }) => id === levels.currentId()) ?? steps[0]
 }
+
+/** Deletes everything but the player's colour and face. */
+export const resetProgress = () => store.clear(['colour', 'skin'])

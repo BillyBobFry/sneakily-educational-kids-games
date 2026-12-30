@@ -1,16 +1,14 @@
-import { createLevels, firstLevel } from '../../levels'
-import { enGB } from '../../locale/en-GB'
+import { allSteps, getCurriculum, levelGroups } from '../../curriculum'
+import { createBeaten, createLevels, firstLevel, noneBeaten } from '../../levels'
 import { settings } from '../../settings'
 import { saved } from '../../storage'
 import { PRIZES, type Prize } from './prizes'
-import { LEVELS } from './siege'
 
 /** This game's own progress. Changing the key would lose everyone's. */
 const store = saved('stop-the-bones', {
   ...firstLevel,
   wins: 0,
-  /** How many levels they've had the prize for. */
-  beaten: 0,
+  ...noneBeaten,
   /** Whether they've been shown how to play, all the way to winning. */
   taught: false,
   /** Whether they've ever blown up everybody on the path. */
@@ -24,44 +22,28 @@ const store = saved('stop-the-bones', {
 export const progress = store.data
 export const save = store.save
 
-/** These will move to the curriculum if the game stays. */
-export const levels = createLevels(store, () =>
-  ([2, 3] as const).map((posts) => ({
-    label: posts === 2 ? enGB.bones.twos : enGB.bones.threes,
-    levels: LEVELS.flatMap((level, i) =>
-      level.posts === posts
-        ? [
-            {
-              id: `bones-${i + 1}`,
-              label: enGB.bones.level(level.to, i === 1),
-            },
-          ]
-        : [],
-    ),
-  })),
-)
+/** The levels when they were saved by position. Only for reading those old saves, so never change it. */
+const OLD_ORDER = ['bones-1', 'bones-2', 'bones-3', 'bones-4', 'bones-5']
 
-export const beaten = () => Math.max(progress.beaten, levels.highest())
+export const levels = createLevels(store, (curriculum) => levelGroups(curriculum, 'takingAway'), OLD_ORDER)
+
+export const currentStep = () => {
+  const steps = allSteps(getCurriculum(settings.data.curriculum), 'takingAway')
+  return steps.find(({ id }) => id === levels.currentId()) ?? steps[0]
+}
+
+const beating = createBeaten(store, levels, OLD_ORDER)
+
+/** The id of every level they've had the prize for. */
+export const beaten = beating.all
 
 /** Every win opens the next level. The first win on a level also gives a prize, which goes straight on. */
 export function won(): { levelUp: boolean; prize?: Prize } {
-  const before = beaten()
-  const next = levels.current() + 1
-  const prize = next > before ? PRIZES[next - 1] : undefined
-  save({ wins: progress.wins + 1, beaten: Math.max(before, next), ...(prize && { helmet: prize.part }) })
-  if (!levels.canChoose() || next >= levels.count()) return { levelUp: false, prize }
-  save({ skill: next, reached: Math.max(levels.highest(), next) })
-  return { levelUp: true, prize }
+  const id = levels.currentId()
+  const prize = beating.add() ? PRIZES.find(({ level }) => level === id) : undefined
+  save({ wins: progress.wins + 1, ...(prize && { helmet: prize.part }) })
+  return { levelUp: levels.moveUp(), prize }
 }
 
-export function resetProgress() {
-  save({
-    ...firstLevel,
-    curriculum: settings.data.curriculum,
-    wins: 0,
-    beaten: 0,
-    taught: false,
-    blasted: false,
-    helmet: 0,
-  })
-}
+/** Deletes everything but the player's colour and face. */
+export const resetProgress = () => store.clear(['colour', 'skin'])

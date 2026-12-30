@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { allSteps, curricula } from '../../curriculum'
 import { seeded } from '../../random'
 import { players, playRound, winRate } from './players'
 import {
@@ -7,7 +8,6 @@ import {
   booms,
   firstPlan,
   hit,
-  LEVELS,
   lineUps,
   makePlan,
   Siege,
@@ -18,6 +18,7 @@ import {
   type Round,
 } from './siege'
 
+const LEVELS = curricula.flatMap((curriculum) => allSteps(curriculum, 'takingAway'))
 const plans = LEVELS.flatMap((level, i) => {
   const random = seeded(i + 1)
   return Array.from({ length: 150 }, () => ({ level, plan: makePlan(level, random) }))

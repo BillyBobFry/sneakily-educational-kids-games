@@ -11,9 +11,11 @@ export function startHome(root: HTMLElement) {
   startPage(root)
   const show = () => {
     const t = speakLocale((words) => words.home.pageTitle)
-    const grownUps = createGrownUps(t, games, () => {
+    const sound = soundButton(t)
+    const grownUps = createGrownUps(t, games, {
       // The words may be in a different language now, so start afresh and carry on.
-      show().open()
+      onCurriculum: () => show().open(),
+      onSound: sound.show,
     })
     root.replaceChildren(
       el(
@@ -30,7 +32,7 @@ export function startHome(root: HTMLElement) {
         'header',
         { class: 'shell-top' },
         roundButton({ id: 'settings', icon: 'settings', label: t.settings.title, onPress: grownUps.open }),
-        soundButton(t),
+        sound.element,
       ),
       grownUps.element,
     )

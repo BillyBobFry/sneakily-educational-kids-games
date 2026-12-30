@@ -19,8 +19,10 @@ The screens around a game are in `src/shell/`, which is built from the kit. [Bui
 | `tileButton` | One of a grid of choices, open or locked |
 | `letterButton` | One letter to choose. All look alike until one is chosen or spent (UX-209). |
 | `textButton` | Buttons in dialogs: `main` finishes, `quiet` is anything else |
+| `sureButton` | Deleting something. It asks twice on the button itself, then says what happened (UX-15). |
 | `createDialog` | Any panel over a page. It closes with an icon for children, or a word for grown-ups. |
-| `selectField`, `checkField`, `newTabLink` | Grown-ups' settings only |
+| `selectField`, `checkField`, `newTabLink` | Grown-ups' settings only. A field can have a note under it, and a check that does nothing for now says why. |
+| `foldRow` | Grown-ups' settings only. A row that opens to show more, with one fact always in view |
 | `wordmark`, `banner` | A game's name, and words on top of a game |
 | `pictureCard` | A game to choose on the front page |
 | `wordTiles` | A short word, with the letter that the player is changing in gold. `madeUp` makes it wobble, with a note that it isn't a real word |

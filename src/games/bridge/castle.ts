@@ -123,7 +123,7 @@ export class Castle {
     this.drawSign()
   }
 
-  private get wallTop() {
+  get wallTop() {
     return Math.ceil(this.remaining / PER_ROW) * H
   }
 

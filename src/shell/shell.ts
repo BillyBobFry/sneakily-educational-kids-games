@@ -108,7 +108,7 @@ export function createShell(root: HTMLElement, options: ShellOptions) {
 
   root.replaceChildren(
     world,
-    el('header', { class: 'shell-top' }, home, goal.element, level, soundButton(t)),
+    el('header', { class: 'shell-top' }, home, goal.element, level, soundButton(t).element),
     title,
     result,
     curtain,

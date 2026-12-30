@@ -99,13 +99,14 @@ function makeLanes(skill: SkillId, count: number, step: NumberStep, r: Random): 
     case 'fight-to-rescue': {
       // The fight costs some, but the friends in the cage make up for it.
       const fight = int(r, 1, step.maxFight - 1)
-      const freed = int(r, fight + 1, max)
+      // Only so many fit in a cage.
+      const freed = int(r, fight + 1, Math.min(max, 10))
       const net = freed - fight
       const other = Math.max(1, net + (r() < 0.6 ? -1 : 1) * int(r, 1, 2))
       const rescue: Lane = [gang(fight), add(freed, 'cage')]
       const fight2 = int(r, 1, step.maxFight - 1)
       // Sometimes there is a cage on both sides.
-      if (r() < 0.35 && fight2 + other <= max) {
+      if (r() < 0.35 && fight2 + other <= Math.min(max, 10)) {
         return [rescue, [gang(fight2), add(fight2 + other, 'cage')]]
       }
       return [rescue, [add(other)]]
@@ -123,6 +124,13 @@ function makeLanes(skill: SkillId, count: number, step: NumberStep, r: Random): 
       const net = up - down
       const other = net + (r() < 0.5 ? -1 : 1) * int(r, 1, 2)
       return [[add(up), take(down)], [add(Math.max(1, other))]]
+    }
+    case 'add-tens': {
+      // A gate of whole tens, and then a few lost, against one number close to what's left.
+      const tens = 10 * int(r, 1, Math.floor(max / 10))
+      const down = int(r, 1, 5)
+      const other = tens - down + (r() < 0.5 ? -1 : 1) * int(r, 1, 2)
+      return [[add(tens), take(down)], [add(Math.min(max, other))]]
     }
     case 'double-or-add': {
       // The add gate is close to what doubling gives, on either side of it.

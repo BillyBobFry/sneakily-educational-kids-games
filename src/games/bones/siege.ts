@@ -1,3 +1,4 @@
+import type { TakeAwayStep } from '../../curriculum'
 import type { Random } from '../../random'
 
 /**
@@ -5,31 +6,8 @@ import type { Random } from '../../random'
  * No graphics in here, so whole rounds can be played by pretend players. See players.ts.
  */
 
-export interface Level {
-  /** How many places there are for archers. Nobody is hit more times than this. */
-  posts: 2 | 3
-  /** How many archers there are to choose from. It takes four for two pairs of them to make the same number. */
-  archers: number
-  /** The smallest and biggest numbers on a gang. */
-  from: number
-  to: number
-  /** How many gangs there are in each wave. An archer goes gold after every wave but the last, which ends with the king. */
-  waves: number[]
-  /** How far they walk in a second. */
-  speed: number
-}
-
-/** Two numbers at a time all the way to 20, which is Year 1's work in England. Three come last. */
-export const LEVELS: Level[] = [
-  { posts: 2, archers: 4, from: 3, to: 10, waves: [2, 3, 2], speed: 1.8 },
-  { posts: 2, archers: 4, from: 4, to: 10, waves: [2, 3, 3], speed: 1.9 },
-  { posts: 2, archers: 4, from: 6, to: 15, waves: [3, 3, 3], speed: 1.9 },
-  { posts: 2, archers: 4, from: 8, to: 20, waves: [3, 3, 3], speed: 1.9 },
-  { posts: 3, archers: 5, from: 8, to: 20, waves: [3, 3, 3], speed: 2.1 },
-]
 /** How many skeletons there are in each gang, for each wave. They share one number. */
 const CROWD = [1, 2, 3]
-export const levelAt = (level: number) => LEVELS[Math.min(level, LEVELS.length - 1)]
 
 /** One arrow. If it's bigger than what's left, it bounces off and does nothing. */
 export const hit = (left: number, archer: number) => (archer > left ? left : left - archer)
@@ -96,7 +74,7 @@ export function twoWays(n: number, archers: readonly number[], posts: number) {
  * A round of numbers. Every gang can be beaten, but never by whoever beat the gang before,
  * so there's always something to work out, and leaving the archers alone always goes wrong.
  */
-export function makePlan(level: Level, random: Random): Round {
+export function makePlan(level: TakeAwayStep, random: Random): Round {
   // Anybody bigger than this would be no use to anyone.
   const strongest = Math.min(level.to - 1, 10)
   for (;;) {
@@ -109,7 +87,7 @@ export function makePlan(level: Level, random: Random): Round {
 }
 
 /** The very first round, which starts the same way for everybody. The second gang only needs one archer moved. */
-export function firstPlan(level: Level, random: Random): Round {
+export function firstPlan(level: TakeAwayStep, random: Random): Round {
   const archers = [1, 3, 5, 7]
   for (;;) {
     const waves = makeWaves(level, random, archers, [4, 6])
@@ -131,7 +109,7 @@ interface Chances {
 const worked = new Map<string, Chances | null>()
 
 /** Null if they can't make enough numbers. */
-function workOut({ posts, from, to }: Level, archers: number[]): Chances | null {
+function workOut({ posts, from, to }: TakeAwayStep, archers: number[]): Chances | null {
   const ways = lineUps(archers, posts)
   const known = new Map<number, number[][]>()
   const winners = (n: number) => {
@@ -151,7 +129,7 @@ function workOut({ posts, from, to }: Level, archers: number[]): Chances | null 
 }
 
 /** Null if it doesn't work out. */
-function makeWaves(level: Level, random: Random, archers: number[], first?: number[]): number[][] | null {
+function makeWaves(level: TakeAwayStep, random: Random, archers: number[], first?: number[]): number[][] | null {
   const key = [level.posts, level.from, level.to, archers].join(' ')
   if (!worked.has(key)) worked.set(key, workOut(level, archers))
   const chances = worked.get(key)
@@ -280,7 +258,7 @@ export class Siege {
   private moved = false
 
   constructor(
-    readonly level: Level,
+    readonly level: TakeAwayStep,
     private readonly plan: Round,
     /** Goes up from 1 each time they lose, to make it gentler. */
     private readonly ease = 1,

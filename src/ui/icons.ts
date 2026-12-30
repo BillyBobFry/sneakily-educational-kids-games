@@ -44,6 +44,8 @@ const paths = {
   /** Points down at something to press. */
   arrow:
     '<path d="M8.500 2.500h7v9h5L12 21.500 3.500 11.500h5z" fill="currentColor" stroke="#2b2140" stroke-width="2.200" stroke-linejoin="round"/>',
+  /** Opens to show more underneath. It turns over when open. */
+  more: '<path d="m5 9 7 7 7-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
   close: '<path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>',
   newTab:
     '<path d="M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
