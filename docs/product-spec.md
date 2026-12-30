@@ -83,7 +83,7 @@ Every game sits inside the same shell, so buttons, results, levels and settings 
 
 ### Curriculum (Agreed)
 
-Follow the national curriculum in England first, starting with Reception to Year 2. Reception follows the early learning goals. The USA goes from Kindergarten to Grade 2, and follows the Common Core. Some states have standards of their own. Scotland goes from Primary 1 to Primary 3, and follows Curriculum for Excellence. The curriculum is a setting, which starts on the one that matches the browser's language. British English starts on England, because browsers don't say which part of the UK they're in. Games take their skills and number ranges from it.
+Follow the national curriculum in England first, starting with Reception to Year 2. Reception follows the early learning goals. The USA goes from Kindergarten to Grade 2, and follows the Common Core. Some states have standards of their own. Scotland goes from Primary 1 to Primary 3, and follows Curriculum for Excellence. Wales goes from Reception to Year 3, and is gentler than England in each year. It is in English only for now. The curriculum is a setting, which starts on the one that matches the browser's language. British English starts on England, because browsers don't say which part of the UK they're in. Games take their skills and number ranges from it.
 
 ### Languages and regions (Agreed)
 
@@ -119,7 +119,7 @@ We take inspiration from the mechanics of games children enjoy, but use our own 
 Lead an army of knights across a bridge, choosing gates that grow or shrink it, then storm the skeleton castle at the end.
 
 - **Status:** first prototype built, with the working title Knight Bridge.
-- **Teaches:** adding, subtracting, doubling and comparing amounts. Reception stays within 10 and has no minus signs, Year 1 stays mostly within 20, and Year 2 adds tens and two-digit numbers, up to 60.
+- **Teaches:** adding, subtracting, doubling and comparing amounts. In England, Reception stays within 10 and has no minus signs, Year 1 stays mostly within 20, and Year 2 adds tens and two-digit numbers, up to 60.
 - **Why it fits:** the numbers are visible. Choosing `+5` makes five more soldiers appear.
 - **Tens and ones:** ten knights join up to become a giant, so the army always shows its own place value.
 - **Fighting:** skeletons charge at the army between gates, block lanes, and guard caged knights worth rescuing. Each skeleton knocks out one knight, so every fight is a subtraction the player can see.
