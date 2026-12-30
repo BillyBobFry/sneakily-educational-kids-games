@@ -1,8 +1,7 @@
+import { allSteps, getCurriculum, levelGroups } from '../../curriculum'
 import { createBeaten, createLevels, firstLevel, noneBeaten } from '../../levels'
-import { enGB } from '../../locale/en-GB'
 import { settings } from '../../settings'
 import { saved } from '../../storage'
-import { LEVELS } from './horde'
 import { PRIZES, type Prize } from './prizes'
 
 /** This game's own progress. Changing the key would lose everyone's. */
@@ -34,19 +33,12 @@ const OLD_ORDER = [
   'slash-threes-16',
 ]
 
-/** These will move to the curriculum if the game stays. */
-export const levels = createLevels(
-  store,
-  () =>
-    ([2, 3] as const).map((size) => ({
-      label: size === 2 ? enGB.slash.pairs : enGB.slash.threes,
-      levels: LEVELS.filter((level) => level.size === size).map(({ id, targets }) => ({
-        id,
-        label: enGB.slash.level(targets[0], targets.at(-1)!),
-      })),
-    })),
-  OLD_ORDER,
-)
+export const levels = createLevels(store, (curriculum) => levelGroups(curriculum, 'bonds'), OLD_ORDER)
+
+export const currentStep = () => {
+  const steps = allSteps(getCurriculum(settings.data.curriculum), 'bonds')
+  return steps.find(({ id }) => id === levels.currentId()) ?? steps[0]
+}
 
 const beating = createBeaten(store, levels, OLD_ORDER)
 
@@ -61,6 +53,5 @@ export function won(): { levelUp: boolean; prize?: Prize } {
   return { levelUp: levels.moveUp(), prize }
 }
 
-export function resetProgress() {
-  save({ ...firstLevel, curriculum: settings.data.curriculum, wins: 0, ...noneBeaten, helmet: 0, sword: 0 })
-}
+/** Deletes everything but the player's colour and face. */
+export const resetProgress = () => store.clear(['colour', 'skin'])

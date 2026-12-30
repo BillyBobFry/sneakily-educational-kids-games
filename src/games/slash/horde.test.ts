@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { allSteps, curricula } from '../../curriculum'
 import { seeded } from '../../random'
-import { gust, judge, LEVELS, lonely, nextNumber, pace, solvable, starsFor, targetFor } from './horde'
+import { gust, judge, lonely, nextNumber, pace, solvable, starsFor, targetFor } from './horde'
+
+const LEVELS = curricula.flatMap((curriculum) => allSteps(curriculum, 'bonds'))
 
 describe('nextNumber', () => {
   const random = seeded(2)
@@ -32,7 +35,7 @@ describe('nextNumber', () => {
   })
 
   it('finds partners for stragglers one by one, however many are left', () => {
-    const level = LEVELS[3]
+    const level = LEVELS.find(({ targets }) => targets[0] === 10)!
     const numbers = [3, 3, 7, 1, 8]
     const sent = Array.from({ length: 3 }, () => {
       const n = nextNumber(numbers, 10, level, random)

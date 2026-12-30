@@ -25,6 +25,5 @@ export const currentStep = () => {
   return steps.find(({ id }) => id === levels.currentId()) ?? steps[0]
 }
 
-export function resetProgress() {
-  save({ ...firstLevel, curriculum: settings.data.curriculum, wins: 0 })
-}
+/** Deletes everything but the player's colour and face. */
+export const resetProgress = () => store.clear(['colour', 'skin'])

@@ -1,10 +1,10 @@
-import type { LevelGroup } from './curriculum'
+import { getYear, type LevelGroup } from './curriculum'
 import { settings } from './settings'
 import type { Saved } from './storage'
 
 /** Where a player has got to in one game. Each game saves its own. */
 export interface LevelProgress {
-  /** The curriculum these levels belong to. */
+  /** The curriculum that `level` belongs to. `opened` can have levels from several. */
   curriculum: string
   /** The id of the level they're on, or null for the first. Never its position, which moves when levels are added. */
   level: string | null
@@ -18,6 +18,8 @@ export interface LevelProgress {
   skill: number | null
   /** Only in older saves: the position of the highest level reached. */
   reached: number | null
+  /** Only in older saves, of games with prizes. See `BeatenProgress`. */
+  beaten?: number | null
 }
 
 export const firstLevel: LevelProgress = {
@@ -37,6 +39,7 @@ const tidy = (n: number) => Math.round(n * 100) / 100
 /**
  * A game's levels, as players see them. Playing well moves you up, but you only
  * ever go back down by choosing to. `groups` lists the levels for a curriculum.
+ * A child starts at the first level for their school year, with the easier ones open.
  * `oldOrder` is only for games with saves from when levels were kept by position:
  * the ids in the order they had then, which must never change.
  */
@@ -47,7 +50,7 @@ export function createLevels(
 ) {
   /** Turns the positions in an older save into names. */
   const convert = () => {
-    const { skill, reached, opened } = progress.data
+    const { skill, reached, opened, beaten } = progress.data
     if (skill === null && reached === null) return
     const at = Math.min(Math.floor(skill ?? 0), oldOrder.length - 1)
     const top = Math.max(at, reached ?? 0)
@@ -57,12 +60,11 @@ export function createLevels(
       opened: [...new Set([...oldOrder.slice(0, top + 1), ...opened])],
       skill: null,
       reached: null,
+      // Reaching a level meant beating the ones before it, even from before there were prizes.
+      ...(typeof beaten === 'number' && { beaten: Math.max(beaten, top) }),
     })
   }
-  /** Levels from another curriculum mean nothing in this one, so start again. */
   const now = () => {
-    const { curriculum } = settings.data
-    if (progress.data.curriculum !== curriculum) progress.save({ ...firstLevel, curriculum })
     convert()
     return progress.data
   }
@@ -75,18 +77,37 @@ export function createLevels(
     const { fixedStep } = now()
     return find(fixedStep) >= 0 ? fixedStep : null
   }
+  /** The first level for their school year. If this game has nothing for it, the last level from before it. */
+  const start = () => {
+    const { curriculum, year } = settings.data
+    const years = all()
+    const at = years.findIndex(({ id }) => id === getYear(curriculum, year).id)
+    const easier = years.slice(0, Math.max(0, at)).flatMap((group) => group.levels).length
+    return Math.max(0, Math.min(easier, list().length - 1))
+  }
+  /** The highest level opened by playing or choosing. */
+  const played = () => Math.max(0, ...now().opened.map(find))
+  /**
+   * Whether they haven't reached their school year yet, so they start there instead. Nothing is
+   * saved until they play, so choosing the wrong year and changing it back does no harm.
+   */
+  const behind = () => played() < start()
+
   /** Where playing has got to, whatever a grown-up has fixed. */
   const place = () => {
-    const { level, opened } = now()
+    if (behind()) return start()
+    const { level, opened, curriculum } = now()
     if (level === null || find(level) >= 0) return Math.max(0, find(level))
+    // It's from another curriculum, so go back to the highest they had in this one.
+    if (curriculum !== settings.data.curriculum) return played()
     // Their level has gone, so use the nearest one they had before it, or else after it.
     const at = opened.indexOf(level)
     const nearest = [...opened.slice(0, Math.max(0, at)).toReversed(), ...opened.slice(at + 1)]
     return Math.max(0, find(nearest.find((id) => find(id) >= 0) ?? null))
   }
-  const towards = () => (find(now().level) >= 0 || now().level === null ? now().towards : 0)
+  const towards = () => (!behind() && (find(now().level) >= 0 || now().level === null) ? now().towards : 0)
   const current = () => (fixed() === null ? place() : find(fixed()))
-  const highest = () => Math.max(place(), ...now().opened.map(find))
+  const highest = () => Math.max(place(), played())
   /** Not while a grown-up has fixed the level. */
   const canChoose = () => fixed() === null
 
@@ -94,20 +115,24 @@ export function createLevels(
   const go = (level: number, part = 0) => {
     const ids = list().map(({ id }) => id)
     const open = ids.slice(0, Math.max(highest(), level) + 1)
-    progress.save({ level: ids[level], towards: tidy(part), opened: [...new Set([...open, ...now().opened])] })
+    progress.save({
+      curriculum: settings.data.curriculum,
+      level: ids[level],
+      towards: tidy(part),
+      opened: [...new Set([...open, ...now().opened])],
+    })
   }
 
   return {
     groups: all,
     count: () => list().length,
+    start,
     current,
     /** The id of the current level. Use this, not its position, to look up what the level is like. */
     currentId: () => list()[current()]?.id,
     highest,
     canChoose,
     fixed,
-    /** The id of every level they can play, in this list or not. */
-    opened: () => now().opened,
 
     choose(level: number) {
       if (!canChoose() || level < 0 || level > highest() || level === current()) return
@@ -163,14 +188,12 @@ export function createBeaten(
   oldOrder: readonly string[],
 ) {
   const all = () => {
-    // Converts any old positions first.
-    const opened = levels.opened()
+    // Converts any old positions first, which can raise `beaten`.
+    levels.current()
     const { beaten, beatenLevels } = progress.data
     if (beaten !== null) {
-      // Reaching a level meant beating the ones before it, even from before there were prizes.
-      const reached = oldOrder.findLastIndex((id) => opened.includes(id))
-      const had = oldOrder.slice(0, Math.max(beaten, reached))
-      progress.save({ beatenLevels: [...new Set([...had, ...beatenLevels])], beaten: null })
+      // Never worked out from the levels that are open, because a school year opens some they haven't beaten.
+      progress.save({ beatenLevels: [...new Set([...oldOrder.slice(0, beaten), ...beatenLevels])], beaten: null })
     }
     return progress.data.beatenLevels
   }

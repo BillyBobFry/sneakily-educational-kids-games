@@ -3,7 +3,16 @@ import '@fontsource/baloo-2/latin-800.css'
 import './ui/tokens.css'
 import './ui/kit.css'
 import './ui-kit.css'
-import { bigButton, letterButton, pillButton, roundButton, setSwatch, textButton, tileButton } from './ui/buttons'
+import {
+  bigButton,
+  letterButton,
+  pillButton,
+  roundButton,
+  setSwatch,
+  sureButton,
+  textButton,
+  tileButton,
+} from './ui/buttons'
 import { createDialog } from './ui/dialog'
 import {
   banner,
@@ -19,7 +28,7 @@ import {
   wordTiles,
 } from './ui/display'
 import { el, type Child } from './ui/dom'
-import { checkField, newTabLink, selectField } from './ui/fields'
+import { checkField, foldRow, newTabLink, selectField } from './ui/fields'
 import { icon, iconNames, type IconName } from './ui/icons'
 
 /** Every control in every state, for checking by eye. Words here are samples, so they aren't in the locale. */
@@ -82,7 +91,7 @@ pointed.style.cssText = 'position: relative; width: 120px; height: 120px'
 const bar = progressBar('Loading')
 bar.set(0.6)
 
-const select = selectField({ label: 'Level', id: 'kit-select', onChange: nothing })
+const select = selectField({ label: 'Level', id: 'kit-select', note: 'A note says what it does.', onChange: nothing })
 select.fill(
   [
     { value: 'a', text: 'Automatic' },
@@ -93,6 +102,17 @@ select.fill(
 const on = checkField({ label: 'Spoken help', id: 'kit-on', onChange: nothing })
 on.set(true)
 const off = checkField({ label: 'Something that is off', id: 'kit-off', onChange: nothing })
+const blocked = checkField({ label: 'Something that can’t be changed', id: 'kit-blocked', onChange: nothing })
+blocked.set(true, 'A note says why.')
+const sure = (id: string) =>
+  sureButton({ id, text: 'Delete it', confirm: 'Tap again to delete it', done: 'It’s gone.', onSure: nothing })
+const asking = sure('kit-asking')
+asking.element.querySelector('button')!.click()
+const folded = foldRow({ title: 'A closed row', id: 'kit-folded', content: ['More about it.'] })
+folded.setFact('Level 3')
+const unfolded = foldRow({ title: 'An open row', id: 'kit-unfolded', content: ['More about it.'] })
+unfolded.setFact('Level 1')
+unfolded.element.open = true
 
 const dialog = createDialog({
   title: 'Choose a level',
@@ -194,6 +214,10 @@ document
       select.element,
       on.element,
       off.element,
+      blocked.element,
+      sure('kit-sure').element,
+      asking.element,
+      el('div', { class: 'rows' }, folded.element, unfolded.element),
       newTabLink({ text: 'Licences and credits', href: 'licences.txt', opensNewTab: '(opens in a new tab)' }),
     ),
     section(

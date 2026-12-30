@@ -145,11 +145,13 @@ export async function startSlash(root: HTMLElement) {
     } else if (e.key === 'Backspace' || e.key === 'Escape') game.letGo()
   })
 
-  /** In the first round, a hand draws a line through the only two there are. */
+  /** In the first round, a hand draws a line through the only ones there are. */
   const showHow = () => {
     hint.hidden = game.phase !== 'fight' || game.begun || !game.learning
     if (hint.hidden) return
-    const [a, b] = game.foes.map((foe) => game.stage.onPage(foe.x, 1.2, foe.z))
+    const on = game.foes.map((foe) => game.stage.onPage(foe.x, 1.2, foe.z))
+    const a = on[0]
+    const b = on.at(-1)!
     hint.style.left = `${a.x}px`
     hint.style.top = `${a.y}px`
     hint.style.setProperty('--pull-from', '0px')

@@ -15,6 +15,6 @@ export interface GameInfo {
   /** A few sentences for grown-ups about what the player does. Anything about one country's schools comes from the curriculum. */
   about: (words: Locale, curriculum: Curriculum) => string
   levels: Levels
-  /** Deletes this game's progress, and nothing else. */
+  /** Deletes this game's levels, wins and prizes, but keeps the player's colour and face. */
   reset: () => void
 }

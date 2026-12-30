@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { LEVELS } from './horde'
+import { allSteps, getCurriculum } from '../../curriculum'
+import { settings } from '../../settings'
 import { owned, PRIZES } from './prizes'
 import { beaten, levels, progress, resetProgress, save, won } from './progress'
+
+const LEVELS = allSteps(getCurriculum('england'), 'bonds')
 
 describe('PRIZES', () => {
   it('has one for every level, all different', () => {
@@ -46,5 +49,16 @@ describe('winning', () => {
     expect(beaten()).toEqual(['slash-8'])
     levels.fix(null)
     expect(won().prize).toEqual(PRIZES[0])
+  })
+
+  it('gives a Year 2 child only the prizes they win, and the ones they skipped if they go back', () => {
+    settings.save({ year: 'year-2' })
+    expect(levels.currentId()).toBe('slash-threes-10')
+    expect(beaten()).toEqual([])
+    expect(won()).toEqual({ levelUp: true, prize: PRIZES[7] })
+    expect(owned('helmet', beaten())).toEqual([0])
+    levels.choose(0)
+    expect(won().prize).toEqual(PRIZES[0])
+    settings.save({ year: 'year-1' })
   })
 })

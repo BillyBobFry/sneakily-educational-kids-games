@@ -34,7 +34,7 @@ This holds at every age and level. Children of the same age read very differentl
 
 **UX-203 No nagging.** No streaks, daily rewards, limited-time offers, notifications, chance-based prizes or "are you sure you want to stop?". Rewards come from playing, and a child can stop at any time without losing out.
 
-**UX-210 What's earned stays earned.** Levels, stars and gear are never taken away for losing or for being away. Players can go back to anything they have reached.
+**UX-210 What's earned stays earned.** Levels, stars and gear are never taken away for losing or for being away. Players can go back to anything they have reached. A school year says where a new player starts, and can move somebody forward, but never back. Prizes for the levels it skips are still there to be won.
 
 ## Structure
 
@@ -70,11 +70,11 @@ This holds at every age and level. Children of the same age read very differentl
 
 **UX-14 When something breaks.** Show a retry button first, which is all a child needs. Under it, one plain sentence tells a grown-up what to try. Never lose progress.
 
-**UX-15 Ask twice before deleting.** Only deleting progress needs confirming. The button itself changes to say what a second press will do. Never use the browser's own pop-ups.
+**UX-15 Ask twice before deleting.** Only deleting progress needs confirming. The button itself changes to say what a second press will do, and going elsewhere calls it off. Never use the browser's own pop-ups.
 
 **UX-9 Everything saves itself.** There is no Save button anywhere. A change takes effect and is kept as soon as it is made.
 
-**UX-18 Remember choices.** Sound, colours, gear and level are as the player left them. Sound and curriculum are for the whole site. Everything else belongs to one game, and starting one game again never touches another.
+**UX-18 Remember choices.** Sound, colours, gear and level are as the player left them. Sound, spoken help, curriculum and school year are for the whole site. Everything else belongs to one game, and starting one game again never touches another. Changing a setting never loses progress: only the two buttons that delete things can do that.
 
 ## Sound
 

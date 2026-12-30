@@ -15,10 +15,9 @@ import { Stage } from '../../world/stage'
 import { frame, type Spot } from './camera'
 import { makeLayout, type Layout, type Place } from './layout'
 import { owned, type Prize } from './prizes'
-import { beaten, levels, progress, save, won } from './progress'
+import { beaten, currentStep, levels, progress, save, won } from './progress'
 import {
   firstPlan,
-  levelCalled,
   beats,
   booms,
   lineUps,
@@ -309,16 +308,18 @@ export class BonesGame {
     const level = levels.currentId()
     // The same skeletons again after losing.
     if (!this.plan || this.planned !== level) {
-      this.plan = this.teaching ? firstPlan(levelCalled(level), this.random) : makePlan(levelCalled(level), this.random)
+      // The gentle first gangs only fit the first level. A child in a later year is shown how on the level they start with.
+      const gentle = this.teaching && levels.current() === 0
+      this.plan = gentle ? firstPlan(currentStep(), this.random) : makePlan(currentStep(), this.random)
       this.planned = level
     }
-    const siege = new Siege(levelCalled(level), this.plan, 1 + Math.min(3, this.losses) * 0.12)
+    const siege = new Siege(currentStep(), this.plan, 1 + Math.min(3, this.losses) * 0.12)
     return siege
   }
 
-  /** The first level, until they've won it. Arrows show how to beat the first wave. */
+  /** Until they've won for the first time, whichever level that's on. Arrows show how to beat the first wave. */
   get teaching() {
-    return levels.current() === 0 && !progress.taught
+    return !progress.taught && levels.current() <= levels.start()
   }
 
   /** Whether arrows should show exactly what to do: all of the first wave, and the first chance of a boom. */

@@ -1,9 +1,8 @@
+import { allSteps, getCurriculum, levelGroups } from '../../curriculum'
 import { createBeaten, createLevels, firstLevel, noneBeaten } from '../../levels'
-import { enGB } from '../../locale/en-GB'
 import { settings } from '../../settings'
 import { saved } from '../../storage'
 import { PRIZES, type Prize } from './prizes'
-import { LEVELS } from './siege'
 
 /** This game's own progress. Changing the key would lose everyone's. */
 const store = saved('stop-the-bones', {
@@ -26,19 +25,12 @@ export const save = store.save
 /** The levels when they were saved by position. Only for reading those old saves, so never change it. */
 const OLD_ORDER = ['bones-1', 'bones-2', 'bones-3', 'bones-4', 'bones-5']
 
-/** These will move to the curriculum if the game stays. */
-export const levels = createLevels(
-  store,
-  () =>
-    ([2, 3] as const).map((posts) => ({
-      label: posts === 2 ? enGB.bones.twos : enGB.bones.threes,
-      levels: LEVELS.filter((level) => level.posts === posts).map(({ id, to }) => ({
-        id,
-        label: enGB.bones.level(to, id === 'bones-2'),
-      })),
-    })),
-  OLD_ORDER,
-)
+export const levels = createLevels(store, (curriculum) => levelGroups(curriculum, 'takingAway'), OLD_ORDER)
+
+export const currentStep = () => {
+  const steps = allSteps(getCurriculum(settings.data.curriculum), 'takingAway')
+  return steps.find(({ id }) => id === levels.currentId()) ?? steps[0]
+}
 
 const beating = createBeaten(store, levels, OLD_ORDER)
 
@@ -53,14 +45,5 @@ export function won(): { levelUp: boolean; prize?: Prize } {
   return { levelUp: levels.moveUp(), prize }
 }
 
-export function resetProgress() {
-  save({
-    ...firstLevel,
-    curriculum: settings.data.curriculum,
-    wins: 0,
-    ...noneBeaten,
-    taught: false,
-    blasted: false,
-    helmet: 0,
-  })
-}
+/** Deletes everything but the player's colour and face. */
+export const resetProgress = () => store.clear(['colour', 'skin'])

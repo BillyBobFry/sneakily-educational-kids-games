@@ -1,36 +1,41 @@
-import { curricula, getCurriculum } from '../curriculum'
+import { curricula, getCurriculum, getYear } from '../curriculum'
 import type { GameInfo } from '../games/info'
 import type { Locale } from '../locale'
 import { settings } from '../settings'
-import { textButton } from '../ui/buttons'
+import { deleteEverything } from '../storage'
+import { sureButton } from '../ui/buttons'
 import { createDialog } from '../ui/dialog'
 import { el } from '../ui/dom'
-import { checkField, newTabLink, selectField } from '../ui/fields'
+import { checkField, foldRow, newTabLink, selectField } from '../ui/fields'
+import { setSound } from './page'
 
 const SOURCE = 'https://github.com/BillyBobFry/sneakily-educational-kids-games'
 
-/** One game's level, and a way to start it again. */
-function gameSection(t: Locale, game: GameInfo) {
+/** One game: what it teaches, its level, and a way to start it again. */
+function gameRow(t: Locale, game: GameInfo) {
   const { levels } = game
   const level = selectField({
     id: `level-${game.id}`,
     label: t.settings.level,
-    onChange: (id) => levels.fix(id || null),
+    onChange: (id) => {
+      levels.fix(id || null)
+      fill()
+    },
   })
-  let sure = false
-  const reset = textButton({
+  const reset = sureButton({
     id: `reset-${game.id}`,
     text: t.settings.reset,
-    look: 'quiet',
-    onPress: () => {
-      if (sure) {
-        game.reset()
-        fill()
-      } else {
-        sure = true
-        reset.textContent = t.settings.resetConfirm
-      }
+    confirm: t.settings.resetConfirm,
+    done: t.settings.resetDone,
+    onSure: () => {
+      game.reset()
+      fill()
     },
+  })
+  const row = foldRow({
+    id: `about-${game.id}`,
+    title: game.name(t),
+    content: [el('p', {}, game.about(t, getCurriculum(settings.data.curriculum))), level.element, reset.element],
   })
   function fill() {
     let number = 0
@@ -44,26 +49,32 @@ function gameSection(t: Locale, game: GameInfo) {
       ],
       levels.fixed() ?? '',
     )
-    sure = false
-    reset.textContent = t.settings.reset
+    const now = levels.current() + 1
+    const { label } = levels.groups().flatMap((group) => group.levels)[levels.current()]
+    level.setNote(t.settings.levelNow(now, label))
+    row.setFact(levels.canChoose() ? t.shell.level(now) : t.settings.fixedAt(now))
   }
-  const heading = `about-${game.id}`
-  const element = el(
-    'section',
-    { class: 'ui-section', 'aria-labelledby': heading },
-    el('h3', { id: heading }, game.name(t)),
-    el('p', {}, game.about(t, getCurriculum(settings.data.curriculum))),
-    level.element,
-    reset,
-  )
-  return { element, fill }
+  return {
+    element: row.element,
+    fill,
+    /** Closed, with nothing half deleted. */
+    tidy() {
+      row.close()
+      reset.reset()
+    },
+  }
 }
 
 /**
- * The one place that talks about the learning (UX-207). Every change is saved
- * at once (UX-9). A new curriculum can change the language, so the page is told.
+ * The one place that talks about the learning (UX-207). What's for every game comes first, then
+ * a row for each. Every change is saved at once (UX-9). A new curriculum can change the language,
+ * and the page has a sound button too, so the page is told about both.
  */
-export function createGrownUps(t: Locale, games: GameInfo[], onCurriculum: () => void) {
+export function createGrownUps(
+  t: Locale,
+  games: GameInfo[],
+  { onCurriculum, onSound }: { onCurriculum: () => void; onSound: () => void },
+) {
   const curriculum = selectField({
     id: 'curriculum',
     label: t.settings.curriculum,
@@ -72,24 +83,79 @@ export function createGrownUps(t: Locale, games: GameInfo[], onCurriculum: () =>
       onCurriculum()
     },
   })
+  const year = selectField({
+    id: 'year',
+    label: t.settings.year,
+    note: t.settings.yearNote,
+    onChange: (id) => {
+      settings.save({ year: id })
+      fill()
+    },
+  })
+  const sound = checkField({
+    id: 'sound-on',
+    label: t.settings.sound,
+    onChange: (on) => {
+      setSound(on)
+      onSound()
+      fill()
+    },
+  })
   const voice = checkField({ id: 'voice', label: t.settings.voice, onChange: (on) => settings.save({ voice: on }) })
-  const sections = games.map((game) => gameSection(t, game))
+  const rows = games.map((game) => gameRow(t, game))
+  const deleteAll = sureButton({
+    id: 'delete-everything',
+    text: t.settings.deleteAll,
+    confirm: t.settings.deleteAllConfirm,
+    done: t.settings.deleteAllDone,
+    onSure: () => {
+      const before = settings.data.curriculum
+      deleteEverything()
+      onSound()
+      if (settings.data.curriculum === before) fill()
+      else onCurriculum()
+    },
+  })
   const link = (text: string, href: string) => newTabLink({ text, href, opensNewTab: t.shell.opensNewTab })
+  const section = (id: string, title: string, ...content: HTMLElement[]) =>
+    el('section', { class: 'ui-section', 'aria-labelledby': id }, el('h3', { id }, title), ...content)
+
+  /** Shows everything as it's saved now. */
+  function fill() {
+    const { stages } = getCurriculum(settings.data.curriculum)
+    curriculum.fill(
+      curricula.map((c) => ({ value: c.id, text: c.label })),
+      settings.data.curriculum,
+    )
+    year.fill(
+      stages.map((stage) => ({ value: stage.id, text: stage.label })),
+      getYear(settings.data.curriculum, settings.data.year).id,
+    )
+    // Nothing to choose between (UX-54).
+    year.element.hidden = stages.length < 2
+    sound.set(settings.data.sound)
+    voice.set(settings.data.voice, settings.data.sound ? '' : t.settings.voiceNeedsSound)
+    for (const row of rows) row.fill()
+  }
 
   const dialog = createDialog({
     id: 'grown-ups',
     title: t.settings.title,
     content: [
       el('p', {}, t.settings.about),
-      curriculum.element,
-      voice.element,
-      ...sections.map((section) => section.element),
-      el('p', { class: 'ui-small' }, t.settings.privacy),
+      section('all-games', t.settings.allGames, curriculum.element, year.element, sound.element, voice.element),
+      section('each-game', t.settings.eachGame, ...rows.map((row) => row.element)),
       el(
-        'p',
-        { class: 'ui-small ui-links' },
-        link(t.settings.openSource, SOURCE),
-        link(t.settings.credits, 'licences.txt'),
+        'div',
+        { class: 'ui-section' },
+        deleteAll.element,
+        el('p', { class: 'ui-small' }, t.settings.privacy),
+        el(
+          'p',
+          { class: 'ui-small ui-links' },
+          link(t.settings.openSource, SOURCE),
+          link(t.settings.credits, 'licences.txt'),
+        ),
       ),
     ],
     close: { text: t.settings.done, look: 'main' },
@@ -97,12 +163,9 @@ export function createGrownUps(t: Locale, games: GameInfo[], onCurriculum: () =>
   return {
     element: dialog.element,
     open() {
-      curriculum.fill(
-        curricula.map((c) => ({ value: c.id, text: c.label })),
-        settings.data.curriculum,
-      )
-      voice.set(settings.data.voice)
-      for (const section of sections) section.fill()
+      fill()
+      for (const row of rows) row.tidy()
+      deleteAll.reset()
       dialog.open()
     },
   }

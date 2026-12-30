@@ -1,5 +1,6 @@
+import type { TakeAwayStep } from '../../curriculum'
 import { seeded, type Random } from '../../random'
-import { beats, booms, lineUps, makePlan, Siege, type Level, type Round } from './siege'
+import { beats, booms, lineUps, makePlan, Siege, type Round } from './siege'
 
 /** Pretend players, who play whole rounds in pretend real time. Only the tests use this. */
 
@@ -77,7 +78,7 @@ export const players = {
 const STEP = 0.05
 
 /** Plays a round. No knights left means they lost. */
-export function playRound(level: Level, player: Player, random: Random, plan = makePlan(level, random)) {
+export function playRound(level: TakeAwayStep, player: Player, random: Random, plan = makePlan(level, random)) {
   const siege = new Siege(level, plan)
   /** What's still to be done about each gang. */
   let thinking = { gang: -1, time: 0, want: [] as number[] }
@@ -147,15 +148,15 @@ export function playRound(level: Level, player: Player, random: Random, plan = m
 
 /** Making a round takes longer than playing one, so everybody plays the same ones. */
 const POOL = 60
-const pools = new Map<Level, Round[]>()
-const pool = (level: Level) => {
+const pools = new Map<TakeAwayStep, Round[]>()
+const pool = (level: TakeAwayStep) => {
   const made = pools.get(level) ?? Array.from({ length: POOL }, (_, i) => makePlan(level, seeded(i * 31 + 7)))
   pools.set(level, made)
   return made
 }
 
 /** How often a player wins, from 0 to 1. */
-export function winRate(level: Level, player: Player, random: Random, rounds = 150) {
+export function winRate(level: TakeAwayStep, player: Player, random: Random, rounds = 150) {
   const plans = pool(level)
   let wins = 0
   for (let i = 0; i < rounds; i++) if (playRound(level, player, random, plans[i % POOL]).guards > 0) wins++

@@ -22,6 +22,13 @@ export function speakLocale(title: (t: Locale) => string): Locale {
   return t
 }
 
+/** Turns all sound on or off, spoken help too. */
+export function setSound(sound: boolean) {
+  settings.save({ sound })
+  if (sound) sfx.pick()
+  else hush()
+}
+
 /** Turns all sound on or off. Top right on every page (UX-205). */
 export function soundButton(t: Locale) {
   const button = roundButton({
@@ -29,9 +36,7 @@ export function soundButton(t: Locale) {
     icon: 'sound',
     label: t.shell.soundOff,
     onPress: () => {
-      settings.save({ sound: !settings.data.sound })
-      if (settings.data.sound) sfx.pick()
-      else hush()
+      setSound(!settings.data.sound)
       show()
     },
   })
@@ -40,5 +45,6 @@ export function soundButton(t: Locale) {
       ? setIconButton(button, 'sound', t.shell.soundOff)
       : setIconButton(button, 'mute', t.shell.soundOn)
   show()
-  return button
+  /** Call `show` after changing the sound somewhere else. */
+  return { element: button, show }
 }
