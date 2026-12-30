@@ -741,6 +741,7 @@ svg {
   /* Room for shadows and focus rings, which scrolling would cut off. */
   margin: 4px -8px 14px;
   padding: 8px 8px 12px;
+  scroll-padding: 8px 0 12px;
   overflow-y: auto;
 }
 .ui-dialog:has(.ui-tiles) :is(h2, .ui-round) {
@@ -904,7 +905,7 @@ p.ui-status {
     height: 78px;
   }
   .ui-tiles {
-    /* Two rows for up to 14 levels, so none need scrolling on a phone held sideways. */
+    /* Two rows for up to 14 levels, which fit without scrolling on most phones held sideways. */
     grid-template-columns: repeat(7, 1fr);
   }
   .ui-card {
