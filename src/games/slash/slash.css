@@ -22,8 +22,9 @@
 .slash-sum {
   position: absolute;
   top: calc(var(--top) + 100px);
-  left: 50%;
-  max-width: 94vw;
+  /* In the middle of what's left beside Pause. */
+  left: calc(50% - 36px);
+  max-width: calc(100vw - 96px);
   translate: -50% 0;
 }
 @media (orientation: landscape) {

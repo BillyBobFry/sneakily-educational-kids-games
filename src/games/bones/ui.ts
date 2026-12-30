@@ -60,6 +60,7 @@ export async function startBones(root: HTMLElement) {
     goalIcon: 'skull',
     loadingIcon: 'bow',
     extras: wardrobe.buttons,
+    hurries: true,
     toTitle: () => game.toTitle(),
     play: () => game.play(),
     next: () => game.next(),
@@ -132,7 +133,7 @@ export async function startBones(root: HTMLElement) {
   shell.loaded()
 
   steerWith(canvas, {
-    active: () => game.phase === 'play',
+    active: () => game.phase === 'play' && !shell.paused(),
     point: (at) => game.point(at),
     steer: () => {},
   })
@@ -145,7 +146,8 @@ export async function startBones(root: HTMLElement) {
     typed = ''
   }
   addEventListener('keydown', (e) => {
-    if (game.phase !== 'play' || dialogIsOpen() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+    if (game.phase !== 'play' || shell.paused() || dialogIsOpen() || e.repeat || e.ctrlKey || e.metaKey || e.altKey)
+      return
     if (/^\d$/.test(e.key)) {
       typed += e.key
       clearTimeout(waiting)
@@ -197,6 +199,7 @@ export async function startBones(root: HTMLElement) {
   run({
     stage: game.stage,
     update(dt) {
+      if (shell.paused()) return
       game.update(dt)
       showHow()
     },
