@@ -1,8 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { saved } from './storage'
+import { deleteEverything, saved } from './storage'
 
 const kept = new Map<string, string>()
-const read = (key: string) => JSON.parse(kept.get(key) ?? 'null')
+/** What was saved, without the mark that says which save it is. */
+const read = (key: string) => {
+  const save = JSON.parse(kept.get(key) ?? 'null')
+  if (save) delete save.mark
+  return save
+}
+/** Another tab, with its own copy of everything. */
+const openTab = async () => {
+  vi.resetModules()
+  return {
+    storage: await import('./storage'),
+    settings: (await import('./settings')).settings,
+    games: (await import('./games')).games,
+    bones: await import('./games/bones/progress'),
+  }
+}
 
 beforeEach(() => {
   kept.clear()
@@ -10,6 +25,7 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => kept.get(key) ?? null,
     setItem: (key: string, value: string) => kept.set(key, value),
+    clear: () => kept.clear(),
   })
 })
 
@@ -76,5 +92,110 @@ describe('a save from before settings and progress were separate', () => {
     bridge.reset()
     expect(read('bridge-bunch')).toMatchObject({ wins: 0, skill: 0, reached: 0, helmet: 0, sword: 0 })
     expect(read('games-settings')).toMatchObject({ sound: false, voice: false })
+  })
+})
+
+describe('clearing', () => {
+  const played = { skill: 5, reached: 6, wins: 9, beaten: 6, taught: true, blasted: true, helmet: 2 }
+  const look = { colour: 2, skin: 3 }
+  const unplayed = { skill: 0, reached: 0, wins: 0, beaten: 0, taught: false, blasted: false, helmet: 0 }
+
+  it.each(['knight-bridge', 'skeleton-slash', 'stop-the-bones', 'word-wizard'])(
+    'clears %s, but keeps the colour and face, and leaves the rest alone',
+    async (id) => {
+      const keys = ['bridge-bunch', 'skeleton-slash', 'stop-the-bones', 'word-wizard']
+      const before = { curriculum: 'england', fixedStep: null, skill: 2, reached: 3, wins: 4, ...look }
+      for (const key of keys) kept.set(key, JSON.stringify(before))
+      const { games, settings } = await openTab()
+      settings.save({ voice: false })
+      games.find((game) => game.id === id)!.reset()
+
+      const mine = id === 'knight-bridge' ? 'bridge-bunch' : id
+      expect(read(mine)).toMatchObject({ skill: 0, reached: 0, wins: 0, ...look })
+      for (const key of keys.filter((other) => other !== mine)) expect(read(key)).toEqual(before)
+      expect(read('games-settings')).toMatchObject({ voice: false })
+    },
+  )
+
+  it('clears everything, and the same page can save again', async () => {
+    kept.set('an-old-game', '{"wins":1}')
+    const { storage, settings, bones } = await openTab()
+    settings.save({ sound: false })
+    bones.save({ ...played, ...look })
+    storage.deleteEverything()
+    expect(kept.size).toBe(0)
+    expect(settings.data.sound).toBe(true)
+    expect(bones.progress).toMatchObject({ ...unplayed, colour: 0, skin: 0 })
+
+    bones.save({ wins: 1 })
+    expect(read('stop-the-bones')).toMatchObject({ ...unplayed, wins: 1 })
+  })
+
+  it('starts empty even when storage is blocked', () => {
+    const blocked = () => {
+      throw new Error('blocked')
+    }
+    vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked, clear: blocked })
+    const game = saved('game', { wins: 0 })
+    game.save({ wins: 2 })
+    deleteEverything()
+    expect(game.data.wins).toBe(0)
+  })
+
+  // An old save has no mark, and a new one does.
+  describe.each(['old', 'new'])('with a game left open in another tab, from an %s save', (kind) => {
+    const setUp = async () => {
+      if (kind === 'old') kept.set('stop-the-bones', JSON.stringify({ curriculum: 'england', ...played, ...look }))
+      const open = await openTab()
+      open.bones.save({ ...played, ...look })
+      return { open, other: await openTab() }
+    }
+
+    it('stays cleared when that tab wins', async () => {
+      const { open, other } = await setUp()
+      other.bones.resetProgress()
+      open.bones.won()
+      expect(read('stop-the-bones')).toMatchObject({ ...unplayed, ...look })
+      expect(open.bones.progress).toMatchObject(unplayed)
+    })
+
+    it('stays cleared when everything has gone', async () => {
+      const { open, other } = await setUp()
+      other.storage.deleteEverything()
+      open.bones.won()
+      open.settings.save({ sound: false })
+      expect(kept.size).toBe(0)
+    })
+
+    it('stays cleared when a new tab has started since', async () => {
+      const { open, other } = await setUp()
+      other.storage.deleteEverything()
+      await openTab()
+      open.bones.won()
+      expect(read('stop-the-bones')).toMatchObject({ ...unplayed, colour: 0, skin: 0 })
+    })
+
+    it('saves what that tab does next', async () => {
+      const { open, other } = await setUp()
+      other.bones.resetProgress()
+      open.bones.won()
+      await Promise.resolve()
+      open.bones.won()
+      expect(read('stop-the-bones')).toMatchObject({ wins: 1, skill: 1, reached: 1 })
+    })
+  })
+
+  it('tells an open tab at once, so its next win counts from the beginning', async () => {
+    const listeners: ((event: { key: string | null }) => void)[] = []
+    vi.stubGlobal('addEventListener', (_: string, listener: (typeof listeners)[number]) => listeners.push(listener))
+    const open = await openTab()
+    open.bones.save({ ...played, ...look })
+    vi.stubGlobal('addEventListener', () => {})
+    const other = await openTab()
+    other.storage.deleteEverything()
+    for (const listener of listeners) listener({ key: null })
+    expect(open.bones.progress).toMatchObject(unplayed)
+    open.bones.won()
+    expect(read('stop-the-bones')).toMatchObject({ wins: 1, skill: 1, reached: 1 })
   })
 })

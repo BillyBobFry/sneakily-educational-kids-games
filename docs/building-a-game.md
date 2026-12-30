@@ -39,7 +39,7 @@ To let a player steer someone by holding, tapping or using the arrow keys, use `
 
 1. **Words:** add `src/locale/en-GB/<name>.ts`, and list it in the `index.ts` beside it.
 2. **Levels:** use the steps in `src/curriculum/` for the game's subject. Add to them if the game teaches something new.
-3. **Progress:** in `src/games/<name>/progress.ts`, use `saved` and `createLevels`. Give it a storage key of its own, and never change that key.
+3. **Progress:** in `src/games/<name>/progress.ts`, use `saved` and `createLevels`. Give it a storage key of its own, and never change that key. To start the game again, use the store's `clear`, not `save`, so that a tab left open can't bring the old progress back.
 4. **Description:** in `info.ts`, give its address, picture, name, levels and how to reset it. The front page loads this, so it must not import the game itself.
 5. **List it** in `src/games/index.ts`. It then appears on the front page and in the grown-ups' settings.
 6. **Page:** add `<id>.html`, copied from `knight-bridge.html`. The build finds it by itself.

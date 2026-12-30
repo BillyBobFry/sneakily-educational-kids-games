@@ -1,6 +1,5 @@
 import { createLevels, firstLevel } from '../../levels'
 import { enGB } from '../../locale/en-GB'
-import { settings } from '../../settings'
 import { saved } from '../../storage'
 import { LEVELS } from './horde'
 import { PRIZES, type Prize } from './prizes'
@@ -46,6 +45,5 @@ export function won(): { levelUp: boolean; prize?: Prize } {
   return { levelUp: true, prize }
 }
 
-export function resetProgress() {
-  save({ ...firstLevel, curriculum: settings.data.curriculum, wins: 0, beaten: 0, helmet: 0, sword: 0 })
-}
+/** Deletes everything but the player's colour and face. */
+export const resetProgress = () => store.clear(['colour', 'skin'])

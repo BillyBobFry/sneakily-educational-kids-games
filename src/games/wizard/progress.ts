@@ -19,6 +19,5 @@ export const levels = createLevels(store, (curriculum) => levelGroups(curriculum
 
 export const currentStep = () => allSteps(getCurriculum(settings.data.curriculum), 'words')[levels.current()]
 
-export function resetProgress() {
-  save({ ...firstLevel, curriculum: settings.data.curriculum, wins: 0 })
-}
+/** Deletes everything but the player's colour and face. */
+export const resetProgress = () => store.clear(['colour', 'skin'])
