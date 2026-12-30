@@ -192,6 +192,8 @@ export class BonesGame {
   private losses = 0
   private dressed = 0
   private admiring = false
+  /** Seconds left of holding their bows up, to show off a different one. */
+  private flaunting = 0
   /** Nobody new turns up until the last wave has finished falling over. */
   private pause = 0
   private big: Big = 'off'
@@ -204,7 +206,7 @@ export class BonesGame {
   private reading = 0
   private important = false
   private idle = 0
-  /** Seconds since somebody was put somewhere. */
+  /** Seconds since somebody was put somewhere, or since the next gang turned up if that was later. */
   private landed = 0
   /** Seconds that the next gang has stood still, waiting for somebody to move. */
   private stood = 0
@@ -389,6 +391,11 @@ export class BonesGame {
       figure.team.set(colours[colour % colours.length])
       figure.skin.set(skins[(skin + i) % skins.length])
     })
+  }
+
+  /** Everybody holds their bow up for a moment, because it's hard to see down by their side. */
+  flaunt() {
+    this.flaunting = 1.6
   }
 
   /** Which bow the player has chosen, if it's theirs. */
@@ -952,12 +959,13 @@ export class BonesGame {
     this.freeze = Math.max(0, this.freeze - elapsed)
     const dt = this.freeze > 0 ? elapsed * 0.08 : elapsed
     this.time += dt
+    this.flaunting = this.phase === 'title' ? Math.max(0, this.flaunting - elapsed) : 0
     this.lineUp = emptyLineUp()
     this.build()
 
     if (this.phase === 'play') {
       this.idle += elapsed
-      this.landed += elapsed
+      this.landed = this.here ? this.landed + elapsed : 0
       this.siege.slow = this.held !== null
       this.siege.hidden = !this.here
       for (const happening of this.siege.update(dt)) this.happen(happening)
@@ -1174,7 +1182,7 @@ export class BonesGame {
         if (archer.shot > 0.55) figure.play(this.siege.marching ? 'aim' : 'idle', { fade: 0.2 })
       } else {
         archer.yaw += (0 - archer.yaw) * Math.min(1, dt * 9)
-        const happy = this.phase === 'won' || (this.phase === 'over' && this.siege.over === 'won')
+        const happy = this.flaunting > 0 || this.phase === 'won' || (this.phase === 'over' && this.siege.over === 'won')
         figure.play(happy ? 'cheer' : 'idle', { fade: 0.2 })
       }
     }

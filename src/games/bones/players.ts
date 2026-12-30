@@ -78,10 +78,14 @@ export const players = {
 
 const STEP = 0.05
 
-/** Calls the next gang. Somebody who doesn't want to move anybody puts one straight back. */
-const call = (siege: Siege) => {
-  if (siege.untouched && siege.posts[0] !== null) siege.put(siege.posts[0], 0)
-  siege.start()
+/** Calls the next gang. Somebody who doesn't want to move anybody swaps two and swaps them back. */
+export const call = (siege: Siege) => {
+  const [first] = siege.posts
+  if (siege.untouched && first !== null) {
+    siege.put(first, 1)
+    siege.put(first, 0)
+  }
+  return siege.start()
 }
 
 /** Plays a round. No knights left means they lost. */

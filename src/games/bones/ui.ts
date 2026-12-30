@@ -58,7 +58,10 @@ export async function startBones(root: HTMLElement) {
         label: t.shell.change.bow,
         options: () => ownedBows(progress.wins),
         chosen: () => progress.bow,
-        choose: (bow) => save({ bow }),
+        choose: (bow) => {
+          save({ bow })
+          game.flaunt()
+        },
       },
     ],
     () => game.dress(),

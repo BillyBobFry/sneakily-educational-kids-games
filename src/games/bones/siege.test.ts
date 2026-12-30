@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { allSteps, curricula } from '../../curriculum'
 import { takingAway } from '../../curriculum/steps'
 import { seeded } from '../../random'
-import { players, playRound, winRate } from './players'
+import { call, players, playRound, winRate } from './players'
 import {
   after,
   beats,
@@ -137,15 +137,10 @@ describe('Siege', () => {
     siege.put(2, 1)
     return siege
   }
-  /** Calls the next gang, with everybody where they are. Somebody has to move first, so one goes straight back. */
-  const press = (siege: Siege) => {
-    if (siege.untouched) siege.put(siege.posts[0]!, 0)
-    return siege.start()
-  }
   /** Plays until something happens, calling each gang as soon as it can come. */
-  const until = (siege: Siege, kind: string, call = true) => {
+  const until = (siege: Siege, kind: string, calls = true) => {
     for (let i = 0; i < 4000; i++) {
-      if (call && siege.marching) press(siege)
+      if (calls && siege.marching) call(siege)
       const found = siege.update(0.05).find((happening) => happening.kind === kind)
       if (found) return found
     }
@@ -189,10 +184,10 @@ describe('Siege', () => {
     until(siege, 'hit')
     return siege
   }
-  const comes = (siege: Siege, call: boolean) => {
+  const comes = (siege: Siege, calls: boolean) => {
     let seconds = 0
     while (siege.walkers[1].passed === 0) {
-      if (call) press(siege)
+      if (calls) call(siege)
       siege.update(0.05)
       seconds += 0.05
     }
@@ -336,16 +331,69 @@ describe('Siege', () => {
     expect(until(siege, 'missed', false)).toMatchObject({ walker: { n: 7, left: 1 } })
   })
 
-  it('takes a moment after a wrong guess, and never says after two', () => {
-    // 5 and 1 beat the 6. On the way there, one line-up can be wrong.
-    const finds = (...wrong: [number, number][]) => {
+  describe('after a wrong guess', () => {
+    type Move = [archer: number, post: number]
+    /** Seconds until the second gang goes, after some wrong guesses. 5 and 2 are there already, and 1 and 5 beat the 6. */
+    const finds = (guesses: Move[][], pause: number) => {
       const siege = second()
-      for (const [archer, post] of [...wrong, [5, 0], [1, 1]] as [number, number][]) siege.put(archer, post)
+      for (const guess of [
+        ...guesses,
+        [
+          [1, 0],
+          [5, 1],
+        ] as Move[],
+      ]) {
+        for (let i = 0; i < pause / 0.05; i++) siege.update(0.05)
+        for (const [archer, post] of guess) siege.put(archer, post)
+      }
       return goes(siege)
     }
-    expect(finds()).toBeCloseTo(SETTLE, 0)
-    expect(finds([1, 0])).toBeCloseTo(TELL, 0)
-    expect(finds([1, 0], [2, 0], [1, 0])).toBe(null)
+    // Two moves each, so there's a wrong line-up on the way there, and on the way to the next.
+    const one: Move[] = [
+      [1, 0],
+      [2, 0],
+    ]
+    const two: Move[] = [
+      [5, 1],
+      [2, 1],
+    ]
+
+    it.each([0, 4])('takes a moment after one, and never says after two, with %s seconds between them', (pause) => {
+      expect(finds([], pause)).toBeCloseTo(SETTLE, 0)
+      expect(finds([one], pause)).toBeCloseTo(TELL, 0)
+      expect(finds([one, two], pause)).toBe(null)
+    })
+
+    it('counts one that only took one move, if it was left alone', () => {
+      expect(finds([[[1, 0]]], 4)).toBeCloseTo(TELL, 0)
+    })
+  })
+
+  it('takes no notice of somebody put straight back where they were', () => {
+    const siege = second()
+    for (let i = 0; i < 5; i++) {
+      siege.put(5, 0)
+      siege.takeOff(6)
+    }
+    expect(siege.untouched).toBe(true)
+    siege.put(1, 1)
+    expect(goes(siege)).toBeCloseTo(SETTLE, 0)
+  })
+
+  it('stands still for a new wave, even if somebody moved while the last gang was flying', () => {
+    // 6 and 1 beat the 7 who comes next, and 6 and 2 don't.
+    for (const other of [1, 2]) {
+      const siege = start()
+      siege.start()
+      until(siege, 'cleared')
+      siege.put(6, 0)
+      siege.put(other, 1)
+      siege.strengthen(5)
+      expect(siege.untouched).toBe(true)
+      const { at } = siege.walkers[0]
+      for (let i = 0; i < 100; i++) siege.update(0.05)
+      expect(siege.walkers[0].at).toBe(at)
+    }
   })
 
   it('answers straight away while they’re being shown, however many guesses it takes', () => {
@@ -510,6 +558,8 @@ describe('toShow', () => {
       expect(ways.length).toBeGreaterThan(0)
       expect(ways.every((way) => booms(way, siege.number!, siege.gold))).toBe(true)
       expect(toShow(siege, { teaching: true, blasted: true })).toEqual([])
+      // Nor to somebody who has already won, on any level, without ever making one.
+      expect(toShow(siege, { teaching: false, blasted: false })).toEqual([])
     }
   })
 

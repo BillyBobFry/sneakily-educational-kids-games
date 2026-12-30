@@ -257,11 +257,13 @@ export class Siege {
   private called = -1
   /** Seconds since an archer moved, while there's a gang to get ready for. */
   private still = 0
+  /** How many wrong guesses there have been for this gang. */
+  private wrong = 0
   /**
-   * How many line-ups have filled every place and been wrong for this gang, however briefly. Everybody moves one at a
-   * time, so the places can be full of the wrong archers on the way to the right ones, and those are let off.
+   * Wrong line-ups that have filled every place since the last wrong guess. Archers move one at a time, so there can be
+   * some on the way to the one the player means. When there are too many for that, it's another guess.
    */
-  private wrong: number
+  private passing: number
   /** The archers as they are now are a wrong guess. */
   private guessed = false
   /** Whether anybody has moved since the last gang was called. Whoever was left standing there isn't a guess. */
@@ -275,8 +277,8 @@ export class Siege {
   ) {
     this.archers = plan.archers
     this.posts = Array.from({ length: level.posts }, () => null)
-    // Every place starts empty, so there's nobody to let off.
-    this.wrong = 0
+    // Every place starts empty, so the first full line-up is the one they mean.
+    this.passing = level.posts - 1
     this.walkers = this.gangs(0)
   }
 
@@ -358,27 +360,45 @@ export class Siege {
     if (!this.offers.includes(archer)) return false
     this.gold.add(archer)
     this.choosing = false
+    // Anybody who moved before this gang turned up wasn't a guess about it, so it stands still.
+    this.forget()
     this.walkers = this.gangs(this.wave)
     return true
   }
 
   /** Puts an archer in a place. Whoever was there swaps, or goes back to wait. */
   put(archer: number, post: number) {
-    this.still = 0
-    this.moved = true
-    this.guessed = false
+    // Picked up and put straight back, which changes nothing (UX-204).
+    if (this.posts[post] === archer) return
     const from = this.posts.indexOf(archer)
     if (from >= 0) this.posts[from] = this.posts[post]
     this.posts[post] = archer
-    if (this.waiting && this.full && !this.right) this.wrong++
+    this.shuffled()
+    if (this.waiting && this.full && !this.right && ++this.passing === this.posts.length) this.countWrong()
   }
 
   takeOff(archer: number) {
+    const from = this.posts.indexOf(archer)
+    if (from < 0) return
+    this.posts[from] = null
+    this.shuffled()
+  }
+
+  private shuffled() {
     this.still = 0
     this.moved = true
     this.guessed = false
-    const from = this.posts.indexOf(archer)
-    if (from >= 0) this.posts[from] = null
+  }
+
+  private countWrong() {
+    this.wrong++
+    this.passing = 0
+  }
+
+  /** Nobody has moved or guessed for the gang that's coming yet. */
+  private forget() {
+    this.still = this.wrong = this.passing = 0
+    this.moved = this.guessed = false
   }
 
   /**
@@ -412,12 +432,10 @@ export class Siege {
     )
   }
 
-  /** Off this gang goes. Nobody has moved or guessed for the one behind it yet. */
+  /** Off this gang goes. */
   private send(gang: number) {
     this.called = gang
-    this.still = 0
-    this.wrong = 1 - this.posts.length
-    this.moved = this.guessed = false
+    this.forget()
   }
 
   /** Whether nobody has moved since the last gang went. The next one stands still until they do. */
@@ -446,7 +464,7 @@ export class Siege {
   /** How long the right archers have to be left alone for. */
   get wait() {
     if (!this.moved) return LEFT
-    if (this.patient || this.wrong <= 0) return SETTLE
+    if (this.patient || this.wrong === 0) return SETTLE
     return this.wrong === 1 ? TELL : Infinity
   }
 
@@ -463,7 +481,11 @@ export class Siege {
       return [{ kind: 'run', gang: coming! }]
     }
     // Whoever was left standing there isn't a guess.
-    if (moved && this.still >= TELL) this.guessed = true
+    if (moved && this.still >= TELL) {
+      this.guessed = true
+      // Left alone, so they meant it, unless it has been counted already.
+      if (!this.right && this.passing > 0) this.countWrong()
+    }
     return []
   }
 
@@ -542,9 +564,9 @@ export class Siege {
  * The last wave and the king are never shown, so there's always something to work out (UX-209).
  */
 export function toShow({ wave, number, archers, posts, gold }: Siege, player: { teaching: boolean; blasted: boolean }) {
-  if (number === null) return []
+  if (number === null || !player.teaching) return []
   const ways = (works: (way: number[]) => boolean) => lineUps(archers, posts.length).filter(works)
-  if (wave === 0 && player.teaching) return ways((way) => beats(way, number))
+  if (wave === 0) return ways((way) => beats(way, number))
   if (wave === 1 && !player.blasted) return ways((way) => booms(way, number, gold))
   return []
 }
