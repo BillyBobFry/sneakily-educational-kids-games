@@ -9,8 +9,19 @@ export interface Dialog {
 
 let made = 0
 
-/** Milliseconds within which a second tap is part of a double tap. */
-const DOUBLE_TAP = 500
+/**
+ * Ignores the second half of a double tap, which would press whatever was behind the dialog (UX-204).
+ * Only near the first tap, because one somewhere else is meant. Keys have no `detail`, and always work.
+ */
+function ignoreSecondTap(first: MouseEvent) {
+  const ignore = (e: MouseEvent) => {
+    if (!e.detail || Math.hypot(e.clientX - first.clientX, e.clientY - first.clientY) > 40) return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  addEventListener('click', ignore, true)
+  setTimeout(() => removeEventListener('click', ignore, true), 500)
+}
 
 /** A panel over the page. The button in its top right corner, the Escape key or a tap outside all close it (UX-205). */
 export function createDialog(options: {
@@ -44,16 +55,7 @@ export function createDialog(options: {
   element.addEventListener('click', (e) => {
     // The body covers the whole panel, so a tap on the dialog itself was outside it.
     if (e.target === element) element.close()
-  })
-  // The second half of a double tap would press whatever was behind (UX-204). Keys have no detail, and still work.
-  element.addEventListener('close', () => {
-    const ignore = (e: MouseEvent) => {
-      if (!e.detail) return
-      e.preventDefault()
-      e.stopPropagation()
-    }
-    addEventListener('click', ignore, true)
-    setTimeout(() => removeEventListener('click', ignore, true), DOUBLE_TAP)
+    if (!element.open && e.detail) ignoreSecondTap(e)
   })
   return {
     element,

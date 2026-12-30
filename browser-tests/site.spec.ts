@@ -1,5 +1,5 @@
 import { readdirSync } from 'node:fs'
-import { expect, test as base } from '@playwright/test'
+import { expect, test as base, type Locator } from '@playwright/test'
 
 /** Fails any test in which the page breaks, or asks another site for something. */
 const test = base.extend<{ watch: void }>({
@@ -88,10 +88,26 @@ test('closing the settings with a double tap presses nothing behind them', async
   await expect(page.locator('#grown-ups')).toBeHidden()
   await expect(page).toHaveURL('/')
   await expect(sound).toHaveAttribute('aria-label', label!)
-  // A tap that isn't part of a double tap still counts.
+  // The same spot works again soon after.
   await page.waitForTimeout(600)
   await sound.click()
   await expect(sound).not.toHaveAttribute('aria-label', label!)
+})
+
+test('a quick tap somewhere else counts, straight after closing the settings', async ({ page }) => {
+  await page.goto('/')
+  const middle = async (button: Locator) => {
+    const box = (await button.boundingBox())!
+    return [box.x + box.width / 2, box.y + box.height / 2] as const
+  }
+  const settings = await middle(page.locator('#settings'))
+  await page.touchscreen.tap(...settings)
+  const dialog = page.locator('#grown-ups')
+  await expect(dialog).toBeVisible()
+  const close = await middle(dialog.getByRole('button', { name: 'Close' }))
+  await page.touchscreen.tap(...close)
+  await page.touchscreen.tap(...settings)
+  await expect(dialog).toBeVisible()
 })
 
 test.describe('in an American browser', () => {
