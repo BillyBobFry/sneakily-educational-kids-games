@@ -137,6 +137,12 @@ test.describe('in an American browser', () => {
 
 // Knight Bridge has the most levels. The sizes include phones with the browser's own bars showing.
 test('the level list can be closed without scrolling, on any screen', async ({ page }) => {
+  // This only looks at the list. Without a graphics card, drawing the game behind it at every size can use up all the time a test has.
+  await page.addInitScript(() => {
+    for (const draw of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'] as const) {
+      WebGL2RenderingContext.prototype[draw] = () => {}
+    }
+  })
   await page.goto('/knight-bridge.html')
   await expect(page.locator('#app')).toHaveAttribute('data-screen', 'title')
   await page.locator('#level').click()
