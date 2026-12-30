@@ -83,7 +83,7 @@ Every game sits inside the same shell, so buttons, results, levels and settings 
 
 ### Curriculum (Agreed)
 
-Follow the national curriculum in England first, starting with Reception to Year 2. Reception follows the early learning goals. The USA goes from Kindergarten to Grade 2, and follows the Common Core. Some states have standards of their own. Scotland goes from Primary 1 to Primary 3, and follows Curriculum for Excellence. The curriculum is a setting, which starts on the one that matches the browser's language. British English starts on England, because browsers don't say which part of the UK they're in. Games take their skills and number ranges from it.
+Follow the national curriculum in England first, starting with Reception to Year 2. Reception follows the early learning goals. The USA goes from Kindergarten to Grade 2, and follows the Common Core. Some states have standards of their own. Scotland goes from Primary 1 to Primary 3, and follows Curriculum for Excellence. Wales goes from Reception to Year 2, and shares England's levels. It is in English only for now. The curriculum is a setting, which starts on the one that matches the browser's language. British English starts on England, because browsers don't say which part of the UK they're in. Games take their skills and number ranges from it.
 
 ### Languages and regions (Agreed)
 

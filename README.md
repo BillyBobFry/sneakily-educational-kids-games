@@ -34,7 +34,7 @@ Changes reach `main` through pull requests, which GitHub only merges once [its c
 
 | Path | What's there |
 | --- | --- |
-| `src/curriculum/` | What is taught, in what order. Every level is in `steps.ts`, and each country (England, Scotland and the USA so far) picks from them. Add a curriculum here and it appears in the settings. |
+| `src/curriculum/` | What is taught, in what order. Every level is in `steps.ts`, and each country (England, Scotland, Wales and the USA so far) picks from them. Add a curriculum here and it appears in the settings. |
 | `src/locale/` | All words, written and spoken |
 | `src/ui/` | The UI Kit: every button, dialog and icon. See them all at `/ui-kit.html` |
 | `src/shell/` | The screens around every game: title, top bar, result, levels and grown-ups' settings |
