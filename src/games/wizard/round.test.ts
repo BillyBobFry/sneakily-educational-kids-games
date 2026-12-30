@@ -3,6 +3,7 @@ import { allSteps, curricula, getCurriculum } from '../../curriculum'
 import { getLocale } from '../../locale'
 import { enGB } from '../../locale/en-GB'
 import { seeded } from '../../random'
+import { dictionaries } from '../../test-dictionaries'
 import { KING, makePath, placeOf, Round, SPELLS, stars, type Problem } from './round'
 
 const steps = allSteps(getCurriculum('england'), 'words')
@@ -16,10 +17,7 @@ const rounds = curricula.flatMap((curriculum) =>
   ),
 )
 
-describe.each([
-  ['en-GB', 'british'],
-  ['en-US', 'american'],
-])('the words in %s', (id, spelling) => {
+describe.each(Object.keys(dictionaries))('the words in %s', (id) => {
   const { problems, say } = getLocale(id).wizard
 
   it.each(problems.map((p) => [p.start, p] as const))('%s only ever changes in one place', (_, problem) => {
@@ -38,13 +36,7 @@ describe.each([
   })
 
   it('only calls a word made up if it isn’t in the dictionary', () => {
-    const lists = import.meta.glob<string[]>('/node_modules/wordlist-english/{english,british,american}-words-*.json', {
-      eager: true,
-      import: 'default',
-    })
-    // Words that every country has, and words that only this one does.
-    const mine = Object.entries(lists).filter(([path]) => path.includes('/english-') || path.includes(`/${spelling}-`))
-    const dictionary = new Set(mine.flatMap(([, list]) => list))
+    const dictionary = dictionaries[id]
     expect(dictionary.size).toBeGreaterThan(50_000)
     expect(problems.flatMap((p) => p.madeUp).filter((word) => dictionary.has(word))).toEqual([])
     expect(problems.flatMap((p) => Object.keys(p.real)).filter((word) => !dictionary.has(word))).toEqual([])
