@@ -23,7 +23,7 @@ export const pick = <Id extends string, Step>(steps: Record<Id, Step>, ...ids: N
 
 /** Adding, taking away, doubling and comparing. */
 export const numbers = named<NumberStep>()({
-  // Reception's: nothing over 10, and no minus signs. Skeletons do the taking away.
+  // The first five have nothing over 10. The first three have no minus signs: skeletons do the taking away.
   'pictures-10': {
     label: 'Which group has more, and which has fewer, up to 10',
     skills: ['compare-pictures', 'fight-fewer'],
@@ -55,6 +55,30 @@ export const numbers = named<NumberStep>()({
     choices: 5,
     ambushes: 1,
     maxFight: 3,
+    shrinking: 2,
+  },
+  // No choices between adding and taking away here. With only 10 to play with, they'd all be +1 or −2.
+  'take-away-10': {
+    label: 'Adding and taking away, up to 10',
+    skills: ['compare-takes', 'double-or-add', 'compare-adds', 'fight-fewer'],
+    start: [3, 4],
+    maxChange: 6,
+    maxTotal: 10,
+    choices: 4,
+    ambushes: 0,
+    maxFight: 3,
+    shrinking: 2,
+  },
+  // With 'compare-adds' as well, the two small gates would nearly always be right, and nobody would need to add.
+  'steps-10': {
+    label: 'Adding in two steps, up to 10',
+    skills: ['add-in-steps', 'fight-to-rescue', 'fight-fewer'],
+    start: [3, 4],
+    maxChange: 6,
+    maxTotal: 10,
+    choices: 4,
+    ambushes: 1,
+    maxFight: 4,
     shrinking: 2,
   },
   'y1-compare': {

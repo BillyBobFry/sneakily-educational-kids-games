@@ -119,7 +119,7 @@ We take inspiration from the mechanics of games children enjoy, but use our own 
 Lead an army of knights across a bridge, choosing gates that grow or shrink it, then storm the skeleton castle at the end.
 
 - **Status:** first prototype built, with the working title Knight Bridge.
-- **Teaches:** adding, subtracting, doubling and comparing amounts. In England, Reception stays within 10 and has no minus signs, Year 1 stays mostly within 20, and Year 2 adds tens and two-digit numbers, up to 60.
+- **Teaches:** adding, subtracting, doubling and comparing amounts. In England, Reception stays within 10 and has no minus signs, Year 1 meets the minus sign within 10 and then stays mostly within 20, and Year 2 adds tens and two-digit numbers, up to 60.
 - **Why it fits:** the numbers are visible. Choosing `+5` makes five more soldiers appear.
 - **Tens and ones:** ten knights join up to become a giant, so the army always shows its own place value.
 - **Fighting:** skeletons charge at the army between gates, block lanes, and guard caged knights worth rescuing. Each skeleton knocks out one knight, so every fight is a subtraction the player can see.
