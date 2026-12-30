@@ -25,6 +25,7 @@ const openTab = async () => {
 beforeEach(() => {
   kept.clear()
   vi.resetModules()
+  vi.stubGlobal('navigator', { language: 'en-GB' })
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => kept.get(key) ?? null,
     setItem: (key: string, value: string) => kept.set(key, value),
@@ -107,6 +108,33 @@ describe('a save from before settings and progress were separate', () => {
     bridge.reset()
     expect(read('bridge-bunch')).toMatchObject({ wins: 0, level: null, opened: [], helmet: 0, sword: 0 })
     expect(read('games-settings')).toMatchObject({ sound: false, voice: false })
+  })
+})
+
+describe('the first visit', () => {
+  const visit = async (language: string) => {
+    vi.stubGlobal('navigator', { language })
+    return (await openTab()).settings
+  }
+
+  it.each([
+    ['en-US', 'usa'],
+    ['en-us', 'usa'],
+    ['es-US', 'usa'],
+    ['en-GB', 'england'],
+    ['en-AU', 'england'],
+    ['en', 'england'],
+    ['fr-FR', 'england'],
+    ['', 'england'],
+  ])('starts a browser in "%s" on %s', async (language, curriculum) => {
+    expect((await visit(language)).data.curriculum).toBe(curriculum)
+  })
+
+  it('starts an American on Kindergarten, and stays there if the browser changes', async () => {
+    const first = await visit('en-US')
+    const { getYear } = await import('./curriculum')
+    expect(getYear(first.data.curriculum, first.data.year).id).toBe('kindergarten')
+    expect((await visit('en-GB')).data.curriculum).toBe('usa')
   })
 })
 

@@ -126,6 +126,7 @@ export function sureButton(options: { text: string; confirm: string; done: strin
   }
   const button = textButton({ text, look: 'quiet', id, onPress: () => {} })
   const status = el('p', { class: 'ui-status', role: 'status' })
+  const element = el('div', { class: 'ui-sure' }, button, status)
   button.addEventListener('click', (e) => {
     // The second half of a double tap is a stray tap, not an answer (UX-204).
     if (e.detail > 1) return
@@ -137,7 +138,13 @@ export function sureButton(options: { text: string; confirm: string; done: strin
   })
   button.addEventListener('blur', () => ask(false))
   return {
-    element: el('div', { class: 'ui-sure' }, button, status),
+    element,
+    /** Says what happened, for when the button that was pressed has been replaced by this one. */
+    sayDone() {
+      status.textContent = done
+      button.focus({ preventScroll: true })
+      element.scrollIntoView({ block: 'center' })
+    },
     /** Goes back to how it began, such as when its dialog opens again. */
     reset() {
       ask(false)

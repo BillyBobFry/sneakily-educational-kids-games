@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { enGB } from '../locale/en-GB'
+import { locales } from '../locale'
 import tokens from './tokens.css?raw'
 
 /** Checks for the UX principles that a machine can check. See docs/design/ux-principles.md. */
@@ -51,11 +51,18 @@ function words(value: unknown): string[] {
   return value && typeof value === 'object' ? Object.values(value).flatMap(words) : []
 }
 
-describe('UX-31: en-GB punctuation', () => {
-  it('has no em dashes or emoji', () => {
-    const all = words(enGB)
+describe('UX-31: punctuation in English', () => {
+  it.each(Object.keys(locales).filter((id) => id.startsWith('en')))('has no em dashes or emoji in %s', (id) => {
+    const all = words(locales[id])
     expect(all.length).toBeGreaterThan(30)
     expect(all.filter((text) => /—|\p{Extended_Pictographic}/u.test(text))).toEqual([])
+  })
+
+  it('has no British words in American English', () => {
+    const british =
+      /colour|favour|honour|maths|grey|centre|licence|practis|cosy|mum\b|another go|carry on|towards|brilliant|school year/i
+    expect(words(locales['en-GB']).filter((text) => british.test(text)).length).toBeGreaterThan(5)
+    expect(words(locales['en-US']).filter((text) => british.test(text))).toEqual([])
   })
 })
 

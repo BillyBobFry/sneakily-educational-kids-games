@@ -5,7 +5,7 @@ import { games } from '../games'
 import { isHidden } from '../games/info'
 import { getLocale } from '../locale'
 import { settings } from '../settings'
-import { allSteps, curricula } from '.'
+import { allSteps, curricula, getYear } from '.'
 import { bonds, takingAway } from './steps'
 import type { Subject } from './types'
 
@@ -24,9 +24,26 @@ it('has a different id for every curriculum', () => {
   expect(new Set(ids(curricula)).size).toBe(curricula.length)
 })
 
+it('only shares the id of a school year between countries if the children are the same age', () => {
+  const ages = new Map<string, number>()
+  const clashes = curricula
+    .flatMap(({ stages }) => stages)
+    .filter(({ id, age }) => {
+      const other = ages.get(id)
+      ages.set(id, age)
+      return other !== undefined && other !== age
+    })
+  expect(ids(clashes)).toEqual([])
+})
+
 describe.each(curricula.map((curriculum) => [curriculum.id, curriculum] as const))('%s', (_, curriculum) => {
   it('has a different id for every school year', () => {
     expect(new Set(ids(curriculum.stages)).size).toBe(curriculum.stages.length)
+  })
+
+  it('has its school years in order of age', () => {
+    const ages = curriculum.stages.map(({ age }) => age)
+    expect(ages).toEqual([...new Set(ages)].toSorted((a, b) => a - b))
   })
 
   it('has a game to show for every school year', () => {
@@ -49,20 +66,42 @@ describe.each(curricula.map((curriculum) => [curriculum.id, curriculum] as const
   })
 })
 
-describe('where a new player starts in England', () => {
+describe('where a new player starts', () => {
   // A game with nothing for a year starts at the nearest level it has.
   it.each([
-    ['reception', 'pictures-10', 'slash-3', 'bones-1'],
-    ['year-1', 'y1-compare', 'slash-5', 'bones-1'],
-    ['year-2', 'y2-tens', 'slash-threes-10', 'bones-5'],
-  ])('%s', (year, bridge, slash, bones) => {
-    settings.save({ curriculum: 'england', year })
+    ['england', 'reception', 'pictures-10', 'slash-3', 'bones-1'],
+    ['england', 'year-1', 'y1-compare', 'slash-5', 'bones-1'],
+    ['england', 'year-2', 'y2-tens', 'slash-threes-10', 'bones-5'],
+    ['usa', 'kindergarten', 'pictures-10', 'slash-3', 'bones-1'],
+    ['usa', 'grade-1', 'y1-compare', 'slash-11', 'bones-3'],
+    ['usa', 'grade-2', 'y2-two-digits', 'slash-threes-13', 'bones-5'],
+  ])('%s, %s', (curriculum, year, bridge, slash, bones) => {
+    settings.save({ curriculum, year })
     expect(Object.fromEntries(games.map(({ id, levels }) => [id, levels.currentId()]))).toEqual({
       'knight-bridge': bridge,
       'skeleton-slash': slash,
       'stop-the-bones': bones,
       'word-wizard': 'y1-first-letter',
     })
+  })
+})
+
+describe('getYear', () => {
+  it('matches years in different countries by age, not by position', () => {
+    expect(getYear('usa', 'year-1').id).toBe('kindergarten')
+    expect(getYear('usa', 'year-2').id).toBe('grade-1')
+    expect(getYear('england', 'kindergarten').id).toBe('year-1')
+    expect(getYear('england', 'grade-1').id).toBe('year-2')
+  })
+
+  it('uses the nearest when there are none that age', () => {
+    expect(getYear('usa', 'reception').id).toBe('kindergarten')
+    expect(getYear('england', 'grade-2').id).toBe('year-2')
+  })
+
+  it('keeps the year that was chosen, and starts at the first for one it has never heard of', () => {
+    expect(getYear('england', 'reception').id).toBe('reception')
+    expect(getYear('england', 'nonsense').id).toBe('reception')
   })
 })
 

@@ -103,8 +103,11 @@ export type Subject = keyof Steps
  * can have none. Any game can use them. The steps themselves are in steps.ts, for every country to share.
  */
 export interface Stage extends Steps {
+  /** Settings are saved by this. Two countries can only share one if the children are the same age. */
   id: string
   label: string
+  /** How old the youngest children are when the year starts. This matches it with other countries' years. */
+  age: number
 }
 
 export interface Curriculum {
