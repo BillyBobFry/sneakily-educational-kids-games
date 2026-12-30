@@ -4,14 +4,19 @@ import { settings } from './settings'
 let ctx: AudioContext | null = null
 let out: GainNode | null = null
 
+function openOutput(context: AudioContext) {
+  const output = context.createGain()
+  output.gain.value = 0.35
+  output.connect(context.destination)
+  return output
+}
+
 /** Browsers only allow sound after a tap, so call this from one. */
 export function unlockAudio() {
   if (!ctx) {
     try {
       ctx = new AudioContext()
-      out = ctx.createGain()
-      out.gain.value = 0.35
-      out.connect(ctx.destination)
+      out = openOutput(ctx)
     } catch {
       return
     }
@@ -154,8 +159,18 @@ export function setVoiceLanguage(id: string) {
   lang = id
 }
 
+/** Stops talking, but lets sound effects finish. */
 export function hush() {
   window.speechSynthesis?.cancel()
+}
+
+/** Stops everything at once, even the notes of a tune that are still to come. */
+export function silence() {
+  hush()
+  if (!ctx || !out) return
+  // Quick, but not so sudden that it clicks. Anything played later goes to a new output.
+  out.gain.setTargetAtTime(0, ctx.currentTime, 0.01)
+  out = openOutput(ctx)
 }
 
 /** Text-to-speech is fine for numbers and phrases. Phonics will need real recordings. */
