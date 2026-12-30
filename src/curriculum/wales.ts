@@ -6,10 +6,10 @@ import type { Curriculum } from './types'
  * make numbers up to 10 in different ways, and take objects away. By about 8, they know number facts within 20,
  * and add and take away two-digit numbers in their heads.
  *
- * So Year 1 finishes numbers up to 10, which is gentler than Year 1 in England. Year 2 goes up to 20 and starts
- * adding tens, and Year 3 has two-digit numbers and three numbers at once. That split is our own. The Welsh
- * Government published draft guidance for each year in November 2026, and plans the final one for spring 2027.
- * We haven't checked this against either.
+ * So Year 1 finishes numbers up to 10, which is gentler than Year 1 in England. Year 2 goes mostly up to 20 and
+ * starts adding tens, and Year 3 has two-digit numbers and three numbers at once. That split is our own. The
+ * Welsh Government published draft guidance for each year in November 2026, and plans the final one for spring
+ * 2027. We haven't checked this against either.
  */
 export const wales: Curriculum = {
   id: 'wales',
