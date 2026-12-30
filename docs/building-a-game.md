@@ -62,7 +62,7 @@ shell.showResult({ won, heading, stars, picture, levelUp })
 
 `extras` are the game's own buttons above Play. For choosing colours, faces, helmets and the like, use `createWardrobe` from `src/shell/wardrobe.ts`, which only shows a button once there's something to swap. After a loss, `picture` shows what was missing (UX-202).
 
-If somebody who does nothing would lose, set `hurries: true` for a pause button (UX-215). Then skip `game.update` and ignore keys and fingers while `shell.paused()`.
+If taking too long can lose, set `hurries: true` for a pause button (UX-215). Then skip `game.update` and ignore keys and fingers while `shell.paused()`.
 
 The game decides when to show the result, so that its own ending can finish first. Everything else (levels, settings, sound, focus and keyboard) is the shell's job.
 

@@ -30,7 +30,7 @@ This holds at every age and level. Children of the same age read very differentl
 
 **UX-201 Never rushed.** Games wait for the player to decide. No countdowns, and nothing disappears before it can be read or heard. The exception is a game that is a chase or a race, where the hurry is the fun. Then it comes from something in the story, such as skeletons marching closer, and never from a clock. It starts only when the player first moves, and it goes easier after each loss.
 
-**UX-215 A game that hurries can be paused.** If somebody who does nothing would lose, the game has a Pause button. Everything stands still, can still be seen, and carries on from the same moment with the big button. It also pauses by itself when the page is out of sight. A game that waits for the player has no Pause, because it would do nothing.
+**UX-215 A game that hurries can be paused.** If taking too long can lose, the game has a Pause button. Everything stands still, can still be seen, and carries on from the same moment with the big button. It also pauses by itself when the page is out of sight. A game that waits for the player has no Pause, because it would do nothing.
 
 **UX-202 A mistake is a story, not a mark.** Say or show what happened and how close it was ("3 more needed!"), then offer another go straight away. No crosses, no buzzers, no "wrong", and no red for failure.
 

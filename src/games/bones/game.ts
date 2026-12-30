@@ -44,12 +44,12 @@ export type News =
   /** What they got. */
   | { kind: 'arrows' }
 
-/** What the big button does: calls the next gang, or hurries up this one. It's away while there's something to pick. */
-export type Big = 'go' | 'faster' | 'off' | 'away'
+/** Whether the big button can call the next gang. It's away while there's something to pick. */
+export type Big = 'go' | 'off' | 'away'
 
 /** What a big arrow points at. No spot means the big button. */
 export interface Guide {
-  step: 'pick' | 'put' | 'go' | 'power'
+  step: 'pick' | 'put' | 'go' | 'power' | 'move'
   at: Spot | null
   archer?: number
 }
@@ -153,6 +153,8 @@ const READ_MISSED = 3
 const NUDGE = 10
 /** The same, for choosing who gets stronger. It points at everybody in turn, so it can come sooner. */
 const NUDGE_POWER = 4
+/** Seconds for each of them, when an arrow points at everybody in turn. */
+const TURN = 1.3
 /** How much bigger somebody gets when they go gold. */
 const GROW = 0.3
 /** Seconds of showing off after getting stronger. */
@@ -211,6 +213,8 @@ export class BonesGame {
   private reading = 0
   private important = false
   private idle = 0
+  /** Seconds that the next gang has stood still, waiting for somebody to move. */
+  private stood = 0
   /** How much bigger to draw numbers on a small screen. */
   private zoom = 1
   private view = { key: '', from: [0, 20, 20] as [number, number, number], to: [0, 0, 0] as [number, number, number] }
@@ -343,7 +347,7 @@ export class BonesGame {
     this.aim = null
     this.admiring = this.choosing = false
     this.said = ''
-    this.pause = this.idle = this.freeze = 0
+    this.pause = this.idle = this.stood = this.freeze = 0
     this.tell(null)
     this.labels.clear()
     this.archers = this.siege.archers.map((n) => {
@@ -597,23 +601,14 @@ export class BonesGame {
     return siege.ready && here && this.pause === 0
   }
 
-  /**
-   * The big button. It always does something once every place is full (UX-58): it calls the next gang,
-   * or hurries things up if there's a fight going on. Whoever is picked up goes back first.
-   */
+  /** The big button calls the next gang, and does nothing else. Whoever is picked up goes back first. */
   call() {
-    if (this.phase !== 'play' || this.choosing || !this.siege.full) return
+    if (this.phase !== 'play' || this.choosing || !this.waiting) return
     this.letGo()
     this.pressed = null
     this.siege.slow = false
     this.idle = 0
-    if (this.waiting && this.siege.start()) {
-      sfx.bugle()
-      return
-    }
-    this.pause = Math.min(this.pause, 0.2)
-    this.siege.fast = !this.siege.fast
-    sfx.whoosh()
+    if (this.siege.start()) sfx.bugle()
   }
 
   // ---- Showing how to play ----
@@ -624,12 +619,12 @@ export class BonesGame {
     if (this.phase !== 'play') return null
     if (this.choosing) {
       if (!this.teaching && this.idle < NUDGE_POWER) return null
-      // Everybody in turn, because any of them will do.
-      const { offers } = siege
-      const archer = this.archers.find((each) => each.n === offers[Math.floor(this.idle / 1.3) % offers.length])!
-      return { step: 'power', at: this.over(archer) }
+      return { step: 'power', at: this.each(siege.offers, this.idle) }
     }
     const { showing } = this
+    // Nobody comes until somebody moves, and they may not know that.
+    if (!(this.teaching || showing) && this.stood > NUDGE)
+      return { step: 'move', at: this.each(siege.archers, this.stood) }
     if (!(this.teaching || showing) || siege.coming === null || !siege.clear || this.pause > 0) return null
     // Not until they've seen how the last one went.
     const watching = this.reading > 0 || this.foes.some(({ walker }) => walker.state !== 'march')
@@ -638,6 +633,12 @@ export class BonesGame {
     if (!showing && this.idle < NUDGE) return null
     if (siege.marching && !siege.full) return this.move()
     return this.move() ?? (this.waiting ? { step: 'go', at: null } : null)
+  }
+
+  /** Above everybody in turn, so that it doesn't say which of them is best (UX-209). */
+  private each(numbers: readonly number[], time: number) {
+    const n = numbers[Math.floor(time / TURN) % numbers.length]
+    return this.over(this.archers.find((archer) => archer.n === n)!)
   }
 
   /** The next move towards beating the gang that's coming, whichever way takes the fewest. */
@@ -964,6 +965,8 @@ export class BonesGame {
       if (this.siege.choosing && !this.choosing && this.pause === 0) this.offer()
       this.siege.patient = this.showing
       this.arrivals()
+      const here = this.foes.some(({ walker }) => walker.gang === this.siege.coming)
+      this.stood = this.siege.untouched && here && !this.held && this.pause === 0 ? this.stood + elapsed : 0
       this.checkBig()
       if (this.reading > 0) {
         this.reading -= elapsed
@@ -1031,7 +1034,7 @@ export class BonesGame {
 
   private checkBig() {
     const { siege } = this
-    const big = siege.choosing ? 'away' : !siege.full ? 'off' : this.waiting ? 'go' : 'faster'
+    const big = siege.choosing ? 'away' : this.waiting ? 'go' : 'off'
     if (big !== this.big) this.events.big(big)
     this.big = big
   }

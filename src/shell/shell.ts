@@ -19,7 +19,7 @@ export interface ShellOptions {
   /** Buttons above Play on the title screen, such as choosing a helmet. */
   extras?: HTMLElement[]
   /**
-   * Whether somebody who does nothing would lose. It gives the game a pause button (UX-215),
+   * Whether taking too long can lose. It gives the game a pause button (UX-215),
    * and the game must stand still while `shell.paused()`.
    */
   hurries?: boolean
