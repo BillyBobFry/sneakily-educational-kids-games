@@ -13,7 +13,7 @@ import { run } from '../../world/stage'
 import './bones.css'
 import { BonesGame, wanted } from './game'
 import { bones } from './info'
-import { owned } from './prizes'
+import { owned, ownedBows } from './prizes'
 import { beaten, levels, progress, save } from './progress'
 
 /** What's left, unless one of them is too big for whatever's left by then. */
@@ -51,6 +51,14 @@ export async function startBones(root: HTMLElement) {
         options: () => owned(beaten()),
         chosen: () => progress.helmet,
         choose: (helmet) => save({ helmet }),
+      },
+      {
+        id: 'bow',
+        icon: 'bow',
+        label: t.shell.change.bow,
+        options: () => ownedBows(progress.wins),
+        chosen: () => progress.bow,
+        choose: (bow) => save({ bow }),
       },
     ],
     () => game.dress(),
@@ -116,8 +124,8 @@ export async function startBones(root: HTMLElement) {
         over(ending) {
           const lines = t.bones.won
           if (ending.won) {
-            const { stars, levelUp, prize } = ending
-            const heading = prize ? t.bones.prize(prize.name) : lines[(progress.wins - 1) % lines.length]
+            const { stars, levelUp, prizes } = ending
+            const heading = prizes.length ? t.bones.prize(prizes) : lines[(progress.wins - 1) % lines.length]
             shell.showResult({ won: true, heading, stars, levelUp })
           } else shell.showResult({ won: false, heading: t.bones.left(ending.left), levelUp: false })
         },
@@ -185,8 +193,7 @@ export async function startBones(root: HTMLElement) {
       return
     }
     const { step, at, archer } = guide
-    const above = ({ x, y, width }: DOMRect) => ({ x: x + width / 2, y: y - 6 })
-    const { x, y } = at ? game.stage.onPage(at.x, at.y, at.z) : above(call.getBoundingClientRect())
+    const { x, y } = game.stage.onPage(at.x, at.y, at.z)
     arrow.set({ x, y, text: step === 'power' ? '' : t.bones.teach[step] })
     const now = `${step} ${archer ?? ''}`
     if (now === shown) return

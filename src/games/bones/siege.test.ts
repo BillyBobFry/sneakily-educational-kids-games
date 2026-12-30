@@ -14,7 +14,9 @@ import {
   Siege,
   starsFor,
   LEFT,
+  SETTLE,
   TELL,
+  toShow,
   twoWays,
   type Happening,
   type Round,
@@ -301,6 +303,68 @@ describe('Siege', () => {
     expect(Math.max(...nearest)).toBeLessThan(0.1)
   })
 
+  /** Seconds until a gang sets off by itself, or null if it never says. */
+  const goes = (siege: Siege) => {
+    for (let seconds = 0; seconds < 60; seconds += 0.05) {
+      if (siege.update(0.05).some(({ kind }) => kind === 'run')) return seconds
+      if (siege.over || siege.walkers.some(({ gang, passed }) => gang === siege.coming && passed > 0)) return null
+    }
+    return null
+  }
+
+  it('starts every wave by itself, as soon as the archers are right', () => {
+    const siege = start()
+    expect(goes(siege)).toBeCloseTo(SETTLE, 0)
+    until(siege, 'cleared')
+    siege.strengthen(5)
+    // Beats the 7 without the 5 and 2, who were there before.
+    siege.put(1, 0)
+    siege.put(6, 1)
+    expect(goes(siege)).toBeCloseTo(SETTLE, 0)
+  })
+
+  it('doesn’t start until every place is full, and walks up to the wrong archers', () => {
+    const siege = new Siege(level, plan)
+    siege.put(5, 0)
+    siege.update(60)
+    expect(siege.marching).toBe(false)
+    siege.put(1, 1)
+    const from = siege.walkers[0].at
+    for (let i = 0; i < 100; i++) siege.update(0.05)
+    expect(siege.callable).toBe(true)
+    expect(siege.walkers[0].at).toBeGreaterThan(from)
+    expect(until(siege, 'missed', false)).toMatchObject({ walker: { n: 7, left: 1 } })
+  })
+
+  it('takes a moment after a wrong guess, and never says after two', () => {
+    // 5 and 1 beat the 6. On the way there, one line-up can be wrong.
+    const finds = (...wrong: [number, number][]) => {
+      const siege = second()
+      for (const [archer, post] of [...wrong, [5, 0], [1, 1]] as [number, number][]) siege.put(archer, post)
+      return goes(siege)
+    }
+    expect(finds()).toBeCloseTo(SETTLE, 0)
+    expect(finds([1, 0])).toBeCloseTo(TELL, 0)
+    expect(finds([1, 0], [2, 0], [1, 0])).toBe(null)
+  })
+
+  it('answers straight away while they’re being shown, however many guesses it takes', () => {
+    const siege = second()
+    siege.patient = true
+    for (const archer of [6, 1, 2, 5]) siege.put(archer, 0)
+    siege.put(1, 1)
+    expect(goes(siege)).toBeCloseTo(SETTLE, 0)
+  })
+
+  it('doesn’t set off before it can be seen', () => {
+    const siege = second()
+    siege.hidden = true
+    siege.put(1, 1)
+    for (let i = 0; i < 40; i++) expect(siege.update(0.05)).toEqual([])
+    siege.hidden = false
+    expect(goes(siege)).toBeCloseTo(SETTLE, 0)
+  })
+
   it('walks after a wrong guess, and charges after a right one', () => {
     const guess = (n: number) => {
       const siege = second()
@@ -311,7 +375,7 @@ describe('Siege', () => {
     // The other way round doesn't beat a 6 either.
     wrong.put(5, 1)
     expect(comes(wrong, false)).toBeGreaterThan(12)
-    expect(guess(1)).toBeLessThan(TELL + 5)
+    expect(guess(1)).toBeLessThan(SETTLE + 5)
   })
 
   it('hardly moves again as soon as a wrong guess is changed', () => {
@@ -339,7 +403,7 @@ describe('Siege', () => {
     right.put(1, 1)
     let seconds = 0
     while (!right.update(0.05).some(({ kind }) => kind === 'run')) seconds += 0.05
-    expect(seconds).toBeCloseTo(TELL, 0)
+    expect(seconds).toBeCloseTo(SETTLE, 1)
     expect(comes(right, false)).toBeLessThan(5)
   })
 
@@ -416,6 +480,50 @@ describe('Siege', () => {
   })
 })
 
+describe('toShow', () => {
+  const learner = { teaching: true, blasted: false }
+  /** Somebody who has got as far as a wave, with the smallest archers gold. */
+  const reach = (level: (typeof LEVELS)[number], plan: Round, wave: number) => {
+    const siege = new Siege(level, plan)
+    while (siege.wave < wave) {
+      siege.wave++
+      siege.choosing = true
+      siege.strengthen(siege.offers[0])
+    }
+    return siege
+  }
+
+  it('shows how to beat the first wave, but only to somebody new', () => {
+    for (const { level, plan } of plans) {
+      const siege = reach(level, plan, 0)
+      const ways = toShow(siege, learner)
+      expect(ways.length).toBeGreaterThan(0)
+      expect(ways.every((way) => beats(way, siege.number!))).toBe(true)
+      expect(toShow(siege, { teaching: false, blasted: false })).toEqual([])
+    }
+  })
+
+  it('shows how to make a boom in the second wave, until they’ve made one', () => {
+    for (const { level, plan } of plans) {
+      const siege = reach(level, plan, 1)
+      const ways = toShow(siege, learner)
+      expect(ways.length).toBeGreaterThan(0)
+      expect(ways.every((way) => booms(way, siege.number!, siege.gold))).toBe(true)
+      expect(toShow(siege, { teaching: true, blasted: true })).toEqual([])
+    }
+  })
+
+  it('never shows the last wave or the king, even to somebody who has never made a boom', () => {
+    for (const { level, plan } of plans) {
+      const siege = reach(level, plan, 2)
+      expect(toShow(siege, learner)).toEqual([])
+      siege.walkers = siege.walkers.slice(-1)
+      expect(siege.walkers[0].king).toBe(true)
+      expect(toShow(siege, learner)).toEqual([])
+    }
+  })
+})
+
 describe('pretend players', () => {
   it.each(LEVELS.map((level, i) => ({ level, number: i + 1 })))(
     '$level.id is won by thinking',
@@ -433,7 +541,7 @@ describe('pretend players', () => {
       expect(rate('biggest')).toBe(0)
       // Always using whoever is gold, with anybody else.
       expect(rate('shiny')).toBeLessThan(0.1)
-      // Trying everybody until the skeletons run.
+      // Trying everybody until the skeletons run, without ever trying the same thing twice.
       expect(rate('guesser')).toBeLessThan(0.2)
       // Getting every wave started, and leaving the rest to luck. A boom can be enough on the short levels.
       const gangs = level.waves.reduce((total, n) => total + n, 0)

@@ -2,7 +2,7 @@ import { allSteps, getCurriculum, levelGroups } from '../../curriculum'
 import { createBeaten, createLevels, firstLevel, noneBeaten } from '../../levels'
 import { settings } from '../../settings'
 import { saved } from '../../storage'
-import { PRIZES, type Prize } from './prizes'
+import { BOWS, PRIZES, type Bow, type Prize } from './prizes'
 
 /** This game's own progress. Changing the key would lose everyone's. */
 const store = saved('stop-the-bones', {
@@ -17,6 +17,7 @@ const store = saved('stop-the-bones', {
   colour: 0,
   skin: 0,
   helmet: 0,
+  bow: 0,
 })
 
 export const progress = store.data
@@ -37,12 +38,16 @@ const beating = createBeaten(store, levels, OLD_ORDER)
 /** The id of every level they've had the prize for. */
 export const beaten = beating.all
 
-/** Every win opens the next level. The first win on a level also gives a prize, which goes straight on. */
-export function won(): { levelUp: boolean; prize?: Prize } {
+/**
+ * Every win opens the next level. The first win on a level also gives a hat, and some wins give a bow. They go straight on.
+ */
+export function won(): { levelUp: boolean; prize?: Prize; bow?: Bow } {
   const id = levels.currentId()
   const prize = beating.add() ? PRIZES.find(({ level }) => level === id) : undefined
-  save({ wins: progress.wins + 1, ...(prize && { helmet: prize.part }) })
-  return { levelUp: levels.moveUp(), prize }
+  const wins = progress.wins + 1
+  const bow = BOWS.find((each) => each.wins === wins)
+  save({ wins, ...(prize && { helmet: prize.part }), ...(bow && { bow: bow.part }) })
+  return { levelUp: levels.moveUp(), prize, bow }
 }
 
 /** Deletes everything but the player's colour and face. */

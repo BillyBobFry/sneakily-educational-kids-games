@@ -25,6 +25,8 @@ PLAIN = (0, 0, 0, 0)
 common = {
     "gold": ((0, 3), METAL), "gold_deep": ((1, 3), METAL), "flame": ((2, 3), (0, 0, 0, 0.75)), "flame_core": ((3, 3), GLOW),
     "ice": ((4, 3), (0, 0, 0, 0.45)), "ice_deep": ((5, 3), (0, 0, 0, 0.25)), "bolt": ((6, 3), (0, 0, 0, 0.6)), "candy": ((7, 3), PLAIN),
+    # The same fire and lightning with less of a glow, for things too thin to stay bright without looking white.
+    "ember": ((2, 3), (0, 0, 0, 0.12)), "spark": ((0, 3), (0, 0, 0, 0.2)),
 }
 knight = common | {
     "steel": ((3, 1), METAL), "steel_dark": ((4, 0), METAL), "silver": ((2, 1), METAL), "iron": ((4, 0), METAL),
@@ -76,7 +78,8 @@ def finish(parts, name, masked=True):
                 height = (w.z - low) / max(0.001, high - low)
                 t = min(0.93, max(0.07, 0.5 - 0.22 * n.z - 0.5 * (height - 0.5)))
                 uv.data[li].uv = ((cx + 0.4) / cols, 1 - (cy + t) / rows)
-                paint.data[li].color = mat["mask"] if masked else (1, 1, 1, 1)
+                # Props have no colours to change. Theirs is only see-through where it shines, as props.ts expects.
+                paint.data[li].color = mat["mask"] if masked else (1, 1, 1, 1 - 0.5 * mat["mask"][3])
     whole = join(parts, name)
     # One material for the lot, so it draws in one go.
     one = bpy.data.materials.get("paint") or bpy.data.materials.new("paint")
@@ -155,7 +158,8 @@ def main():
         up = 0.14 if make_helmet in (gear.helmet_great, gear.helmet_samurai) else 0.0
         finish([move(o, (0, 0, up)) for o in make_helmet(m, False)], f"knight__helmet{i + 1}__head")
     finish([move(move(o, (0, -0.2, 0), (0, 90, 0)), turn=(-48, 0, 0)) for o in gear.shield(m, False)], "knight__shield0__handslotl")
-    finish([move(o, turn=(0, 0, 180)) for o in gear.bow(m, False)], "knight__bow__handslotl")
+    for i in range(len(gear.BOWS)):
+        finish([move(o, turn=(0, 0, 180)) for o in gear.drawn(m, False, i)], f"knight__bow{i}__handslotl")
     chest, skirt = tabard(m)
     finish(chest, "knight__tabard__chest")
     finish(skirt, "knight__skirt__hips")
@@ -182,13 +186,15 @@ def main():
         bpy.data.materials.remove(bpy.data.materials[name]) if name != "paint" else None
     world = {
         "wood": ((13, 0), PLAIN), "wood_dark": ((4, 0), PLAIN), "iron": ((12, 0), PLAIN), "steel": ((2, 1), PLAIN),
-        "gold": ((5, 2), PLAIN), "black": ((3, 0), PLAIN), "team": ((3, 2), PLAIN),
+        "gold": ((5, 2), PLAIN), "black": ((3, 0), PLAIN), "team": ((3, 2), PLAIN), "white": ((9, 0), PLAIN),
+        "ice": ((8, 1), PLAIN), "ice_deep": ((9, 1), PLAIN), "candy": ((3, 2), PLAIN), "green": ((9, 2), PLAIN),
+        "ember": ((7, 1), GLOW), "spark": ((12, 3), GLOW), "fish": ((6, 0), PLAIN), "fish_fin": ((4, 2), PLAIN),
     }
     m = palette(world, cols=16)
     finish(gear.cage(m, False), "prop__cage", masked=False)
     finish(gear.beam(m, False), "prop__beam", masked=False)
-    arrow = gear.arrow(m, False, loc=(0, 0.5, 0), turn=(90, 0, 0), size=1.0)
-    finish(arrow, "prop__arrow", masked=False)
+    for i, (_, make_arrow) in enumerate(gear.BOWS):
+        finish([move(o, (0, 0.5, 0), (90, 0, 0)) for o in make_arrow(m, False)], f"prop__arrow{i}", masked=False)
     # Each character's equipment is a file of its own, so a game only loads what it needs.
     for who in ("knight", "foe", "brute"):
         export(f"{OUT}characters/{who}-gear.glb", f"{who}__")
