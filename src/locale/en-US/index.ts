@@ -9,7 +9,7 @@ const { shell, settings, bridge, slash, bones } = enGB
 export const enUS: Locale = {
   ...enGB,
   lang: 'en-US',
-  shell: { ...shell, change: { ...shell.change, colour: 'Change color' } },
+  shell: { ...shell, carryOn: 'Keep going', change: { ...shell.change, colour: 'Change color' } },
   settings: {
     ...settings,
     about: 'These games are fun first. Winning them takes, and teaches, the math and English children learn at school.',

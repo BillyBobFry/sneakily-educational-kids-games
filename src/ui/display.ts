@@ -104,6 +104,7 @@ export function sumPicture() {
       element.hidden = !sum
       if (!sum) return
       element.setAttribute('aria-label', sum.label)
+      element.classList.toggle('long', sum.off.length > 2)
       element.replaceChildren(
         el('b', { class: 'from' }, String(sum.from)),
         ...sum.off.flatMap((n) => [

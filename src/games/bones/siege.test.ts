@@ -13,6 +13,7 @@ import {
   makePlan,
   Siege,
   starsFor,
+  LEFT,
   TELL,
   twoWays,
   type Happening,
@@ -134,8 +135,15 @@ describe('Siege', () => {
     siege.put(2, 1)
     return siege
   }
-  const until = (siege: Siege, kind: string) => {
+  /** Calls the next gang, with everybody where they are. Somebody has to move first, so one goes straight back. */
+  const press = (siege: Siege) => {
+    if (siege.untouched) siege.put(siege.posts[0]!, 0)
+    return siege.start()
+  }
+  /** Plays until something happens, calling each gang as soon as it can come. */
+  const until = (siege: Siege, kind: string, call = true) => {
     for (let i = 0; i < 4000; i++) {
+      if (call && siege.marching) press(siege)
       const found = siege.update(0.05).find((happening) => happening.kind === kind)
       if (found) return found
     }
@@ -182,16 +190,95 @@ describe('Siege', () => {
   const comes = (siege: Siege, call: boolean) => {
     let seconds = 0
     while (siege.walkers[1].passed === 0) {
-      if (call) siege.start()
+      if (call) press(siege)
       siege.update(0.05)
       seconds += 0.05
     }
     return seconds
   }
 
-  it('leaves plenty of time to think, unless the player calls the next gang', () => {
-    expect(comes(second(), false)).toBeGreaterThan(30)
+  it('stands still until somebody moves, unless the player calls the next gang', () => {
+    const siege = second()
+    // Long enough for it to get to where it waits.
+    for (let i = 0; i < 400; i++) siege.update(0.05)
+    const [, next] = siege.walkers
+    const from = next.at
+    expect(siege.untouched).toBe(true)
+    for (let i = 0; i < 4000; i++) siege.update(0.05)
+    expect(next.at).toBe(from)
+    siege.put(5, 1)
+    expect(siege.untouched).toBe(false)
+    siege.update(0.05)
+    expect(next.at).toBeGreaterThan(from)
     expect(comes(second(), true)).toBeLessThan(5)
+  })
+
+  it('can’t be called until somebody moves', () => {
+    const siege = second()
+    for (let i = 0; i < 400; i++) siege.update(0.05)
+    expect(siege.callable).toBe(false)
+    expect(siege.start()).toBe(false)
+    // Nor can a new wave.
+    until(siege, 'cleared')
+    siege.strengthen(5)
+    expect(siege.callable).toBe(false)
+    siege.put(1, 1)
+    expect(siege.callable).toBe(true)
+    expect(siege.start()).toBe(true)
+  })
+
+  it('comes by itself if the archers who let the last gang past are right for this one', () => {
+    // 5 and 2 let the 6 past, and then beat the 7: in the same wave, and in the next.
+    for (const waves of [
+      [
+        [8, 6, 7],
+        [7, 3, 8],
+        [8, 3, 11],
+      ],
+      [
+        [8, 6],
+        [7, 3, 8],
+        [8, 3, 11],
+      ],
+    ]) {
+      const siege = start({ archers: [1, 2, 5, 6], waves })
+      siege.start()
+      until(siege, 'missed')
+      until(siege, 'missed')
+      if (waves[0].length === 2) {
+        until(siege, 'cleared')
+        siege.strengthen(6)
+      }
+      expect(siege.number).toBe(7)
+      expect(siege.callable).toBe(false)
+      let seconds = 0
+      while (seconds < 60 && !siege.update(0.05).some(({ kind }) => kind === 'run')) seconds += 0.05
+      expect(seconds).toBeLessThan(LEFT + 1)
+      expect(until(siege, 'hit', false)).toMatchObject({ archer: 5, before: 7, left: 2 })
+    }
+  })
+
+  it('stands still again after a gang that got past by itself', () => {
+    const three: Round = {
+      archers: [1, 2, 5, 6],
+      waves: [
+        [7, 6, 8],
+        [7, 3, 8],
+        [8, 3, 11],
+      ],
+    }
+    const siege = start(three)
+    siege.start()
+    until(siege, 'hit')
+    until(siege, 'hit')
+    // A wrong guess, so it walks up without being called.
+    siege.put(5, 1)
+    until(siege, 'through', false)
+    for (let i = 0; i < 400; i++) siege.update(0.05)
+    const from = siege.walkers[2].at
+    expect(siege.untouched).toBe(true)
+    for (let i = 0; i < 400; i++) siege.update(0.05)
+    expect(siege.walkers[2].at).toBe(from)
   })
 
   it('keeps the next gang at the far end until the one in front has been dealt with', () => {
@@ -214,8 +301,7 @@ describe('Siege', () => {
     expect(Math.max(...nearest)).toBeLessThan(0.1)
   })
 
-  it('has three speeds: nobody has guessed yet, a wrong guess, and a right one', () => {
-    const none = comes(second(), false)
+  it('walks after a wrong guess, and charges after a right one', () => {
     const guess = (n: number) => {
       const siege = second()
       siege.put(n, 1)
@@ -224,10 +310,7 @@ describe('Siege', () => {
     const wrong = second()
     // The other way round doesn't beat a 6 either.
     wrong.put(5, 1)
-    expect(none).toBeGreaterThan(40)
-    const walked = comes(wrong, false)
-    expect(walked).toBeGreaterThan(12)
-    expect(walked).toBeLessThan(none / 2)
+    expect(comes(wrong, false)).toBeGreaterThan(12)
     expect(guess(1)).toBeLessThan(TELL + 5)
   })
 
@@ -248,6 +331,7 @@ describe('Siege', () => {
 
   it('makes a gang run once the right archers have been left alone, and keeps quiet about the wrong ones', () => {
     const wrong = second()
+    wrong.put(5, 1)
     const kinds = new Set<string>()
     while (wrong.walkers[1].passed === 0) for (const { kind } of wrong.update(0.05)) kinds.add(kind)
     expect(kinds).not.toContain('run')
@@ -340,6 +424,7 @@ describe('pretend players', () => {
       expect(rate('understands')).toBeGreaterThan(0.95)
       // Taking a long time costs nothing.
       expect(rate('careful')).toBeGreaterThan(0.85)
+      expect(rate('slow')).toBeGreaterThan(0.85)
       expect(rate('learning')).toBeGreaterThan(0.5)
       // Being gold is a gift and not a demand, so it's just as easy to win without ever using it.
       expect(rate('plain')).toBe(1)

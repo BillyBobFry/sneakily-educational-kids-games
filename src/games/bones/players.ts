@@ -12,7 +12,7 @@ export interface Player {
   choose: (n: number, siege: Siege, random: Random) => number[]
   /** Who they make stronger. Anybody, if it doesn't say. */
   strengthen?: (offers: number[]) => number
-  /** Never touches anything after the first gang of a wave. */
+  /** Never moves anybody after the first gang of a wave, and just calls the next one. */
   lazy?: boolean
   /** Never calls anybody on. */
   dawdles?: boolean
@@ -58,6 +58,7 @@ const biggest: Player['choose'] = (_, siege) => siege.archers.slice(-siege.posts
 export const players = {
   understands: { think: 2, move: 1, choose: mostly(0.97) },
   careful: { think: 8, move: 3, choose: mostly(0.87), dawdles: true },
+  slow: { think: 60, move: 3, choose: mostly(0.87), dawdles: true },
   learning: { think: 4, move: 2, choose: mostly(0.7) },
   random: { think: 0.5, move: 0.5, choose: (_, siege, random) => anybody(siege, random) },
   plain: { think: 2, move: 1, choose: prefers(false) },
@@ -76,6 +77,12 @@ export const players = {
 } satisfies Record<string, Player>
 
 const STEP = 0.05
+
+/** Calls the next gang. Somebody who doesn't want to move anybody puts one straight back. */
+const call = (siege: Siege) => {
+  if (siege.untouched && siege.posts[0] !== null) siege.put(siege.posts[0], 0)
+  siege.start()
+}
 
 /** Plays a round. No knights left means they lost. */
 export function playRound(level: TakeAwayStep, player: Player, random: Random, plan = makePlan(level, random)) {
@@ -110,10 +117,11 @@ export function playRound(level: TakeAwayStep, player: Player, random: Random, p
       siege.slow = false
       planned.add(siege.walkers[0].gang)
       thinking.gang = -1
-      siege.start()
+      call(siege)
     }
     moving = Math.max(0, moving - STEP)
     siege.slow = moving > 0
+    if (player.lazy) call(siege)
     if (moving === 0 && !player.lazy) {
       const between = siege.walkers.find(
         (walker) => walker.state === 'march' && walker.passed > 0 && walker.passed < siege.posts.length,
@@ -126,7 +134,14 @@ export function playRound(level: TakeAwayStep, player: Player, random: Random, p
         }
       } else {
         const next = siege.walkers.find((walker) => walker.state === 'march' && walker.passed === 0)
-        if (next && planned.has(next.gang) && !player.dawdles) siege.start()
+        if (next && planned.has(next.gang)) {
+          if (!player.dawdles) call(siege)
+          // They thought everybody was right already. Nobody comes, so they think again.
+          else if (siege.untouched) {
+            planned.delete(next.gang)
+            thinking.gang = -1
+          }
+        }
         if (next && !planned.has(next.gang)) {
           if (thinking.gang !== next.gang) {
             thinking = { gang: next.gang, time: player.think, want: player.choose(next.n, siege, random) }

@@ -60,7 +60,7 @@ describe('UX-31: punctuation in English', () => {
 
   it('has no British words in American English', () => {
     const british =
-      /colour|favour|honour|maths|grey|centre|licence|practis|cosy|mum\b|another go|brilliant|school year/i
+      /colour|favour|honour|maths|grey|centre|licence|practis|cosy|mum\b|another go|carry on|brilliant|school year/i
     expect(words(locales['en-GB']).filter((text) => british.test(text)).length).toBeGreaterThan(5)
     expect(words(locales['en-US']).filter((text) => british.test(text))).toEqual([])
   })

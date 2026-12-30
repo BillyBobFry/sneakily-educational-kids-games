@@ -1,0 +1,58 @@
+import { readdirSync } from 'node:fs'
+import { expect, test as base } from '@playwright/test'
+
+/** Fails any test in which the page breaks, or asks another site for something. */
+const test = base.extend<{ watch: void }>({
+  watch: [
+    async ({ page, baseURL }, use) => {
+      const problems: string[] = []
+      page.on('pageerror', (error) => problems.push(`Error: ${error.message}`))
+      page.on('console', (message) => {
+        if (message.type() === 'error') problems.push(`Logged: ${message.text()}`)
+      })
+      page.on('request', (request) => {
+        const { protocol, origin } = new URL(request.url())
+        if (protocol.startsWith('http') && origin !== baseURL) problems.push(`Another site: ${request.url()}`)
+      })
+      await use()
+      expect(problems).toEqual([])
+    },
+    { auto: true },
+  ],
+})
+
+/** Every page is a game, apart from these, so a new game is tested without adding it here. */
+const notGames = new Set(['index.html', 'ui-kit.html'])
+const games = readdirSync('.').filter((file) => file.endsWith('.html') && !notGames.has(file))
+
+test('the front page leads to games', async ({ page }) => {
+  await page.goto('/')
+  const cards = page.locator('.home-games a')
+  await expect(cards.first()).toBeVisible()
+  for (const card of await cards.all()) expect(games).toContain(`${await card.getAttribute('href')}.html`)
+  await cards.first().click()
+  await expect(page.locator('#app')).toHaveAttribute('data-screen', 'title')
+})
+
+test('the UI Kit opens', async ({ page }) => {
+  await page.goto('/ui-kit.html')
+  await expect(page.locator('button').first()).toBeVisible()
+})
+
+for (const game of games) {
+  test(`${game} loads, plays and goes home`, async ({ page }) => {
+    const app = page.locator('#app')
+    await page.goto(`/${game}`)
+    await expect(page.locator('.shell-loading')).toHaveClass(/gone/)
+    await expect(app).toHaveAttribute('data-screen', 'title')
+
+    await page.locator('#play').click()
+    await expect(app).toHaveAttribute('data-screen', 'playing')
+    // Long enough for a mistake in the game's own loop to show itself.
+    await page.waitForTimeout(3000)
+    await expect(app).toHaveAttribute('data-screen', 'playing')
+
+    await page.locator('#home').click()
+    await expect(app).toHaveAttribute('data-screen', 'title')
+  })
+}

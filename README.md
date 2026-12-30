@@ -21,11 +21,14 @@ npm run dev      # also prints an address for phones on the same Wi-Fi
 npm run lint     # and `npm run format` to tidy up
 npm test
 npm run build    # creates a static site in dist/
+npm run test:browser   # opens every game in a real browser
 ```
 
 ## Putting it online
 
 The site is hosted on [Vercel](https://vercel.com), set up by [`vercel.json`](vercel.json). Every change to `main` is tested and built, then goes live if everything passes. Other branches get a preview link of their own.
+
+Changes reach `main` through pull requests, which GitHub only merges once [its checks](.github/workflows/checks.yml) pass. [Shipping a change](docs/shipping-a-change.md) explains how they are reviewed.
 
 ## Finding your way around
 

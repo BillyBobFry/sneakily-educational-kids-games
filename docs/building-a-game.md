@@ -42,7 +42,7 @@ To let a player steer someone by holding, tapping or using the arrow keys, use `
 3. **Progress:** in `src/games/<name>/progress.ts`, use `saved` and `createLevels`. Give it a storage key of its own, and never change that key. Levels are saved by their `id`, so never change an `id` or use it for a different level. Adding, moving and removing levels is safe. To start the game again, use the store's `clear`, not `save`, so that a tab left open can't bring the old progress back. If each level has a prize, use `createBeaten` too.
 4. **Description:** in `info.ts`, give its address, picture, name, levels and how to reset it. The front page loads this, so it must not import the game itself.
 5. **List it** in `src/games/index.ts`. It then appears on the front page and in the grown-ups' settings.
-6. **Page:** add `<id>.html`, copied from `knight-bridge.html`. The build finds it by itself.
+6. **Page:** add `<id>.html`, copied from `knight-bridge.html`. The build and the browser tests find it by themselves.
 7. **Rules:** put them in a file with no graphics, with tests beside it.
 8. **The game:** build it on the shell and the world:
 
@@ -61,6 +61,8 @@ shell.showResult({ won, heading, stars, picture, levelUp })
 ```
 
 `extras` are the game's own buttons above Play. For choosing colours, faces, helmets and the like, use `createWardrobe` from `src/shell/wardrobe.ts`, which only shows a button once there's something to swap. After a loss, `picture` shows what was missing (UX-202).
+
+If taking too long can lose, set `hurries: true` for a pause button (UX-215). Then skip `game.update` and ignore keys and fingers while `shell.paused()`.
 
 The game decides when to show the result, so that its own ending can finish first. Everything else (levels, settings, sound, focus and keyboard) is the shell's job.
 
