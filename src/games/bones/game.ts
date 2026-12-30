@@ -594,14 +594,14 @@ export class BonesGame {
     if (this.held) this.drop()
   }
 
-  /** Whether the gang that's coming can be seen, and is waiting to be called on. */
+  /** Whether the gang that's coming can be seen, and the player can call it. */
   private get waiting() {
     const { siege } = this
     const here = this.foes.some((foe) => foe.state === 'march' && foe.walker.gang === siege.coming)
-    return siege.ready && here && this.pause === 0
+    return siege.callable && here && this.pause === 0
   }
 
-  /** The big button calls the next gang, and does nothing else. Whoever is picked up goes back first. */
+  /** The big button calls the next gang, once somebody has moved, and does nothing else. Whoever is picked up goes back first. */
   call() {
     if (this.phase !== 'play' || this.choosing || !this.waiting) return
     this.letGo()

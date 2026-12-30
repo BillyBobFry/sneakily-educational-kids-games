@@ -193,6 +193,11 @@ const PACE = { waiting: 0.1, wrong: 0.3, right: 1.5 }
  * wrong one doubles the wait for that gang, or trying everybody in turn would win (UX-209). See `guesser` in players.ts.
  */
 export const TELL = 2.5
+/**
+ * The same, when nobody has moved at all. Archers who let the last gang past are sometimes right for the next one, and
+ * a player who has noticed can't call it, so it comes by itself.
+ */
+export const LEFT = 8
 /** How much of their speed they keep while the player is moving an archer. */
 export const SLOW = 0.2
 /** How much faster they go once there's nothing more to be done about them. */
@@ -360,11 +365,35 @@ export class Siege {
     if (from >= 0) this.posts[from] = null
   }
 
+  /**
+   * Whether the player can call the next gang. Somebody has to move first, because whoever beat the last gang never
+   * beats the next. While they're being shown what to do, it's enough that everybody is in the right place.
+   */
+  get callable() {
+    return this.ready && (!this.untouched || (this.patient && this.right))
+  }
+
+  /** The player calls the next gang. */
   start() {
-    if (!this.ready) return false
+    if (!this.callable) return false
+    this.march()
+    return true
+  }
+
+  private march() {
     this.marching = true
     this.send(this.coming!)
-    return true
+  }
+
+  /** Whether the archers would beat the gang that's coming. */
+  private get right() {
+    return (
+      this.full &&
+      beats(
+        this.posts.map((n) => n!),
+        this.number!,
+      )
+    )
   }
 
   /** Off this gang goes. Nobody has moved or guessed for the one behind it yet. */
@@ -374,10 +403,15 @@ export class Siege {
     this.moved = this.guessed = false
   }
 
-  /** Whether the next gang is standing still, because nobody has moved since the last one went. */
+  /** Whether nobody has moved since the last gang went. The next one stands still until they do. */
   get untouched() {
     return (
-      this.marching && !this.over && this.coming !== null && this.called !== this.coming && this.clear && !this.moved
+      (this.marching || this.wave > 0) &&
+      !this.over &&
+      this.coming !== null &&
+      this.called !== this.coming &&
+      this.clear &&
+      !this.moved
     )
   }
 
@@ -406,24 +440,24 @@ export class Siege {
 
   /** Once the archers have been left alone for a moment, the gang that's coming runs if they'd beat it. */
   private runIn(dt: number): Happening[] {
-    if (!this.ready || this.slow || this.patient || !this.moved || this.guessed) {
+    if (!this.ready || this.slow || this.patient || this.guessed) {
       this.still = 0
       return []
     }
     const before = this.still
     this.still += dt
-    if (before >= this.wait || this.still < this.wait) return []
-    const { coming, number } = this
-    const right = beats(
-      this.posts.map((n) => n!),
-      number!,
-    )
-    if (!right) {
-      this.wrong++
-      this.guessed = true
+    const wait = this.moved ? this.wait : LEFT
+    if (before >= wait || this.still < wait) return []
+    const { coming } = this
+    if (!this.right) {
+      // Whoever was left standing there isn't a guess.
+      if (this.moved) {
+        this.wrong++
+        this.guessed = true
+      }
       return []
     }
-    this.start()
+    this.march()
     return [{ kind: 'run', gang: coming! }]
   }
 
@@ -435,8 +469,10 @@ export class Siege {
   }
 
   update(dt: number): Happening[] {
-    if (!this.marching || this.over) return []
+    // Once somebody has moved, a new wave waits to be called.
+    if (this.over || !(this.marching || this.untouched)) return []
     const happened = this.runIn(dt)
+    if (!this.marching) return []
     const { queue } = this
     const rush = this.rush()
     for (const walker of this.walkers) {

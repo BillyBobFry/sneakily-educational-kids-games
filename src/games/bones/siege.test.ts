@@ -13,6 +13,7 @@ import {
   makePlan,
   Siege,
   starsFor,
+  LEFT,
   TELL,
   twoWays,
   type Happening,
@@ -134,10 +135,15 @@ describe('Siege', () => {
     siege.put(2, 1)
     return siege
   }
+  /** Calls the next gang, with everybody where they are. Somebody has to move first, so one goes straight back. */
+  const press = (siege: Siege) => {
+    if (siege.untouched) siege.put(siege.posts[0]!, 0)
+    return siege.start()
+  }
   /** Plays until something happens, calling each gang as soon as it can come. */
   const until = (siege: Siege, kind: string, call = true) => {
     for (let i = 0; i < 4000; i++) {
-      if (call && siege.marching) siege.start()
+      if (call && siege.marching) press(siege)
       const found = siege.update(0.05).find((happening) => happening.kind === kind)
       if (found) return found
     }
@@ -184,7 +190,7 @@ describe('Siege', () => {
   const comes = (siege: Siege, call: boolean) => {
     let seconds = 0
     while (siege.walkers[1].passed === 0) {
-      if (call) siege.start()
+      if (call) press(siege)
       siege.update(0.05)
       seconds += 0.05
     }
@@ -205,6 +211,51 @@ describe('Siege', () => {
     siege.update(0.05)
     expect(next.at).toBeGreaterThan(from)
     expect(comes(second(), true)).toBeLessThan(5)
+  })
+
+  it('can’t be called until somebody moves', () => {
+    const siege = second()
+    for (let i = 0; i < 400; i++) siege.update(0.05)
+    expect(siege.callable).toBe(false)
+    expect(siege.start()).toBe(false)
+    // Nor can a new wave.
+    until(siege, 'cleared')
+    siege.strengthen(5)
+    expect(siege.callable).toBe(false)
+    siege.put(1, 1)
+    expect(siege.callable).toBe(true)
+    expect(siege.start()).toBe(true)
+  })
+
+  it('comes by itself if the archers who let the last gang past are right for this one', () => {
+    // 5 and 2 let the 6 past, and then beat the 7: in the same wave, and in the next.
+    for (const waves of [
+      [
+        [8, 6, 7],
+        [7, 3, 8],
+        [8, 3, 11],
+      ],
+      [
+        [8, 6],
+        [7, 3, 8],
+        [8, 3, 11],
+      ],
+    ]) {
+      const siege = start({ archers: [1, 2, 5, 6], waves })
+      siege.start()
+      until(siege, 'missed')
+      until(siege, 'missed')
+      if (waves[0].length === 2) {
+        until(siege, 'cleared')
+        siege.strengthen(6)
+      }
+      expect(siege.number).toBe(7)
+      expect(siege.callable).toBe(false)
+      let seconds = 0
+      while (seconds < 60 && !siege.update(0.05).some(({ kind }) => kind === 'run')) seconds += 0.05
+      expect(seconds).toBeLessThan(LEFT + 1)
+      expect(until(siege, 'hit', false)).toMatchObject({ archer: 5, before: 7, left: 2 })
+    }
   })
 
   it('stands still again after a gang that got past by itself', () => {
