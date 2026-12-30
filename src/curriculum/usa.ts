@@ -18,7 +18,7 @@ export const usa: Curriculum = {
       id: 'kindergarten',
       label: 'Kindergarten',
       age: 5,
-      numbers: pick(numbers, 'pictures-10', 'adds-10', 'doubles-10'),
+      numbers: pick(numbers, 'pictures-10', 'adds-10', 'doubles-10', 'take-away-10', 'steps-10'),
       bonds: pick(bonds, 'slash-3', 'slash-4', 'slash-5', 'slash-6', 'slash-8', 'slash-10'),
       takingAway: pick(takingAway, 'bones-1', 'bones-2'),
       words: pick(words, 'y1-first-letter'),

@@ -30,7 +30,7 @@ export const wales: Curriculum = {
       id: 'year-1',
       label: 'Year 1',
       age: 5,
-      numbers: pick(numbers, 'doubles-10'),
+      numbers: pick(numbers, 'doubles-10', 'take-away-10', 'steps-10'),
       bonds: pick(bonds, 'slash-5', 'slash-6', 'slash-8', 'slash-10'),
       takingAway: pick(takingAway, 'bones-1', 'bones-2'),
       words: [],

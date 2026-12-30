@@ -173,12 +173,12 @@ svg {
 
 .ui-tiles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px 10px;
   margin: 12px 0 22px;
 }
 .ui-tile {
-  height: 84px;
+  height: 72px;
   padding: 4px 0 0;
   border: var(--edge);
   border-radius: 22px;
@@ -690,8 +690,8 @@ svg {
   max-height: calc(100dvh - 28px);
   padding: 0;
   overflow: auto;
-  /* Keeps whatever has the focus out from under the title. */
-  scroll-padding-top: 96px;
+  /* Keeps whatever has the focus out from under the title, with its whole outline in view. */
+  scroll-padding: 96px 0 24px;
   border: 0;
   border-radius: 28px;
   background: var(--paper);
@@ -705,7 +705,8 @@ svg {
 .ui-dialog-body {
   display: flex;
   flex-direction: column;
-  padding: 0 24px 24px;
+  --side: 24px;
+  padding: 0 var(--side) 24px;
 }
 /* Stays put while the rest scrolls, so there's always a way out in the corner (UX-205). */
 .ui-dialog-top {
@@ -716,8 +717,8 @@ svg {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 0 -24px;
-  padding: 14px 14px 13px 24px;
+  margin: 0 calc(-1 * var(--side));
+  padding: 14px 14px 13px var(--side);
   background: var(--paper);
 }
 .ui-dialog h2 {
@@ -743,6 +744,10 @@ svg {
 }
 .ui-dialog:has(.ui-tiles) {
   width: min(360px, calc(100vw - 28px));
+}
+.ui-dialog .ui-tiles {
+  /* Room for the outline of whichever has the focus. */
+  margin: 8px 0 4px;
 }
 /* Lines that are only there when they have something to say. */
 :is(.ui-note, .ui-status):empty {
@@ -853,6 +858,16 @@ p.ui-status {
   accent-color: var(--link);
 }
 
+/* Narrower edges, so that four across are still big enough to press. */
+@media (max-width: 350px) {
+  .ui-dialog:has(.ui-tiles) .ui-dialog-body {
+    --side: 12px;
+  }
+  .ui-tile {
+    font-size: 36px;
+  }
+}
+
 @media (max-width: 374px) {
   .ui-dialog h2 {
     font-size: 25px;
@@ -895,10 +910,8 @@ p.ui-status {
     height: 78px;
   }
   .ui-tiles {
-    grid-template-columns: repeat(6, 1fr);
-  }
-  .ui-tile {
-    height: 72px;
+    /* Two rows for up to 14 levels, which fit without scrolling on most phones held sideways. */
+    grid-template-columns: repeat(7, 1fr);
   }
   .ui-card {
     flex-basis: 300px;

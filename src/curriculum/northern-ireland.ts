@@ -29,7 +29,7 @@ export const northernIreland: Curriculum = {
       id: 'primary-2',
       label: 'Primary 2',
       age: 5,
-      numbers: pick(numbers, 'doubles-10'),
+      numbers: pick(numbers, 'doubles-10', 'take-away-10', 'steps-10'),
       bonds: pick(bonds, 'slash-5', 'slash-6', 'slash-8', 'slash-10'),
       takingAway: pick(takingAway, 'bones-1', 'bones-2'),
       words: [],
