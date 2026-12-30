@@ -364,8 +364,101 @@ describe('Siege', () => {
       expect(finds([one, two], pause)).toBe(null)
     })
 
-    it('counts one that only took one move, if it was left alone', () => {
-      expect(finds([[[1, 0]]], 4)).toBeCloseTo(TELL, 0)
+    it('never minds how long the first guess takes', () => {
+      const siege = second()
+      siege.put(1, 0)
+      for (let i = 0; i < 80; i++) siege.update(0.05)
+      // Wrong again, and then right.
+      siege.put(6, 1)
+      for (let i = 0; i < 80; i++) siege.update(0.05)
+      siege.put(5, 1)
+      expect(goes(siege)).toBeCloseTo(TELL, 0)
+    })
+
+    /** Makes one whole wrong guess and then these moves, thinking for a long time before each. */
+    const slowly = (moves: Move[]) => {
+      const siege = second()
+      for (const [archer, post] of [...one, ...moves]) {
+        for (let i = 0; i < 80; i++) siege.update(0.05)
+        siege.put(archer, post)
+      }
+      return siege
+    }
+
+    it('never minds how long it takes to put it right', () => {
+      // 1 and 2 are wrong on the way, and then 1 and 5 are right.
+      expect(
+        goes(
+          slowly([
+            [1, 0],
+            [5, 1],
+          ]),
+        ),
+      ).toBeCloseTo(TELL, 0)
+    })
+
+    it('comes for whoever is there after that, right or wrong, so that it says nothing', () => {
+      const siege = slowly([
+        [1, 0],
+        [6, 1],
+      ])
+      expect(goes(siege)).toBeCloseTo(TELL, 0)
+      expect(until(siege, 'missed', false)).toMatchObject({ walker: { n: 6 } })
+    })
+
+    it('forgets all that when the next gang turns up', () => {
+      const siege = slowly([
+        [1, 0],
+        [5, 1],
+      ])
+      until(siege, 'cleared', false)
+      siege.strengthen(6)
+      // One wrong guess for the 7, and then 2 and 5 are right.
+      for (const archer of [6, 1, 2]) siege.put(archer, 0)
+      expect(goes(siege)).toBeCloseTo(TELL, 0)
+    })
+
+    it('never says after trying two in the same place', () => {
+      // 1 and 5 are right, but 1 and 2 were left there, and then 6 and 2.
+      const siege = slowly([
+        [1, 0],
+        [6, 0],
+        [1, 0],
+        [5, 1],
+      ])
+      expect(goes(siege)).toBe(null)
+    })
+
+    it.each([0, 1])('doesn’t count somebody who was moved for the gang before, after %s hits', (hits) => {
+      const siege = start()
+      siege.put(6, 1)
+      siege.start()
+      if (hits) until(siege, 'hit')
+      // For the 7, who still have to pass there.
+      siege.put(2, 1)
+      until(siege, 'hit')
+      if (!hits) until(siege, 'hit')
+      const next = siege.walkers[1]
+      for (let i = 0; i < 400; i++) siege.update(0.05)
+      const from = next.at
+      for (let i = 0; i < 400; i++) siege.update(0.05)
+      expect(siege.untouched).toBe(true)
+      expect(next.at).toBe(from)
+      for (const [archer, post] of one) siege.put(archer, post)
+      siege.put(1, 0)
+      siege.put(5, 1)
+      expect(goes(siege)).toBeCloseTo(TELL, 0)
+    })
+
+    it('counts somebody who was moved early for the next gang', () => {
+      const siege = start({ archers: [1, 2, 5, 6], waves: [[7, 3, 8], ...plan.waves.slice(1)] })
+      siege.start()
+      until(siege, 'hit')
+      // The 7 have passed there already. 1 and 2 beat the 3.
+      siege.put(1, 0)
+      until(siege, 'hit')
+      expect(siege.untouched).toBe(false)
+      expect(goes(siege)).toBeLessThan(LEFT / 2)
     })
   })
 
@@ -404,13 +497,23 @@ describe('Siege', () => {
     expect(goes(siege)).toBeCloseTo(SETTLE, 0)
   })
 
-  it('doesn’t set off before it can be seen', () => {
-    const siege = second()
-    siege.hidden = true
-    siege.put(1, 1)
-    for (let i = 0; i < 40; i++) expect(siege.update(0.05)).toEqual([])
-    siege.hidden = false
-    expect(goes(siege)).toBeCloseTo(SETTLE, 0)
+  it('takes no notice of anybody who moves before it can be seen', () => {
+    // 6 and 1 beat the 7 who comes next, and 6 and 2 don't.
+    for (const other of [1, 2]) {
+      const siege = start()
+      siege.start()
+      until(siege, 'cleared')
+      siege.strengthen(5)
+      siege.hidden = true
+      siege.put(6, 0)
+      siege.put(other, 1)
+      for (let i = 0; i < 40; i++) expect(siege.update(0.05)).toEqual([])
+      siege.hidden = false
+      const { at } = siege.walkers[0]
+      for (let i = 0; i < 100; i++) siege.update(0.05)
+      expect(siege.untouched).toBe(true)
+      expect(siege.walkers[0].at).toBe(at)
+    }
   })
 
   it('walks after a wrong guess, and charges after a right one', () => {
@@ -593,6 +696,8 @@ describe('pretend players', () => {
       expect(rate('shiny')).toBeLessThan(0.1)
       // Trying everybody until the skeletons run, without ever trying the same thing twice.
       expect(rate('guesser')).toBeLessThan(0.2)
+      // The same, but never giving up. Slow players have to be let off, and nothing can tell them apart.
+      expect(rate('stubborn')).toBeLessThan(0.4)
       // Getting every wave started, and leaving the rest to luck. A boom can be enough on the short levels.
       const gangs = level.waves.reduce((total, n) => total + n, 0)
       expect(rate('lazy')).toBeLessThan(gangs < 9 ? 0.5 : 0.1)

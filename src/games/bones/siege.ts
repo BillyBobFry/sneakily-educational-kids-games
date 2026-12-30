@@ -191,7 +191,7 @@ const PACE = { waiting: 0.1, guessed: 0.3, right: 1.5 }
 /** Seconds until a gang sets off by itself, once the right archers are waiting for it. Just long enough for them to land. */
 export const SETTLE = 0.4
 /**
- * Seconds that archers have to be left alone to count as a guess. It's also how long the right ones wait after one
+ * Seconds that archers have to be left alone before the gang walks up to them. It's also how long the right ones wait after one
  * wrong guess. After two, the gang walks up to whoever is there and nothing says whether they're right, or trying
  * everybody in turn would win (UX-209). See `guesser` in players.ts. The player can always call the gang instead.
  */
@@ -229,7 +229,7 @@ export type Happening =
   | { kind: 'boom'; walker: Walker; others: Walker[] }
   /** At the gate, where they bonk a knight. */
   | { kind: 'through'; walker: Walker }
-  /** The right archers are waiting for it, so it sets off by itself. */
+  /** The right archers are waiting for it, or the player has been slow and sure, so it sets off by itself. */
   | { kind: 'run'; gang: number }
   | { kind: 'cleared'; wave: number }
   | { kind: 'won' | 'lost' }
@@ -257,16 +257,15 @@ export class Siege {
   private called = -1
   /** Seconds since an archer moved, while there's a gang to get ready for. */
   private still = 0
-  /** How many wrong guesses there have been for this gang. */
-  private wrong = 0
-  /**
-   * Wrong line-ups that have filled every place since the last wrong guess. Archers move one at a time, so there can be
-   * some on the way to the one the player means. When there are too many for that, it's another guess.
-   */
-  private passing: number
+  /** How many wrong line-ups have filled every place, for the gang that's coming. */
+  private tried: number
+  /** The places that have been changed since the last wrong guess. */
+  private readonly changed = new Set<number>()
+  /** After one wrong guess, they left another one half made, for long enough to see that it's wrong as it is. */
+  private paused = false
   /** The archers as they are now are a wrong guess. */
   private guessed = false
-  /** Whether anybody has moved since the last gang was called. Whoever was left standing there isn't a guess. */
+  /** Whether anybody has moved for the gang that's coming. Whoever was left standing there isn't a guess. */
   private moved = false
 
   constructor(
@@ -277,8 +276,8 @@ export class Siege {
   ) {
     this.archers = plan.archers
     this.posts = Array.from({ length: level.posts }, () => null)
-    // Every place starts empty, so the first full line-up is the one they mean.
-    this.passing = level.posts - 1
+    // Every place starts empty, so the first full line-up is a whole guess.
+    this.tried = level.posts - 1
     this.walkers = this.gangs(0)
   }
 
@@ -360,7 +359,6 @@ export class Siege {
     if (!this.offers.includes(archer)) return false
     this.gold.add(archer)
     this.choosing = false
-    // Anybody who moved before this gang turned up wasn't a guess about it, so it stands still.
     this.forget()
     this.walkers = this.gangs(this.wave)
     return true
@@ -373,32 +371,56 @@ export class Siege {
     const from = this.posts.indexOf(archer)
     if (from >= 0) this.posts[from] = this.posts[post]
     this.posts[post] = archer
-    this.shuffled()
-    if (this.waiting && this.full && !this.right && ++this.passing === this.posts.length) this.countWrong()
+    this.shuffled(post, Math.max(from, post))
   }
 
   takeOff(archer: number) {
     const from = this.posts.indexOf(archer)
     if (from < 0) return
     this.posts[from] = null
-    this.shuffled()
+    this.shuffled(from, from)
   }
 
-  private shuffled() {
+  /** The player has changed this place, and nobody further along than `last` has moved. */
+  private shuffled(post: number, last: number) {
+    // It was for a gang who still have to pass there, or it was before anybody could see who's next.
+    const passing = this.walkers.some(({ state, passed }) => state === 'march' && passed > 0 && passed <= last)
+    if (!this.waiting || this.hidden || passing) return
     this.still = 0
     this.moved = true
     this.guessed = false
+    // It wasn't half made after all, because they've changed the same place again. That makes two wrong guesses.
+    if (this.paused && !this.sure && this.changed.has(post)) {
+      this.tried = 2 * this.posts.length
+      this.paused = false
+    }
+    this.changed.add(post)
+    const { wrong } = this
+    if (this.full && !this.right) this.tried++
+    if (this.wrong > wrong && !this.paused) this.changed.clear()
   }
 
-  private countWrong() {
-    this.wrong++
-    this.passing = 0
+  /**
+   * How many wrong guesses that makes. Archers move one at a time, so there are wrong line-ups on the way to the one the
+   * player means, and it takes as many as there are places to make a guess.
+   */
+  private get wrong() {
+    return Math.floor(this.tried / this.posts.length)
+  }
+
+  /**
+   * They've finished a guess that they left half made. The gang comes for it whether it's right or wrong. Taking a long
+   * time over it would otherwise be a way to try more archers, or would stop the right ones from ever being enough.
+   */
+  private get sure() {
+    return this.paused && this.changed.size === this.posts.length
   }
 
   /** Nobody has moved or guessed for the gang that's coming yet. */
   private forget() {
-    this.still = this.wrong = this.passing = 0
-    this.moved = this.guessed = false
+    this.still = this.tried = 0
+    this.changed.clear()
+    this.moved = this.guessed = this.paused = false
   }
 
   /**
@@ -465,6 +487,7 @@ export class Siege {
   get wait() {
     if (!this.moved) return LEFT
     if (this.patient || this.wrong === 0) return SETTLE
+    if (this.paused) return this.sure ? TELL : Infinity
     return this.wrong === 1 ? TELL : Infinity
   }
 
@@ -476,15 +499,17 @@ export class Siege {
     }
     this.still += dt
     const { coming, moved } = this
-    if (this.right && this.still >= this.wait) {
+    if ((this.right || this.sure) && this.still >= this.wait) {
       this.march()
       return [{ kind: 'run', gang: coming! }]
     }
     // Whoever was left standing there isn't a guess.
     if (moved && this.still >= TELL) {
       this.guessed = true
-      // Left alone, so they meant it, unless it has been counted already.
-      if (!this.right && this.passing > 0) this.countWrong()
+      if (!this.right && this.wrong === 1 && this.changed.size > 0) {
+        if (this.changed.size < this.posts.length) this.paused = true
+        else this.tried = 2 * this.posts.length
+      }
     }
     return []
   }
@@ -493,6 +518,8 @@ export class Siege {
   private explode(walker: Walker): Happening {
     const others = this.walkers.filter((each) => each.state === 'march' && !each.king)
     for (const each of others) each.state = 'beaten'
+    // Whoever they had got ready for has gone.
+    this.forget()
     return { kind: 'boom', walker, others }
   }
 

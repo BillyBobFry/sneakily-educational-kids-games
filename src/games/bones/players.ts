@@ -20,6 +20,8 @@ export interface Player {
   matches?: boolean
   /** Tries anybody, waits to see whether the gang runs, and tries somebody new if it doesn't. Never calls anybody. */
   guesses?: boolean
+  /** Tries somebody else even once the gang has stopped answering, instead of leaving it at that. */
+  stubborn?: boolean
 }
 
 const anybody = (siege: Siege, random: Random) => {
@@ -73,6 +75,14 @@ export const players = {
     dawdles: true,
     guesses: true,
   },
+  stubborn: {
+    think: 0.5,
+    move: 0.5,
+    choose: (_, siege, random) => anybody(siege, random),
+    dawdles: true,
+    guesses: true,
+    stubborn: true,
+  },
   matcher: { think: 0.3, move: 0.3, choose: (_, siege, random) => anybody(siege, random), matches: true },
 } satisfies Record<string, Player>
 
@@ -97,6 +107,7 @@ export function playRound(level: TakeAwayStep, player: Player, random: Random, p
   const planned = new Set<number>()
   /** For somebody who guesses: how long they've waited for an answer, and what they've tried. */
   let alone = 0
+  let answer = 0
   const tried = new Set<string>()
 
   /** Moves the first archer who's in the wrong place. Says whether everybody is right. */
@@ -165,8 +176,9 @@ export function playRound(level: TakeAwayStep, player: Player, random: Random, p
     if (player.guesses) {
       const { coming } = siege
       alone = coming !== null && siege.ready && planned.has(coming) && moving === 0 ? alone + STEP : 0
-      // After too many guesses there's never an answer, so they leave it at that.
-      if (alone > siege.wait + STEP) {
+      // How long the right ones would take. After too many guesses there's never an answer, so they leave it at that.
+      if (alone <= STEP || !player.stubborn) answer = siege.wait
+      if (alone > answer + STEP) {
         tried.add(`${coming} ${siege.posts.join()}`)
         planned.delete(coming!)
         thinking.gang = -1
