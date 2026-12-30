@@ -1,4 +1,5 @@
 import { england } from './england'
+import { scotland } from './scotland'
 import type { Curriculum, Stage, Steps, Subject } from './types'
 import { usa } from './usa'
 
@@ -9,8 +10,11 @@ export interface LevelGroup {
   levels: { id: string; label: string }[]
 }
 
-/** Add a curriculum here and it appears in the grown-ups' settings. */
-export const curricula: Curriculum[] = [england, usa]
+/**
+ * Add a curriculum here and it appears in the grown-ups' settings, in this order. Browsers in British
+ * English start on the first that uses it, because they don't say which part of the UK they're in.
+ */
+export const curricula: Curriculum[] = [england, scotland, usa]
 
 export function getCurriculum(id: string): Curriculum {
   return curricula.find((c) => c.id === id) ?? england
