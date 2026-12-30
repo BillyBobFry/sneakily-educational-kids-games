@@ -1,12 +1,13 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 
-/** A volume that remembers only where it is heading. */
+/** A volume that remembers only where it is heading, once it gets there soon enough to seem instant (UX-11). */
 class FakeVolume {
   value = 1
   setValueAtTime() {}
   exponentialRampToValueAtTime() {}
-  setTargetAtTime(value: number) {
-    this.value = value
+  setTargetAtTime(value: number, _start: number, speed: number) {
+    // It takes about five times as long as its speed to arrive.
+    if (speed * 5 <= 0.1) this.value = value
   }
 }
 class FakeNode {
@@ -25,6 +26,7 @@ class FakeNode {
 const speakers = new FakeNode()
 /** Every note that has been played, or is waiting its turn. */
 let started: FakeNode[] = []
+const stopTalking = vi.fn<() => void>()
 
 const canBeHeard = (note: FakeNode) => {
   let at = note
@@ -34,6 +36,7 @@ const canBeHeard = (note: FakeNode) => {
 
 beforeEach(() => {
   started = []
+  stopTalking.mockClear()
   vi.resetModules()
   vi.stubGlobal(
     'AudioContext',
@@ -45,7 +48,7 @@ beforeEach(() => {
       createOscillator = () => new FakeNode()
     },
   )
-  vi.stubGlobal('window', {})
+  vi.stubGlobal('window', { speechSynthesis: { cancel: stopTalking } })
 })
 
 it('turning sound off stops a tune that has already started, and it stays stopped', async () => {
@@ -64,4 +67,10 @@ it('turning sound off stops a tune that has already started, and it stays stoppe
   sfx.star(0)
   expect(tune.some(canBeHeard)).toBe(false)
   expect(canBeHeard(started.at(-1)!)).toBe(true)
+})
+
+it('turning sound off stops the voice too', async () => {
+  const { setSound } = await import('./shell/page')
+  setSound(false)
+  expect(stopTalking).toHaveBeenCalledOnce()
 })
