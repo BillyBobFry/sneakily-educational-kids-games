@@ -84,6 +84,8 @@ const pictured = sumPicture()
 pictured.set({ from: 7, off: [3, null], total: null, label: 'Take 3 away from 7' })
 const finished = sumPicture()
 finished.set({ from: 7, off: [3, 4], total: 0, label: 'Take 3 and 4 away from 7' })
+const longest = sumPicture()
+longest.set({ from: 20, off: [10, 7, 3], total: 0, label: 'Take 10, 7 and 3 away from 20' })
 const arrow = pointer()
 arrow.set({ x: 60, y: 120, text: 'Tap!' })
 const pointed = el('div', {}, arrow.element)
@@ -192,6 +194,7 @@ document
       sum.element,
       pictured.element,
       finished.element,
+      longest.element,
       pointed,
     ),
     section(

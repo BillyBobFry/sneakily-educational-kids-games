@@ -1,6 +1,6 @@
 import { hush, sfx } from '../audio'
 import type { GameInfo } from '../games/info'
-import { bigButton, pillButton, roundButton, setIconButton } from '../ui/buttons'
+import { bigButton, hearEveryTap, pillButton, roundButton, setIconButton } from '../ui/buttons'
 import { banner, goalBadge, progressBar, starRow, wordmark } from '../ui/display'
 import { el } from '../ui/dom'
 import { icon, type IconName } from '../ui/icons'
@@ -18,6 +18,11 @@ export interface ShellOptions {
   loadingIcon: IconName
   /** Buttons above Play on the title screen, such as choosing a helmet. */
   extras?: HTMLElement[]
+  /**
+   * Whether taking too long can lose. It gives the game a pause button (UX-215),
+   * and the game must stand still while `shell.paused()`.
+   */
+  hurries?: boolean
   /** Go back to the title screen, with a new round ready. */
   toTitle: () => void
   /** Play the round that is ready. */
@@ -67,6 +72,32 @@ export function createShell(root: HTMLElement, options: ShellOptions) {
   const goal = goalBadge(options.goalIcon)
   const level = pillButton({ id: 'level', onPress: levelPicker.open })
 
+  // ---- Pausing ----
+
+  const pause = roundButton({ id: 'pause', icon: 'pause', label: t.shell.pause, onPress: () => pauseGame() })
+  hearEveryTap(pause)
+  const carryOn = bigButton({ id: 'carry-on', icon: 'play', label: t.shell.carryOn, onPress: () => show('playing') })
+  const pausedWord = banner()
+  pausedWord.textContent = t.shell.paused
+  const paused = el(
+    'section',
+    { class: 'shell-paused', hidden: true },
+    el('div', { class: 'shell-result' }, pausedWord, carryOn),
+  )
+  function pauseGame() {
+    if (root.dataset.screen !== 'playing') return
+    hush()
+    show('paused')
+    carryOn.focus({ preventScroll: true })
+  }
+  if (options.hurries) {
+    root.dataset.hurries = ''
+    // Nobody should come back to find that they've lost.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) pauseGame()
+    })
+  }
+
   // ---- Screens ----
 
   const title = el(
@@ -108,7 +139,16 @@ export function createShell(root: HTMLElement, options: ShellOptions) {
 
   root.replaceChildren(
     world,
-    el('header', { class: 'shell-top' }, home, goal.element, level, soundButton(t).element),
+    paused,
+    el(
+      'header',
+      { class: 'shell-top' },
+      home,
+      goal.element,
+      level,
+      soundButton(t).element,
+      ...(options.hurries ? [pause] : []),
+    ),
     title,
     result,
     curtain,
@@ -119,14 +159,17 @@ export function createShell(root: HTMLElement, options: ShellOptions) {
     level.textContent = t.shell.level(levels.current() + 1)
   }
 
-  function show(screen: 'title' | 'playing' | 'result') {
+  function show(screen: 'title' | 'playing' | 'paused' | 'result') {
     if (screen === 'title') hush()
     root.dataset.screen = screen
     title.hidden = screen !== 'title'
     result.hidden = screen !== 'result'
+    paused.hidden = screen !== 'paused'
+    // The game can be seen while it's paused, but not played.
+    world.inert = screen === 'paused'
     showLevel()
     // While playing it only says which level this is, so a stray tap does nothing.
-    level.disabled = screen === 'playing' || !levels.canChoose()
+    level.disabled = screen === 'playing' || screen === 'paused' || !levels.canChoose()
     level.classList.remove('up')
   }
 
@@ -136,6 +179,8 @@ export function createShell(root: HTMLElement, options: ShellOptions) {
 
     showTitle: () => show('title'),
     showPlaying: () => show('playing'),
+    /** Whether the game should stand still, and ignore keys and fingers. */
+    paused: () => root.dataset.screen === 'paused',
     showResult(outcome: Outcome) {
       won = outcome.won
       show('result')

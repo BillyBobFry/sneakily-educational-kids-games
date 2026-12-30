@@ -10,8 +10,8 @@
 .bones-sum {
   position: absolute;
   top: calc(var(--top) + 72px);
-  /* In the middle of what's left beside the level. */
-  left: calc(50% + 48px);
+  /* In the middle of what's left beside Pause. */
+  left: calc(50% - 36px);
   translate: -50% 0;
 }
 
@@ -21,6 +21,7 @@
   right: max(14px, env(safe-area-inset-right));
   bottom: max(22px, env(safe-area-inset-bottom));
 }
+[data-screen='paused'] .bones-call,
 .bones-call.away {
   visibility: hidden;
 }

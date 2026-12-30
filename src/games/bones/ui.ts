@@ -3,7 +3,7 @@ import { words } from '../../settings'
 import { createShell } from '../../shell/shell'
 import { steerWith } from '../../shell/steer'
 import { createWardrobe, upTo } from '../../shell/wardrobe'
-import { bigButton, hearEveryTap, setIconButton } from '../../ui/buttons'
+import { bigButton, hearEveryTap } from '../../ui/buttons'
 import { dialogIsOpen } from '../../ui/dialog'
 import { pointer, sumBoard, sumPicture } from '../../ui/display'
 import { el } from '../../ui/dom'
@@ -60,6 +60,7 @@ export async function startBones(root: HTMLElement) {
     goalIcon: 'skull',
     loadingIcon: 'bow',
     extras: wardrobe.buttons,
+    hurries: true,
     toTitle: () => game.toTitle(),
     play: () => game.play(),
     next: () => game.next(),
@@ -92,9 +93,7 @@ export async function startBones(root: HTMLElement) {
         goal: (left) => shell.setGoal(String(left), t.bones.goal(left)),
         big(big) {
           corner.classList.toggle('away', big === 'away')
-          call.disabled = big === 'off' || big === 'away'
-          if (big === 'faster') setIconButton(call, 'faster', t.bones.faster)
-          else setIconButton(call, 'play', t.bones.go)
+          call.disabled = big !== 'go'
         },
         news(news) {
           if (!news) sum.set(null)
@@ -132,7 +131,7 @@ export async function startBones(root: HTMLElement) {
   shell.loaded()
 
   steerWith(canvas, {
-    active: () => game.phase === 'play',
+    active: () => game.phase === 'play' && !shell.paused(),
     point: (at) => game.point(at),
     steer: () => {},
   })
@@ -145,7 +144,8 @@ export async function startBones(root: HTMLElement) {
     typed = ''
   }
   addEventListener('keydown', (e) => {
-    if (game.phase !== 'play' || dialogIsOpen() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+    if (game.phase !== 'play' || shell.paused() || dialogIsOpen() || e.repeat || e.ctrlKey || e.metaKey || e.altKey)
+      return
     if (/^\d$/.test(e.key)) {
       typed += e.key
       clearTimeout(waiting)
@@ -197,6 +197,7 @@ export async function startBones(root: HTMLElement) {
   run({
     stage: game.stage,
     update(dt) {
+      if (shell.paused()) return
       game.update(dt)
       showHow()
     },

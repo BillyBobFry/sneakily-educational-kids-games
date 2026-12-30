@@ -182,8 +182,9 @@ const STRIDE = 1.7
 /** Where the next gang stops until the one in front is dealt with: round the corner from the archers, a long way back. */
 const WAIT_AT = -2.4
 /**
- * How much of its speed a gang keeps after that. It hardly moves until there's a guess to go on, because the game is
- * working it out and not being quick (UX-201). It walks if the guess is wrong, with time to think again.
+ * How much of its speed a gang keeps after that. It stands still until somebody has moved, because the game is working
+ * it out and not being quick (UX-201). Then it hardly moves until there's a guess to go on. It walks if the guess is
+ * wrong, with time to think again.
  * It charges if the guess is right, or once it's called, so nobody has to wait around. Nothing else says which it was.
  */
 const PACE = { waiting: 0.1, wrong: 0.3, right: 1.5 }
@@ -192,12 +193,15 @@ const PACE = { waiting: 0.1, wrong: 0.3, right: 1.5 }
  * wrong one doubles the wait for that gang, or trying everybody in turn would win (UX-209). See `guesser` in players.ts.
  */
 export const TELL = 2.5
+/**
+ * The same, when nobody has moved at all. Archers who let the last gang past are sometimes right for the next one, and
+ * a player who has noticed can't call it, so it comes by itself.
+ */
+export const LEFT = 8
 /** How much of their speed they keep while the player is moving an archer. */
 export const SLOW = 0.2
 /** How much faster they go once there's nothing more to be done about them. */
 const RUN = 1.7
-/** How much faster everything goes when the player can't wait. */
-const FAST = 2.2
 
 /** A gang, who walk in a bunch and share a number. The king is a gang of one. */
 export interface Walker {
@@ -240,8 +244,6 @@ export class Siege {
   over: 'won' | 'lost' | null = null
   /** The player is moving somebody. */
   slow = false
-  /** The player can't wait. */
-  fast = false
   /** Nobody creeps up on a player who's still being shown what to do. */
   patient = false
   /** Between waves, waiting for the player to choose who to make stronger. */
@@ -363,14 +365,54 @@ export class Siege {
     if (from >= 0) this.posts[from] = null
   }
 
+  /**
+   * Whether the player can call the next gang. Somebody has to move first, because whoever beat the last gang never
+   * beats the next. While they're being shown what to do, it's enough that everybody is in the right place.
+   */
+  get callable() {
+    return this.ready && (!this.untouched || (this.patient && this.right))
+  }
+
+  /** The player calls the next gang. */
   start() {
-    if (!this.ready) return false
-    this.called = this.coming!
+    if (!this.callable) return false
+    this.march()
+    return true
+  }
+
+  private march() {
     this.marching = true
-    this.fast = false
+    this.send(this.coming!)
+  }
+
+  /** Whether the archers would beat the gang that's coming. */
+  private get right() {
+    return (
+      this.full &&
+      beats(
+        this.posts.map((n) => n!),
+        this.number!,
+      )
+    )
+  }
+
+  /** Off this gang goes. Nobody has moved or guessed for the one behind it yet. */
+  private send(gang: number) {
+    this.called = gang
     this.still = this.wrong = 0
     this.moved = this.guessed = false
-    return true
+  }
+
+  /** Whether nobody has moved since the last gang went. The next one stands still until they do. */
+  get untouched() {
+    return (
+      (this.marching || this.wave > 0) &&
+      !this.over &&
+      this.coming !== null &&
+      this.called !== this.coming &&
+      this.clear &&
+      !this.moved
+    )
   }
 
   /** The gangs who haven't been called yet, with the next one first. */
@@ -380,15 +422,15 @@ export class Siege {
 
   /** How much of its speed a gang in the queue keeps. Only the first one creeps, so the others stay a long way off. */
   private pace(walker: Walker, place: number) {
-    if (walker.at < WAIT_AT - place * GAP) return (this.fast ? FAST : 1) * (walker.king ? STRIDE : 1)
-    if (place > 0 || walker.gang !== this.coming || !this.clear || this.patient) return 0
+    if (walker.at < WAIT_AT - place * GAP) return walker.king ? STRIDE : 1
+    if (place > 0 || walker.gang !== this.coming || !this.clear || this.patient || !this.moved) return 0
     return this.guessed ? PACE.wrong : PACE.waiting
   }
 
   /** How much of its speed the gang that's been called keeps. */
   private rush() {
     const first = this.walkers.find((walker) => walker.gang === this.called)
-    return (this.fast ? FAST : 1) * (first?.passed === 0 ? PACE.right : 1)
+    return first?.passed === 0 ? PACE.right : 1
   }
 
   /** How long the right archers have to be left alone for. */
@@ -398,24 +440,24 @@ export class Siege {
 
   /** Once the archers have been left alone for a moment, the gang that's coming runs if they'd beat it. */
   private runIn(dt: number): Happening[] {
-    if (!this.ready || this.slow || this.patient || !this.moved || this.guessed) {
+    if (!this.ready || this.slow || this.patient || this.guessed) {
       this.still = 0
       return []
     }
     const before = this.still
     this.still += dt
-    if (before >= this.wait || this.still < this.wait) return []
-    const { coming, number } = this
-    const right = beats(
-      this.posts.map((n) => n!),
-      number!,
-    )
-    if (!right) {
-      this.wrong++
-      this.guessed = true
+    const wait = this.moved ? this.wait : LEFT
+    if (before >= wait || this.still < wait) return []
+    const { coming } = this
+    if (!this.right) {
+      // Whoever was left standing there isn't a guess.
+      if (this.moved) {
+        this.wrong++
+        this.guessed = true
+      }
       return []
     }
-    this.start()
+    this.march()
     return [{ kind: 'run', gang: coming! }]
   }
 
@@ -427,8 +469,10 @@ export class Siege {
   }
 
   update(dt: number): Happening[] {
-    if (!this.marching || this.over) return []
+    // Once somebody has moved, a new wave waits to be called.
+    if (this.over || !(this.marching || this.untouched)) return []
     const happened = this.runIn(dt)
+    if (!this.marching) return []
     const { queue } = this
     const rush = this.rush()
     for (const walker of this.walkers) {
@@ -439,7 +483,8 @@ export class Siege {
         this.speed * (place >= 0 ? this.pace(walker, place) : rush * (done ? RUN : 1)) * (this.slow ? SLOW : 1) * dt
       while (walker.passed < this.marks.length && walker.at >= this.marks[walker.passed]) {
         const post = walker.passed++
-        this.called = walker.gang
+        // It got here by itself, after a wrong guess.
+        if (this.called !== walker.gang) this.send(walker.gang)
         const archer = this.posts[post]
         if (archer !== null) {
           const before = walker.left
@@ -469,7 +514,7 @@ export class Siege {
     // Here comes the king.
     if (here.length === 1 && here[0].king) here[0].at = Math.max(here[0].at, KING_FROM)
     if (!here.length) {
-      this.marching = this.fast = false
+      this.marching = false
       happened.push({ kind: 'cleared', wave: this.wave })
       if (this.wave === this.plan.waves.length - 1) {
         this.over = 'won'
