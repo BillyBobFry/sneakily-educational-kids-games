@@ -6,12 +6,13 @@ import { isHidden } from '../games/info'
 import { getLocale } from '../locale'
 import { settings } from '../settings'
 import { allSteps, curricula, getYear } from '.'
-import { bonds, takingAway } from './steps'
+import { bonds, numbers, takingAway, words } from './steps'
 import type { Subject } from './types'
 
 /** Checks that every country is set up properly. Each game's own tests play every level in steps.ts. */
 
 const subjects: Subject[] = ['numbers', 'bonds', 'takingAway', 'words']
+const catalogue: Record<Subject, object> = { numbers, bonds, takingAway, words }
 const ids = (list: { id: string }[]) => list.map(({ id }) => id)
 
 it('has a prize for every level of the games that give one', () => {
@@ -58,11 +59,9 @@ describe.each(curricula.map((curriculum) => [curriculum.id, curriculum] as const
     expect(getLocale(curriculum.locale).lang).toBe(curriculum.locale)
   })
 
-  // Any one year can have none, but a game with none at all has nothing to play.
-  it.each(subjects)('has something for %s, and never the same level twice', (subject) => {
-    const steps = ids(allSteps(curriculum, subject))
-    expect(steps.length).toBeGreaterThan(0)
-    expect(new Set(steps).size).toBe(steps.length)
+  // So that nobody loses a level by changing country. If one ever has to leave a level out, say so here.
+  it.each(subjects)('has every level for %s once, from easiest to hardest', (subject) => {
+    expect(ids(allSteps(curriculum, subject))).toEqual(Object.keys(catalogue[subject]))
   })
 })
 
