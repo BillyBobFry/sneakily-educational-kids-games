@@ -12,7 +12,7 @@ export function createLevelPicker(t: Locale, levels: Levels, onChoose: (level: n
     id: 'levels',
     title: t.shell.chooseLevel,
     content: [tiles],
-    close: { text: t.shell.close, look: 'icon' },
+    close: t.shell.close,
   })
   const tile = (i: number) => {
     const locked = i > levels.highest()

@@ -39,6 +39,21 @@ test('the UI Kit opens', async ({ page }) => {
   await expect(page.locator('button').first()).toBeVisible()
 })
 
+test('the settings can always be closed from the corner', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/')
+  await page.locator('#settings').click()
+  const dialog = page.locator('#grown-ups')
+  const close = dialog.getByRole('button', { name: 'Close' })
+  await expect(close).toBeInViewport({ ratio: 1 })
+  const before = await close.boundingBox()
+  await dialog.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+  await expect(dialog.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 })
+  expect(await close.boundingBox()).toEqual(before)
+  await close.click()
+  await expect(dialog).toBeHidden()
+})
+
 test.describe('in an American browser', () => {
   test.use({ locale: 'en-US' })
 

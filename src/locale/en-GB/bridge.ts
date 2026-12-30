@@ -10,7 +10,7 @@ const sayOp = (op: Op): string => {
 export const bridge = {
   title: 'Knight Bridge',
   about:
-    'Your child leads an army of knights, picking the gate that makes it biggest. Ten knights join up to make a giant, so 23 looks like two giants and three knights. In a fight, each skeleton knocks out one knight.',
+    'Your child leads an army of knights, picking the gates that make it biggest. Then they storm the skeletons’ castle.',
   castleNeeds: (n: number) => `The castle needs ${n}`,
   won: 'You did it!',
   reward: { helmet: 'New helmet!', sword: 'New sword!' },

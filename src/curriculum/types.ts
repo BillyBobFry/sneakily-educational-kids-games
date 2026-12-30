@@ -115,7 +115,5 @@ export interface Curriculum {
   label: string
   /** The locale used for words, spelling and voice. */
   locale: string
-  /** For grown-ups: why a game has words that aren't real, if this curriculum teaches with them. */
-  madeUpWords?: string
   stages: Stage[]
 }

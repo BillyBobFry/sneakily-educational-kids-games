@@ -35,7 +35,7 @@ function gameRow(t: Locale, game: GameInfo) {
   const row = foldRow({
     id: `about-${game.id}`,
     title: game.name(t),
-    content: [el('p', {}, game.about(t, getCurriculum(settings.data.curriculum))), level.element, reset.element],
+    content: [el('p', {}, game.about(t)), level.element, reset.element],
   })
   function fill() {
     let number = 0
@@ -187,7 +187,8 @@ export function createGrownUps(
         ),
       ),
     ],
-    close: { text: t.settings.done, look: 'main' },
+    close: t.shell.close,
+    done: t.settings.done,
   })
   return {
     element: dialog.element,
