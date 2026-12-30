@@ -21,6 +21,7 @@ export const england: Curriculum = {
     {
       id: 'reception',
       label: 'Reception',
+      age: 4,
       numbers: pick(numbers, 'pictures-10', 'adds-10', 'doubles-10'),
       bonds: pick(bonds, 'slash-3', 'slash-4'),
       takingAway: [],
@@ -29,6 +30,7 @@ export const england: Curriculum = {
     {
       id: 'year-1',
       label: 'Year 1',
+      age: 5,
       numbers: pick(numbers, 'y1-compare', 'y1-take-away', 'y1-steps', 'y1-doubles', 'y1-mixed', 'y1-stretch'),
       bonds: pick(bonds, 'slash-5', 'slash-6', 'slash-8', 'slash-10', 'slash-11', 'slash-14', 'slash-20'),
       takingAway: pick(takingAway, 'bones-1', 'bones-2', 'bones-3', 'bones-4'),
@@ -37,6 +39,7 @@ export const england: Curriculum = {
     {
       id: 'year-2',
       label: 'Year 2',
+      age: 6,
       numbers: pick(numbers, 'y2-tens', 'y2-two-digits', 'y2-mixed'),
       // Adding three numbers is Year 2's work. They start with numbers too small for most pairs to do it.
       bonds: pick(bonds, 'slash-threes-10', 'slash-threes-13', 'slash-threes-16'),

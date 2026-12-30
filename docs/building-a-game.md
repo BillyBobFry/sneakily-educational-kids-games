@@ -68,10 +68,10 @@ The game decides when to show the result, so that its own ending can finish firs
 
 ## Adding a country or a language
 
-1. **Curriculum:** add a file to `src/curriculum/`, and list it in `index.ts`. It says what is taught in each school year and in which order, and which language to use. Anything about a country's schools goes here, not with the words.
+1. **Curriculum:** add a file to `src/curriculum/`, and list it in `index.ts`. It says what is taught in each school year and in which order, and which language to use. Give each year the age that children start it, because years are matched by age when somebody changes curriculum: Kindergarten in the USA is Year 1 in England. Anything about a country's schools goes here, not with the words.
    - **Pick its levels from `steps.ts`**, which every country shares. Use one that's there if it fits, whatever its name says, so that a child who changes curriculum keeps their place and their prizes. Add a new one if not, and never change what an old one teaches to suit another country.
-   - **Every subject needs at least one level** somewhere, or its game has nothing to play. The tests check this, and play every level in `steps.ts`.
-2. **Language:** copy `src/locale/en-GB/`, and list it in `src/locale/index.ts`. TypeScript points out anything missing.
+   - **Give every level a year**, in the same order as `steps.ts`, so that nobody loses one by changing country. The tests check this, and play every level.
+2. **Language:** copy `src/locale/en-GB/`, and list it in `src/locale/index.ts`. TypeScript points out anything missing. For another kind of English, write only what differs, as `src/locale/en-US/` does. The tests find spellings from another country, using a dictionary for each, so add its own to `src/test-dictionaries.ts`. They can't find words that are spelled right but not used there, such as "towards" in the USA, so add those to the list in `src/ui/rules.test.ts`.
 3. **Words in Word Wizard:** choose new ones, don't translate. Each problem names what it looks like, and each real word names the scene it plays, so the same art works in any language. The words can be any length.
 
 ## Adding art

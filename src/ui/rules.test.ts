@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { enGB } from '../locale/en-GB'
+import { curricula } from '../curriculum'
+import { locales } from '../locale'
+import { dictionaries } from '../test-dictionaries'
 import tokens from './tokens.css?raw'
 
 /** Checks for the UX principles that a machine can check. See docs/design/ux-principles.md. */
@@ -51,11 +53,48 @@ function words(value: unknown): string[] {
   return value && typeof value === 'object' ? Object.values(value).flatMap(words) : []
 }
 
-describe('UX-31: en-GB punctuation', () => {
-  it('has no em dashes or emoji', () => {
-    const all = words(enGB)
+describe('UX-31: punctuation in English', () => {
+  it.each(Object.keys(locales).filter((id) => id.startsWith('en')))('has no em dashes or emoji in %s', (id) => {
+    const all = words(locales[id])
     expect(all.length).toBeGreaterThan(30)
     expect(all.filter((text) => /—|\p{Extended_Pictographic}/u.test(text))).toEqual([])
+  })
+})
+
+describe('UX-32: every kind of English has its own spelling', () => {
+  /** Words that the American dictionary has too, or that neither has, but only the British use. */
+  const british = /maths|towards|brilliant|smashing|mum\b|another go|carry on|school year/gi
+  /** Words in this text that belong to another country. */
+  const foreign = (text: string, id: string) => [
+    ...(text.toLowerCase().match(/\p{L}+/gu) ?? []).filter(
+      (word) => !dictionaries[id].has(word) && Object.values(dictionaries).some((other) => other.has(word)),
+    ),
+    ...(id === 'en-US' ? (text.match(british) ?? []) : []),
+  ]
+
+  it('can tell them apart', () => {
+    const text = 'Change the colour or the color. Have another go!'
+    expect(foreign(text, 'en-US')).toEqual(['colour', 'another go'])
+    expect(foreign(text, 'en-GB')).toEqual(['color'])
+  })
+
+  it('has a dictionary for every kind of English', () => {
+    expect(Object.keys(dictionaries).toSorted()).toEqual(
+      Object.keys(locales)
+        .filter((id) => id.startsWith('en'))
+        .toSorted(),
+    )
+  })
+
+  it.each(Object.keys(dictionaries))('has only its own words in %s', (id) => {
+    expect(words(locales[id]).flatMap((text) => foreign(text, id))).toEqual([])
+  })
+
+  // Levels are shared, so their names have to suit every country that uses them.
+  it.each(curricula.map((curriculum) => [curriculum.id, curriculum] as const))('suits %s', (_, curriculum) => {
+    const all = words(curriculum)
+    expect(all.length).toBeGreaterThan(30)
+    expect(all.flatMap((text) => foreign(text, curriculum.locale))).toEqual([])
   })
 })
 

@@ -1,6 +1,7 @@
 import { enGB, type Locale } from './en-GB'
+import { enUS } from './en-US'
 
-const locales: Record<string, Locale> = { 'en-GB': enGB }
+export const locales: Record<string, Locale> = { 'en-GB': enGB, 'en-US': enUS }
 
 export function getLocale(id: string): Locale {
   return locales[id] ?? enGB

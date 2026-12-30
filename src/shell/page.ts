@@ -1,4 +1,4 @@
-import { hush, setVoiceLanguage, sfx, unlockAudio } from '../audio'
+import { setVoiceLanguage, sfx, silence, unlockAudio } from '../audio'
 import type { Locale } from '../locale'
 import { settings, words } from '../settings'
 import { roundButton, setIconButton } from '../ui/buttons'
@@ -26,7 +26,7 @@ export function speakLocale(title: (t: Locale) => string): Locale {
 export function setSound(sound: boolean) {
   settings.save({ sound })
   if (sound) sfx.pick()
-  else hush()
+  else silence()
 }
 
 /** Turns all sound on or off. Top right on every page (UX-205). */

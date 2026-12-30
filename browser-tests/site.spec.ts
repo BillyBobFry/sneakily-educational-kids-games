@@ -39,6 +39,31 @@ test('the UI Kit opens', async ({ page }) => {
   await expect(page.locator('button').first()).toBeVisible()
 })
 
+test.describe('in an American browser', () => {
+  test.use({ locale: 'en-US' })
+
+  // Deleting everything goes back to the USA, so the settings are drawn again in another language.
+  test('deleting everything says so, even when that changes the country', async ({ page }) => {
+    await page.goto('/')
+    await page.locator('#settings').click()
+    await expect(page.locator('#curriculum')).toHaveValue('usa')
+    await page.locator('#curriculum').selectOption('england')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB')
+
+    const button = page.locator('#delete-everything')
+    await button.click()
+    // Longer than a double tap, which doesn't count.
+    await page.waitForTimeout(800)
+    await button.click()
+    await expect(page.locator('#curriculum')).toHaveValue('usa')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-US')
+    await expect(button).toBeFocused()
+    const message = page.locator('.ui-sure', { has: button }).locator('.ui-status')
+    await expect(message).toHaveText(/./)
+    await expect(message).toBeInViewport({ ratio: 1 })
+  })
+})
+
 for (const game of games) {
   test(`${game} loads, plays and goes home`, async ({ page }) => {
     const app = page.locator('#app')

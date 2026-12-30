@@ -23,7 +23,7 @@ export function startHome(root: HTMLElement) {
     showGames()
     const grownUps = createGrownUps(t, games, {
       // The words may be in a different language now, so start afresh and carry on.
-      onCurriculum: () => show().open(),
+      onCurriculum: (deleted) => show().open(deleted),
       onSound: sound.show,
       onGames: showGames,
     })
@@ -32,7 +32,7 @@ export function startHome(root: HTMLElement) {
       el(
         'header',
         { class: 'shell-top' },
-        roundButton({ id: 'settings', icon: 'settings', label: t.settings.title, onPress: grownUps.open }),
+        roundButton({ id: 'settings', icon: 'settings', label: t.settings.title, onPress: () => grownUps.open() }),
         sound.element,
       ),
       grownUps.element,

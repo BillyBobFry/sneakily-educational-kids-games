@@ -78,14 +78,18 @@ function gameRow(t: Locale, game: GameInfo) {
 export function createGrownUps(
   t: Locale,
   games: GameInfo[],
-  { onCurriculum, onSound, onGames }: { onCurriculum: () => void; onSound: () => void; onGames: () => void },
+  {
+    onCurriculum,
+    onSound,
+    onGames,
+  }: { onCurriculum: (deleted: boolean) => void; onSound: () => void; onGames: () => void },
 ) {
   const curriculum = selectField({
     id: 'curriculum',
     label: t.settings.curriculum,
     onChange: (id) => {
       settings.save({ curriculum: id })
-      onCurriculum()
+      onCurriculum(false)
     },
   })
   const year = selectField({
@@ -129,7 +133,7 @@ export function createGrownUps(
       onSound()
       onGames()
       if (settings.data.curriculum === before) fill()
-      else onCurriculum()
+      else onCurriculum(true)
     },
   })
   const link = (text: string, href: string) => newTabLink({ text, href, opensNewTab: t.shell.opensNewTab })
@@ -187,11 +191,13 @@ export function createGrownUps(
   })
   return {
     element: dialog.element,
-    open() {
+    /** `deleted` is for opening again in a new language, just after everything was deleted. */
+    open(deleted = false) {
       fill()
       for (const row of rows) row.tidy()
       deleteAll.reset()
       dialog.open()
+      if (deleted) deleteAll.sayDone()
     },
   }
 }
