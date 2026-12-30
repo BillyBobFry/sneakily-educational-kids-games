@@ -5,8 +5,8 @@ import type { Curriculum } from './types'
  * Based on the Northern Ireland Curriculum for primary schools, which describes stages, not years.
  *
  * The Foundation Stage is Primary 1 and 2, and adds, takes away and doubles only up to 10. So Primary 2 is
- * gentler than Year 1 in England, for children about the same age. Key Stage 1 is Primary 3 and 4. Here,
- * Primary 3 goes up to 20, and Primary 4 adds tens, two-digit numbers and three numbers at once. That split is
+ * gentler than Year 1 in England, for children about the same age. Key Stage 1 is Primary 3 and 4. Here, Primary
+ * 3 goes mostly up to 20, and Primary 4 adds tens, two-digit numbers and three numbers at once. That split is
  * our own. A draft of a new curriculum, due to start in 2028, came out in 2026. We haven't checked this against
  * it, so look again once the final one is published.
  */
