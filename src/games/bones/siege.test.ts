@@ -418,6 +418,41 @@ describe('Siege', () => {
       expect(goes(siege)).toBeCloseTo(TELL, 0)
     })
 
+    it('never comes for the wrong ones while the player is being shown what to do', () => {
+      const siege = second()
+      siege.patient = true
+      for (const [archer, post] of [...one, [1, 0], [6, 1]]) {
+        for (let i = 0; i < 80; i++) siege.update(0.05)
+        siege.put(archer, post)
+      }
+      const { at } = siege.walkers[1]
+      expect(goes(siege)).toBe(null)
+      expect(siege.walkers[1].at).toBe(at)
+    })
+
+    it.each([0.5, 2, 4])('always lets one honest mistake be put right, on every level, %s seconds a move', (pause) => {
+      const random = seeded(12)
+      const pick = <T>(from: T[]) => from[Math.floor(random() * from.length)]
+      const stuck = plans.filter(({ level: each, plan: round }) => {
+        const siege = new Siege(each, round)
+        const ways = lineUps(round.archers, each.posts)
+        const n = siege.number!
+        // Archers on the way to somewhere else can happen to be right, and then the gang has gone.
+        let gone = false
+        const change = (want: number[]) =>
+          want.forEach((archer, post) => {
+            if (siege.posts[post] === archer) return
+            for (let i = 0; i < pause / 0.05; i++)
+              if (siege.update(0.05).some(({ kind }) => kind === 'run')) gone = true
+            siege.put(archer, post)
+          })
+        change(pick(ways.filter((way) => !beats(way, n))))
+        change(pick(ways.filter((way) => beats(way, n))))
+        return !gone && goes(siege) === null
+      })
+      expect(stuck).toEqual([])
+    })
+
     it('never says after trying two in the same place', () => {
       // 1 and 5 are right, but 1 and 2 were left there, and then 6 and 2.
       const siege = slowly([
@@ -448,6 +483,19 @@ describe('Siege', () => {
       siege.put(1, 0)
       siege.put(5, 1)
       expect(goes(siege)).toBeCloseTo(TELL, 0)
+    })
+
+    it('doesn’t count a swap with somebody who the gang before still has to pass', () => {
+      const siege = start()
+      siege.put(6, 0)
+      siege.put(2, 1)
+      siege.start()
+      until(siege, 'hit')
+      siege.put(2, 0)
+      expect(siege.posts).toEqual([2, 6])
+      until(siege, 'missed')
+      for (let i = 0; i < 400; i++) siege.update(0.05)
+      expect(siege.untouched).toBe(true)
     })
 
     it('counts somebody who was moved early for the next gang', () => {
@@ -497,23 +545,43 @@ describe('Siege', () => {
     expect(goes(siege)).toBeCloseTo(SETTLE, 0)
   })
 
-  it('takes no notice of anybody who moves before it can be seen', () => {
-    // 6 and 1 beat the 7 who comes next, and 6 and 2 don't.
-    for (const other of [1, 2]) {
+  describe('when archers are put up before the gang can be seen', () => {
+    /** A new wave, with a 7 on its way. */
+    const early = (moves: [archer: number, post: number][]) => {
       const siege = start()
       siege.start()
       until(siege, 'cleared')
-      siege.strengthen(5)
+      siege.strengthen(6)
       siege.hidden = true
-      siege.put(6, 0)
-      siege.put(other, 1)
+      for (const [archer, post] of moves) siege.put(archer, post)
       for (let i = 0; i < 40; i++) expect(siege.update(0.05)).toEqual([])
       siege.hidden = false
+      return siege
+    }
+
+    it('charges as soon as it can be seen, if they’re right', () => {
+      const siege = early([
+        [6, 0],
+        [1, 1],
+      ])
+      expect(goes(siege)).toBeCloseTo(SETTLE, 0)
+    })
+
+    it('stands still if they’re wrong, and can be called, and doesn’t count it', () => {
+      const siege = early([
+        [1, 0],
+        [6, 0],
+        [1, 0],
+        [6, 0],
+      ])
       const { at } = siege.walkers[0]
-      for (let i = 0; i < 100; i++) siege.update(0.05)
+      for (let i = 0; i < 400; i++) siege.update(0.05)
       expect(siege.untouched).toBe(true)
       expect(siege.walkers[0].at).toBe(at)
-    }
+      expect(siege.callable).toBe(true)
+      siege.put(1, 1)
+      expect(goes(siege)).toBeCloseTo(SETTLE, 0)
+    })
   })
 
   it('walks after a wrong guess, and charges after a right one', () => {

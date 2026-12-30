@@ -267,6 +267,8 @@ export class Siege {
   private guessed = false
   /** Whether anybody has moved for the gang that's coming. Whoever was left standing there isn't a guess. */
   private moved = false
+  /** Whether anybody was put up for the gang that's coming before it could be seen. It isn't a guess, but it might be right. */
+  private early = false
 
   constructor(
     readonly level: TakeAwayStep,
@@ -385,7 +387,11 @@ export class Siege {
   private shuffled(post: number, last: number) {
     // It was for a gang who still have to pass there, or it was before anybody could see who's next.
     const passing = this.walkers.some(({ state, passed }) => state === 'march' && passed > 0 && passed <= last)
-    if (!this.waiting || this.hidden || passing) return
+    if (!this.waiting || passing) return
+    if (this.hidden) {
+      this.early = true
+      return
+    }
     this.still = 0
     this.moved = true
     this.guessed = false
@@ -413,14 +419,14 @@ export class Siege {
    * time over it would otherwise be a way to try more archers, or would stop the right ones from ever being enough.
    */
   private get sure() {
-    return this.paused && this.changed.size === this.posts.length
+    return this.paused && !this.patient && this.changed.size === this.posts.length
   }
 
   /** Nobody has moved or guessed for the gang that's coming yet. */
   private forget() {
     this.still = this.tried = 0
     this.changed.clear()
-    this.moved = this.guessed = this.paused = false
+    this.moved = this.early = this.guessed = this.paused = false
   }
 
   /**
@@ -428,7 +434,7 @@ export class Siege {
    * beats the next.
    */
   get callable() {
-    return this.ready && !this.untouched
+    return this.ready && (this.early || !this.untouched)
   }
 
   /** The player calls the next gang, without waiting for it to set off by itself. */
@@ -485,9 +491,10 @@ export class Siege {
 
   /** How long the right archers have to be left alone for. */
   get wait() {
-    if (!this.moved) return LEFT
+    if (!this.moved) return this.early ? SETTLE : LEFT
     if (this.patient || this.wrong === 0) return SETTLE
-    if (this.paused) return this.sure ? TELL : Infinity
+    // There's no more to find out from the ones they stopped at, only from changing another.
+    if (this.paused) return this.guessed ? Infinity : TELL
     return this.wrong === 1 ? TELL : Infinity
   }
 
@@ -518,8 +525,6 @@ export class Siege {
   private explode(walker: Walker): Happening {
     const others = this.walkers.filter((each) => each.state === 'march' && !each.king)
     for (const each of others) each.state = 'beaten'
-    // Whoever they had got ready for has gone.
-    this.forget()
     return { kind: 'boom', walker, others }
   }
 
