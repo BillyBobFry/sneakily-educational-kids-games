@@ -64,6 +64,34 @@ test.describe('in an American browser', () => {
   })
 })
 
+// Knight Bridge has the most levels. The sizes include phones with the browser's own bars showing.
+test('the level list can be closed without scrolling, on any screen', async ({ page }) => {
+  await page.goto('/knight-bridge.html')
+  await expect(page.locator('#app')).toHaveAttribute('data-screen', 'title')
+  await page.locator('#level').click()
+  const tiles = page.locator('#levels .ui-tile')
+  const close = page.locator('#levels .ui-round')
+  for (const [width, height] of [
+    [320, 480],
+    [320, 568],
+    [351, 560],
+    [375, 553],
+    [390, 844],
+    [568, 320],
+    [667, 331],
+    [844, 390],
+    [1366, 600],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await expect(close, `${width} by ${height}`).toBeInViewport({ ratio: 1 })
+    // The smallest that a child can be asked to press (UX-23).
+    const tile = await tiles.first().boundingBox()
+    expect(Math.min(tile!.width, tile!.height), `${width} by ${height}`).toBeGreaterThanOrEqual(56)
+  }
+  await close.click()
+  await expect(page.locator('#levels')).toBeHidden()
+})
+
 for (const game of games) {
   test(`${game} loads, plays and goes home`, async ({ page }) => {
     const app = page.locator('#app')
