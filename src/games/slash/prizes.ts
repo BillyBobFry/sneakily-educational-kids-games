@@ -11,6 +11,8 @@ export type PrizeName =
   | 'lightning'
   | 'cone'
   | 'gold'
+  | 'candy'
+  | 'egg'
 
 export interface Prize {
   /** The id of the level it's for. */
@@ -23,6 +25,8 @@ export interface Prize {
 
 /** In the order of the levels. Beating the last level of pairs wins the king's own crown. */
 export const PRIZES: Prize[] = [
+  { level: 'slash-3', name: 'candy', kind: 'sword', part: 5 },
+  { level: 'slash-4', name: 'egg', kind: 'helmet', part: 7 },
   { level: 'slash-5', name: 'fire', kind: 'sword', part: 2 },
   { level: 'slash-6', name: 'horns', kind: 'helmet', part: 1 },
   { level: 'slash-8', name: 'ice', kind: 'sword', part: 3 },

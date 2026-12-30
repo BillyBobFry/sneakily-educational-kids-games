@@ -23,6 +23,40 @@ export const pick = <Id extends string, Step>(steps: Record<Id, Step>, ...ids: N
 
 /** Adding, taking away, doubling and comparing. */
 export const numbers = named<NumberStep>()({
+  // Reception's: nothing over 10, and no minus signs. Skeletons do the taking away.
+  'pictures-10': {
+    label: 'Which group has more, and which has fewer, up to 10',
+    skills: ['compare-pictures', 'fight-fewer'],
+    start: [3, 4],
+    maxChange: 5,
+    maxTotal: 10,
+    choices: 4,
+    ambushes: 0,
+    maxFight: 3,
+    shrinking: 2,
+  },
+  'adds-10': {
+    label: 'Adding small numbers, up to 10',
+    skills: ['compare-pictures', 'compare-adds', 'fight-fewer'],
+    start: [3, 4],
+    maxChange: 5,
+    maxTotal: 10,
+    choices: 4,
+    ambushes: 1,
+    maxFight: 3,
+    shrinking: 2,
+  },
+  'doubles-10': {
+    label: 'Doubles, up to 10',
+    skills: ['double-or-add', 'compare-pictures', 'compare-adds', 'fight-fewer'],
+    start: [3, 5],
+    maxChange: 5,
+    maxTotal: 10,
+    choices: 5,
+    ambushes: 1,
+    maxFight: 3,
+    shrinking: 2,
+  },
   'y1-compare': {
     label: 'Comparing and adding, up to 15',
     skills: ['compare-pictures', 'compare-adds', 'add-or-take', 'fight-fewer'],
@@ -125,6 +159,28 @@ export const numbers = named<NumberStep>()({
 
 /** Numbers that add up to a total. */
 export const bonds = named<BondStep>()({
+  'slash-3': {
+    label: 'Pairs that make 3 or 4',
+    targets: [3, 4],
+    size: 2,
+    most: 3,
+    health: 8,
+    every: 4.2,
+    speed: 0.44,
+    crowd: 4,
+    few: 4,
+  },
+  'slash-4': {
+    label: 'Pairs that make 4 or 5, a bit slower',
+    targets: [4, 5],
+    size: 2,
+    most: 4,
+    health: 10,
+    every: 4,
+    speed: 0.46,
+    crowd: 4,
+    few: 4,
+  },
   'slash-5': {
     label: 'Pairs that make 5',
     targets: [5],

@@ -29,6 +29,11 @@ export interface NumberStep {
   ambushes: number
   /** The most skeletons in one fight. */
   maxFight: number
+  /**
+   * How many choices make the crowd smaller whichever side it takes. One, if it doesn't say. With only
+   * small numbers it takes two, or always picking the biggest number would win.
+   */
+  shrinking?: number
 }
 
 /** One level of a game about numbers that add up to a total. */

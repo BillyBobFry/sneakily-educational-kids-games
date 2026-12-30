@@ -42,10 +42,14 @@ function gameRow(t: Locale, game: GameInfo) {
     level.fill(
       [
         { value: '', text: t.settings.automatic },
-        ...levels.groups().map((group) => ({
-          group: group.label,
-          choices: group.levels.map(({ id, label }) => ({ value: id, text: t.settings.step(++number, label) })),
-        })),
+        // Not years that this game has nothing for (UX-54).
+        ...levels
+          .groups()
+          .filter((group) => group.levels.length)
+          .map((group) => ({
+            group: group.label,
+            choices: group.levels.map(({ id, label }) => ({ value: id, text: t.settings.step(++number, label) })),
+          })),
       ],
       levels.fixed() ?? '',
     )

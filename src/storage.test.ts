@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Levels } from './levels'
 import { deleteEverything, saved } from './storage'
 
 const kept = new Map<string, string>()
@@ -8,6 +9,8 @@ const read = (key: string) => {
   if (save) delete save.mark
   return save
 }
+/** By name, because positions move when levels are added. */
+const highestId = (levels: Levels) => levels.groups().flatMap((group) => group.levels)[levels.highest()].id
 /** Another tab, with its own copy of everything. */
 const openTab = async () => {
   vi.resetModules()
@@ -76,8 +79,8 @@ describe('a save from before settings and progress were separate', () => {
     const { settings } = await import('./settings')
     const { progress, levels, save } = await import('./games/bridge/progress')
     expect(settings.data).toEqual({ curriculum: 'england', year: 'year-1', sound: false, voice: false })
-    expect(levels.current()).toBe(3)
-    expect(levels.highest()).toBe(4)
+    expect(levels.currentId()).toBe('y1-doubles')
+    expect(highestId(levels)).toBe('y1-mixed')
     expect(progress).toMatchObject({ wins: 12, colour: 2, skin: 3, helmet: 3, sword: 4 })
 
     save({ wins: 13 })
@@ -211,8 +214,9 @@ describe('a save from when levels were kept by position', () => {
     const { levels, beaten, progress } = await import('./games/slash/progress')
     const { PRIZES, owned } = await import('./games/slash/prizes')
     expect(levels.currentId()).toBe('slash-8')
-    expect(levels.highest()).toBe(8)
-    expect(beaten()).toEqual(PRIZES.slice(0, 8).map(({ level }) => level))
+    expect(highestId(levels)).toBe('slash-threes-13')
+    const first = PRIZES.findIndex(({ level }) => level === 'slash-5')
+    expect(beaten()).toEqual(PRIZES.slice(first, first + 8).map(({ level }) => level))
     expect(owned('helmet', beaten())).toEqual([0, 1, 5, 3, 4])
     expect(progress).toMatchObject({ wins: 20, colour: 1, skin: 2, helmet: 4, sword: 4 })
   })

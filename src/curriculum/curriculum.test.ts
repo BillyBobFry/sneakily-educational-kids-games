@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { PRIZES as bonesPrizes } from '../games/bones/prizes'
 import { PRIZES as slashPrizes } from '../games/slash/prizes'
+import { games } from '../games'
 import { getLocale } from '../locale'
+import { settings } from '../settings'
 import { allSteps, curricula } from '.'
 import { bonds, takingAway } from './steps'
 import type { Subject } from './types'
@@ -35,5 +37,22 @@ describe.each(curricula.map((curriculum) => [curriculum.id, curriculum] as const
     const steps = ids(allSteps(curriculum, subject))
     expect(steps.length).toBeGreaterThan(0)
     expect(new Set(steps).size).toBe(steps.length)
+  })
+})
+
+describe('where a new player starts in England', () => {
+  // A game with nothing for a year starts at the nearest level it has.
+  it.each([
+    ['reception', 'pictures-10', 'slash-3', 'bones-1'],
+    ['year-1', 'y1-compare', 'slash-5', 'bones-1'],
+    ['year-2', 'y2-tens', 'slash-threes-10', 'bones-5'],
+  ])('%s', (year, bridge, slash, bones) => {
+    settings.save({ curriculum: 'england', year })
+    expect(Object.fromEntries(games.map(({ id, levels }) => [id, levels.currentId()]))).toEqual({
+      'knight-bridge': bridge,
+      'skeleton-slash': slash,
+      'stop-the-bones': bones,
+      'word-wizard': 'y1-first-letter',
+    })
   })
 })

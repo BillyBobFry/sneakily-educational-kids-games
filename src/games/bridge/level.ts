@@ -188,12 +188,13 @@ export const MAX_LUCKY_ROUTES = 0.4
 /** Rows where both lanes make the crowd smaller. */
 const LOSING: SkillId[] = ['compare-takes', 'fight-fewer']
 
-/** Mixes the step's skills, with at most one losing row so that crowds mostly grow. */
+/** Mixes the step's skills, with only so many losing rows, so that crowds mostly grow. */
 function pickSkills(step: NumberStep, r: Random): SkillId[] {
-  const losing = shuffled(
+  const falls = shuffled(
     r,
     step.skills.filter((s) => LOSING.includes(s)),
-  ).slice(0, 1)
+  )
+  const losing = Array.from({ length: falls.length && (step.shrinking ?? 1) }, (_, i) => falls[i % falls.length])
   const growing = step.skills.filter((s) => !LOSING.includes(s))
   const picked = [...losing]
   while (picked.length < step.choices) picked.push(...shuffled(r, growing))
