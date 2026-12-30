@@ -11,6 +11,9 @@ import { setSound } from './page'
 
 const SOURCE = 'https://github.com/BillyBobFry/sneakily-educational-kids-games'
 
+/** Why the settings had to be drawn again: a curriculum was chosen, or deleting everything changed it. */
+type Redrawn = 'chosen' | 'deleted'
+
 /** One game: what it teaches, its level, and a way to start it again. */
 function gameRow(t: Locale, game: GameInfo) {
   const { levels } = game
@@ -82,14 +85,14 @@ export function createGrownUps(
     onCurriculum,
     onSound,
     onGames,
-  }: { onCurriculum: (deleted: boolean) => void; onSound: () => void; onGames: () => void },
+  }: { onCurriculum: (why: Redrawn) => void; onSound: () => void; onGames: () => void },
 ) {
   const curriculum = selectField({
     id: 'curriculum',
     label: t.settings.curriculum,
     onChange: (id) => {
       settings.save({ curriculum: id })
-      onCurriculum(false)
+      onCurriculum('chosen')
     },
   })
   const year = selectField({
@@ -133,7 +136,7 @@ export function createGrownUps(
       onSound()
       onGames()
       if (settings.data.curriculum === before) fill()
-      else onCurriculum(true)
+      else onCurriculum('deleted')
     },
   })
   const link = (text: string, href: string) => newTabLink({ text, href, opensNewTab: t.shell.opensNewTab })
@@ -192,13 +195,14 @@ export function createGrownUps(
   })
   return {
     element: dialog.element,
-    /** `deleted` is for opening again in a new language, just after everything was deleted. */
-    open(deleted = false) {
+    /** `why` is for opening again with a new curriculum, to carry on from the same place. */
+    open(why?: Redrawn) {
       fill()
       for (const row of rows) row.tidy()
       deleteAll.reset()
       dialog.open()
-      if (deleted) deleteAll.sayDone()
+      if (why === 'chosen') curriculum.focus()
+      if (why === 'deleted') deleteAll.sayDone()
     },
   }
 }

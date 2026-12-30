@@ -54,6 +54,46 @@ test('the settings can always be closed from the corner', async ({ page }) => {
   await expect(dialog).toBeHidden()
 })
 
+test('the settings open at the top every time', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('#settings').click()
+  const dialog = page.locator('#grown-ups')
+  await dialog.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await page.locator('#settings').press('Enter')
+  await expect(dialog).toBeVisible()
+  expect(await dialog.evaluate((element) => element.scrollTop)).toBe(0)
+})
+
+// Changing it draws the settings again, and somebody using the arrow keys may not have finished.
+test('changing the curriculum stays on the list of them', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('#settings').click()
+  await page.locator('#curriculum').selectOption('usa')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en-US')
+  await expect(page.locator('#curriculum')).toBeFocused()
+})
+
+test('closing the settings with a double tap presses nothing behind them', async ({ page }) => {
+  await page.goto('/')
+  const sound = page.locator('#sound')
+  const label = await sound.getAttribute('aria-label')
+  await page.locator('#settings').click()
+  const box = (await page.locator('#grown-ups').getByRole('button', { name: 'Close' }).boundingBox())!
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+  await page.touchscreen.tap(x, y)
+  await page.waitForTimeout(150)
+  await page.touchscreen.tap(x, y)
+  await expect(page.locator('#grown-ups')).toBeHidden()
+  await expect(page).toHaveURL('/')
+  await expect(sound).toHaveAttribute('aria-label', label!)
+  // A tap that isn't part of a double tap still counts.
+  await page.waitForTimeout(600)
+  await sound.click()
+  await expect(sound).not.toHaveAttribute('aria-label', label!)
+})
+
 test.describe('in an American browser', () => {
   test.use({ locale: 'en-US' })
 
