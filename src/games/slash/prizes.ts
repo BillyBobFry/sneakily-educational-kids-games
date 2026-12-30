@@ -13,6 +13,8 @@ export type PrizeName =
   | 'gold'
 
 export interface Prize {
+  /** The id of the level it's for. */
+  level: string
   name: PrizeName
   kind: 'helmet' | 'sword'
   /** Which one it is in the knight's model, such as `helmet5`. This is what gets saved. */
@@ -21,22 +23,22 @@ export interface Prize {
 
 /** In the order of the levels. Beating the last level of pairs wins the king's own crown. */
 export const PRIZES: Prize[] = [
-  { name: 'fire', kind: 'sword', part: 2 },
-  { name: 'horns', kind: 'helmet', part: 1 },
-  { name: 'ice', kind: 'sword', part: 3 },
-  { name: 'dragon', kind: 'helmet', part: 5 },
-  { name: 'fish', kind: 'sword', part: 6 },
-  { name: 'samurai', kind: 'helmet', part: 3 },
-  { name: 'crown', kind: 'helmet', part: 4 },
-  { name: 'lightning', kind: 'sword', part: 4 },
-  { name: 'cone', kind: 'helmet', part: 6 },
-  { name: 'gold', kind: 'sword', part: 1 },
+  { level: 'slash-5', name: 'fire', kind: 'sword', part: 2 },
+  { level: 'slash-6', name: 'horns', kind: 'helmet', part: 1 },
+  { level: 'slash-8', name: 'ice', kind: 'sword', part: 3 },
+  { level: 'slash-10', name: 'dragon', kind: 'helmet', part: 5 },
+  { level: 'slash-11', name: 'fish', kind: 'sword', part: 6 },
+  { level: 'slash-14', name: 'samurai', kind: 'helmet', part: 3 },
+  { level: 'slash-20', name: 'crown', kind: 'helmet', part: 4 },
+  { level: 'slash-threes-10', name: 'lightning', kind: 'sword', part: 4 },
+  { level: 'slash-threes-13', name: 'cone', kind: 'helmet', part: 6 },
+  { level: 'slash-threes-16', name: 'gold', kind: 'sword', part: 1 },
 ]
 
-/** Everything of a kind the player has, starting with the plain one. `beaten` is how many levels they've beaten. */
-export const owned = (kind: Prize['kind'], beaten: number) => [
+/** Everything of a kind the player has, starting with the plain one. `beaten` has the ids of the levels they've beaten. */
+export const owned = (kind: Prize['kind'], beaten: readonly string[]) => [
   0,
-  ...PRIZES.slice(0, beaten)
+  ...PRIZES.filter(({ level }) => beaten.includes(level))
     .filter((prize) => prize.kind === kind)
     .map((prize) => prize.part),
 ]

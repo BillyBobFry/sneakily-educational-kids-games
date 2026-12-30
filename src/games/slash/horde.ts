@@ -3,6 +3,8 @@ import type { Random } from '../../random'
 /** The numbers: who marches in, and which of them add up. No graphics in here. */
 
 export interface Level {
+  /** What gets saved, so never change it. */
+  id: string
   /** The numbers to make. Each round has just one, and winning moves on to the next. */
   targets: number[]
   /** How many numbers it can take to make one: a pair, or three. Never needs more than this. */
@@ -24,18 +26,28 @@ export interface Level {
  * is Year 2's, so it only starts after that, with numbers too small for most pairs to do it.
  */
 export const LEVELS: Level[] = [
-  { targets: [5], size: 2, most: 4, health: 10, every: 3.8, speed: 0.5, crowd: 5, few: 4 },
-  { targets: [6, 7], size: 2, most: 5, health: 14, every: 3.8, speed: 0.52, crowd: 5, few: 4 },
-  { targets: [8, 9], size: 2, most: 7, health: 16, every: 3.8, speed: 0.54, crowd: 5, few: 4 },
-  { targets: [10], size: 2, most: 9, health: 18, every: 4, speed: 0.5, crowd: 6, few: 4 },
-  { targets: [11, 12, 13], size: 2, most: 9, health: 20, every: 3.8, speed: 0.54, crowd: 6, few: 4 },
-  { targets: [14, 16, 18], size: 2, most: 12, health: 22, every: 3.7, speed: 0.56, crowd: 6, few: 4 },
-  { targets: [20], size: 2, most: 15, health: 24, every: 3.6, speed: 0.58, crowd: 6, few: 4 },
-  { targets: [10, 12], size: 3, most: 5, health: 28, every: 3.4, speed: 0.54, crowd: 7, few: 5 },
-  { targets: [13, 15], size: 3, most: 7, health: 27, every: 3.2, speed: 0.58, crowd: 7, few: 5 },
-  { targets: [16, 18, 20], size: 3, most: 9, health: 30, every: 3, speed: 0.62, crowd: 7, few: 5 },
+  { id: 'slash-5', targets: [5], size: 2, most: 4, health: 10, every: 3.8, speed: 0.5, crowd: 5, few: 4 },
+  { id: 'slash-6', targets: [6, 7], size: 2, most: 5, health: 14, every: 3.8, speed: 0.52, crowd: 5, few: 4 },
+  { id: 'slash-8', targets: [8, 9], size: 2, most: 7, health: 16, every: 3.8, speed: 0.54, crowd: 5, few: 4 },
+  { id: 'slash-10', targets: [10], size: 2, most: 9, health: 18, every: 4, speed: 0.5, crowd: 6, few: 4 },
+  { id: 'slash-11', targets: [11, 12, 13], size: 2, most: 9, health: 20, every: 3.8, speed: 0.54, crowd: 6, few: 4 },
+  { id: 'slash-14', targets: [14, 16, 18], size: 2, most: 12, health: 22, every: 3.7, speed: 0.56, crowd: 6, few: 4 },
+  { id: 'slash-20', targets: [20], size: 2, most: 15, health: 24, every: 3.6, speed: 0.58, crowd: 6, few: 4 },
+  { id: 'slash-threes-10', targets: [10, 12], size: 3, most: 5, health: 28, every: 3.4, speed: 0.54, crowd: 7, few: 5 },
+  { id: 'slash-threes-13', targets: [13, 15], size: 3, most: 7, health: 27, every: 3.2, speed: 0.58, crowd: 7, few: 5 },
+  {
+    id: 'slash-threes-16',
+    targets: [16, 18, 20],
+    size: 3,
+    most: 9,
+    health: 30,
+    every: 3,
+    speed: 0.62,
+    crowd: 7,
+    few: 5,
+  },
 ]
-export const levelAt = (level: number) => LEVELS[Math.min(level, LEVELS.length - 1)]
+export const levelCalled = (id: string | undefined) => LEVELS.find((level) => level.id === id) ?? LEVELS[0]
 
 /** The number to make. It stays the same for a whole round, and after losing. */
 export const targetFor = ({ targets }: Level, wins: number) => targets[wins % targets.length]

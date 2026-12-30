@@ -11,7 +11,7 @@ import { colours, skins } from '../../world/looks'
 import { Outdoors } from '../../world/outdoors'
 import { dressBrute, dressFoe } from '../../world/skeletons'
 import { Stage } from '../../world/stage'
-import { gust, HOP, judge, levelAt, lonely, nextNumber, pace, starsFor, sum, targetFor, type Level } from './horde'
+import { gust, HOP, judge, levelCalled, lonely, nextNumber, pace, starsFor, sum, targetFor, type Level } from './horde'
 import { SLASHES, type Prize } from './prizes'
 import { levels, progress, won } from './progress'
 import { Trail, type Point } from './trail'
@@ -197,7 +197,7 @@ export class SlashGame {
   // ---- Starting and finishing ----
 
   private newRound() {
-    this.level = levelAt(levels.current())
+    this.level = levelCalled(levels.currentId())
     this.health = this.level.health
     this.target = targetFor(this.level, progress.wins)
     this.foes = []

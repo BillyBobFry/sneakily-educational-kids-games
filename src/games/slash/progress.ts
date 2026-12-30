@@ -1,4 +1,4 @@
-import { createLevels, firstLevel } from '../../levels'
+import { createBeaten, createLevels, firstLevel, noneBeaten } from '../../levels'
 import { enGB } from '../../locale/en-GB'
 import { settings } from '../../settings'
 import { saved } from '../../storage'
@@ -9,8 +9,7 @@ import { PRIZES, type Prize } from './prizes'
 const store = saved('skeleton-slash', {
   ...firstLevel,
   wins: 0,
-  /** How many levels they've had the prize for. */
-  beaten: 0,
+  ...noneBeaten,
   /** How the player's knight looks. See prizes.ts. */
   colour: 0,
   skin: 0,
@@ -21,31 +20,47 @@ const store = saved('skeleton-slash', {
 export const progress = store.data
 export const save = store.save
 
+/** The levels when they were saved by position. Only for reading those old saves, so never change it. */
+const OLD_ORDER = [
+  'slash-5',
+  'slash-6',
+  'slash-8',
+  'slash-10',
+  'slash-11',
+  'slash-14',
+  'slash-20',
+  'slash-threes-10',
+  'slash-threes-13',
+  'slash-threes-16',
+]
+
 /** These will move to the curriculum if the game stays. */
-export const levels = createLevels(store, () =>
-  ([2, 3] as const).map((size) => ({
-    label: size === 2 ? enGB.slash.pairs : enGB.slash.threes,
-    levels: LEVELS.filter((level) => level.size === size).map(({ targets }) => ({
-      id: `slash-${size === 2 ? '' : 'threes-'}${targets[0]}`,
-      label: enGB.slash.level(targets[0], targets.at(-1)!),
+export const levels = createLevels(
+  store,
+  () =>
+    ([2, 3] as const).map((size) => ({
+      label: size === 2 ? enGB.slash.pairs : enGB.slash.threes,
+      levels: LEVELS.filter((level) => level.size === size).map(({ id, targets }) => ({
+        id,
+        label: enGB.slash.level(targets[0], targets.at(-1)!),
+      })),
     })),
-  })),
+  OLD_ORDER,
 )
 
-/** Reaching a level means beating the ones before it, even from before there were prizes. */
-export const beaten = () => Math.max(progress.beaten, levels.highest())
+const beating = createBeaten(store, levels, OLD_ORDER)
+
+/** The id of every level they've had the prize for. */
+export const beaten = beating.all
 
 /** Every win opens the next level. The first win on a level also gives a prize, which goes straight on. */
 export function won(): { levelUp: boolean; prize?: Prize } {
-  const before = beaten()
-  const next = levels.current() + 1
-  const prize = next > before ? PRIZES[next - 1] : undefined
-  save({ wins: progress.wins + 1, beaten: Math.max(before, next), ...(prize && { [prize.kind]: prize.part }) })
-  if (!levels.canChoose() || next >= levels.count()) return { levelUp: false, prize }
-  save({ skill: next, reached: Math.max(levels.highest(), next) })
-  return { levelUp: true, prize }
+  const id = levels.currentId()
+  const prize = beating.add() ? PRIZES.find(({ level }) => level === id) : undefined
+  save({ wins: progress.wins + 1, ...(prize && { [prize.kind]: prize.part }) })
+  return { levelUp: levels.moveUp(), prize }
 }
 
 export function resetProgress() {
-  save({ ...firstLevel, curriculum: settings.data.curriculum, wins: 0, beaten: 0, helmet: 0, sword: 0 })
+  save({ ...firstLevel, curriculum: settings.data.curriculum, wins: 0, ...noneBeaten, helmet: 0, sword: 0 })
 }

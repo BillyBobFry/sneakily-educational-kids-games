@@ -66,7 +66,7 @@ describe('a save from before settings and progress were separate', () => {
 
     save({ wins: 13 })
     settings.save({ sound: true })
-    expect(read('bridge-bunch')).toMatchObject({ wins: 13, skill: 3.4 })
+    expect(read('bridge-bunch')).toMatchObject({ wins: 13, level: 'y1-doubles', towards: 0.4 })
     expect(read('games-settings')).toEqual({ curriculum: 'england', sound: true, voice: false })
   })
 
@@ -74,7 +74,53 @@ describe('a save from before settings and progress were separate', () => {
     kept.set('bridge-bunch', JSON.stringify(old))
     const { bridge } = await import('./games/bridge/info')
     bridge.reset()
-    expect(read('bridge-bunch')).toMatchObject({ wins: 0, skill: 0, reached: 0, helmet: 0, sword: 0 })
+    expect(read('bridge-bunch')).toMatchObject({ wins: 0, level: null, opened: [], helmet: 0, sword: 0 })
     expect(read('games-settings')).toMatchObject({ sound: false, voice: false })
+  })
+})
+
+describe('a save from when levels were kept by position', () => {
+  const old = { curriculum: 'england', fixedStep: null, colour: 1, skin: 2 }
+
+  it('keeps the level, wins and prizes in Skeleton Slash', async () => {
+    kept.set(
+      'skeleton-slash',
+      JSON.stringify({ ...old, skill: 2, reached: 8, wins: 20, beaten: 8, helmet: 4, sword: 4 }),
+    )
+    const { levels, beaten, progress } = await import('./games/slash/progress')
+    const { PRIZES, owned } = await import('./games/slash/prizes')
+    expect(levels.currentId()).toBe('slash-8')
+    expect(levels.highest()).toBe(8)
+    expect(beaten()).toEqual(PRIZES.slice(0, 8).map(({ level }) => level))
+    expect(owned('helmet', beaten())).toEqual([0, 1, 5, 3, 4])
+    expect(progress).toMatchObject({ wins: 20, colour: 1, skin: 2, helmet: 4, sword: 4 })
+  })
+
+  it('keeps the level, wins and prizes in Stop the Bones', async () => {
+    const more = { skill: 4, reached: 4, wins: 9, beaten: 5, taught: true, blasted: true, helmet: 4 }
+    kept.set('stop-the-bones', JSON.stringify({ ...old, ...more }))
+    const { levels, beaten, progress } = await import('./games/bones/progress')
+    const { owned } = await import('./games/bones/prizes')
+    expect(levels.currentId()).toBe('bones-5')
+    expect(owned(beaten())).toEqual([0, 1, 7, 6, 5, 4])
+    expect(progress).toMatchObject({ wins: 9, taught: true, blasted: true, helmet: 4 })
+  })
+
+  it('keeps the level and wins in Word Wizard', async () => {
+    kept.set('word-wizard', JSON.stringify({ ...old, skill: 0.8, reached: 0, wins: 3 }))
+    const { levels, progress } = await import('./games/wizard/progress')
+    expect(levels.currentId()).toBe('y1-first-letter')
+    expect(progress).toMatchObject({ wins: 3, towards: 0.8 })
+    expect(read('word-wizard')).toMatchObject({ level: 'y1-first-letter', opened: ['y1-first-letter'] })
+  })
+
+  it('converts again if a page from before the change saves over it', async () => {
+    kept.set('skeleton-slash', JSON.stringify({ ...old, skill: 1, reached: 1, wins: 1, beaten: 1 }))
+    const { levels, beaten, save } = await import('./games/slash/progress')
+    expect(beaten()).toEqual(['slash-5'])
+    kept.set('skeleton-slash', JSON.stringify({ ...old, skill: 2, reached: 2, wins: 2, beaten: 2 }))
+    save({ colour: 4 })
+    expect(levels.currentId()).toBe('slash-8')
+    expect(beaten()).toEqual(['slash-5', 'slash-6'])
   })
 })

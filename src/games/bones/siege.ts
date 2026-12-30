@@ -6,6 +6,8 @@ import type { Random } from '../../random'
  */
 
 export interface Level {
+  /** What gets saved, so never change it. */
+  id: string
   /** How many places there are for archers. Nobody is hit more times than this. */
   posts: 2 | 3
   /** How many archers there are to choose from. It takes four for two pairs of them to make the same number. */
@@ -21,15 +23,15 @@ export interface Level {
 
 /** Two numbers at a time all the way to 20, which is Year 1's work in England. Three come last. */
 export const LEVELS: Level[] = [
-  { posts: 2, archers: 4, from: 3, to: 10, waves: [2, 3, 2], speed: 1.8 },
-  { posts: 2, archers: 4, from: 4, to: 10, waves: [2, 3, 3], speed: 1.9 },
-  { posts: 2, archers: 4, from: 6, to: 15, waves: [3, 3, 3], speed: 1.9 },
-  { posts: 2, archers: 4, from: 8, to: 20, waves: [3, 3, 3], speed: 1.9 },
-  { posts: 3, archers: 5, from: 8, to: 20, waves: [3, 3, 3], speed: 2.1 },
+  { id: 'bones-1', posts: 2, archers: 4, from: 3, to: 10, waves: [2, 3, 2], speed: 1.8 },
+  { id: 'bones-2', posts: 2, archers: 4, from: 4, to: 10, waves: [2, 3, 3], speed: 1.9 },
+  { id: 'bones-3', posts: 2, archers: 4, from: 6, to: 15, waves: [3, 3, 3], speed: 1.9 },
+  { id: 'bones-4', posts: 2, archers: 4, from: 8, to: 20, waves: [3, 3, 3], speed: 1.9 },
+  { id: 'bones-5', posts: 3, archers: 5, from: 8, to: 20, waves: [3, 3, 3], speed: 2.1 },
 ]
 /** How many skeletons there are in each gang, for each wave. They share one number. */
 const CROWD = [1, 2, 3]
-export const levelAt = (level: number) => LEVELS[Math.min(level, LEVELS.length - 1)]
+export const levelCalled = (id: string | undefined) => LEVELS.find((level) => level.id === id) ?? LEVELS[0]
 
 /** One arrow. If it's bigger than what's left, it bounces off and does nothing. */
 export const hit = (left: number, archer: number) => (archer > left ? left : left - archer)

@@ -15,9 +15,15 @@ const store = saved('word-wizard', {
 export const progress = store.data
 export const save = store.save
 
-export const levels = createLevels(store, (curriculum) => levelGroups(curriculum, 'words'))
+/** The levels when they were saved by position. Only for reading those old saves, so never change it. */
+const OLD_ORDER = ['y1-first-letter']
 
-export const currentStep = () => allSteps(getCurriculum(settings.data.curriculum), 'words')[levels.current()]
+export const levels = createLevels(store, (curriculum) => levelGroups(curriculum, 'words'), OLD_ORDER)
+
+export const currentStep = () => {
+  const steps = allSteps(getCurriculum(settings.data.curriculum), 'words')
+  return steps.find(({ id }) => id === levels.currentId()) ?? steps[0]
+}
 
 export function resetProgress() {
   save({ ...firstLevel, curriculum: settings.data.curriculum, wins: 0 })

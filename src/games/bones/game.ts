@@ -18,7 +18,7 @@ import { owned, type Prize } from './prizes'
 import { beaten, levels, progress, save, won } from './progress'
 import {
   firstPlan,
-  levelAt,
+  levelCalled,
   beats,
   booms,
   lineUps,
@@ -193,7 +193,7 @@ export class BonesGame {
   private readonly random = seeded(Math.floor(Math.random() * 1e9))
 
   private plan: Round | null = null
-  private planned = -1
+  private planned?: string
   private built = ''
   private time = 0
   private freeze = 0
@@ -306,13 +306,13 @@ export class BonesGame {
   // ---- Starting and finishing ----
 
   private newSiege() {
-    const level = levels.current()
+    const level = levels.currentId()
     // The same skeletons again after losing.
     if (!this.plan || this.planned !== level) {
-      this.plan = this.teaching ? firstPlan(levelAt(level), this.random) : makePlan(levelAt(level), this.random)
+      this.plan = this.teaching ? firstPlan(levelCalled(level), this.random) : makePlan(levelCalled(level), this.random)
       this.planned = level
     }
-    const siege = new Siege(levelAt(level), this.plan, 1 + Math.min(3, this.losses) * 0.12)
+    const siege = new Siege(levelCalled(level), this.plan, 1 + Math.min(3, this.losses) * 0.12)
     return siege
   }
 
