@@ -107,6 +107,7 @@ describe('getYear', () => {
     expect(getYear('scotland', 'year-1').id).toBe('primary-2')
     expect(getYear('usa', 'primary-2').id).toBe('kindergarten')
     expect(getYear('wales', 'grade-2').id).toBe('year-3')
+    expect(getYear('northern-ireland', 'grade-2').id).toBe('primary-4')
     expect(getYear('england', 'grade-1').id).toBe('year-2')
   })
 
