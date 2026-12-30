@@ -95,7 +95,7 @@ export type Subject = keyof Steps
 
 /**
  * A year at school, with the steps for each subject from easiest to hardest. A subject
- * can have none. Any game can use them. Progress is saved by the ids of the steps, so never change one.
+ * can have none. Any game can use them. The steps themselves are in steps.ts, for every country to share.
  */
 export interface Stage extends Steps {
   id: string

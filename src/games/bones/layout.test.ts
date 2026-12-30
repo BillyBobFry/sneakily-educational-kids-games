@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { allSteps, curricula } from '../../curriculum'
+import { takingAway } from '../../curriculum/steps'
 import { makeLayout, type Place } from './layout'
 import { TRACK } from './siege'
 
 const far = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.z - b.z)
 
-const LEVELS = curricula.flatMap((curriculum) => allSteps(curriculum, 'takingAway'))
+const LEVELS = Object.values(takingAway)
 
 describe.each(LEVELS.flatMap((level) => [true, false].map((upright) => ({ ...level, upright }))))(
   '$posts places, $archers archers, upright: $upright',

@@ -31,7 +31,7 @@ The site is hosted on [Vercel](https://vercel.com), set up by [`vercel.json`](ve
 
 | Path | What's there |
 | --- | --- |
-| `src/curriculum/` | What is taught, in what order. Add a curriculum here and it appears in the settings. |
+| `src/curriculum/` | What is taught, in what order. Every level is in `steps.ts`, and each country picks from them. Add a curriculum here and it appears in the settings. |
 | `src/locale/` | All words, written and spoken |
 | `src/ui/` | The UI Kit: every button, dialog and icon. See them all at `/ui-kit.html` |
 | `src/shell/` | The screens around every game: title, top bar, result, levels and grown-ups' settings |

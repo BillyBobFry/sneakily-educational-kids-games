@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { allSteps, getCurriculum } from '../../curriculum'
+import { allSteps, curricula, getCurriculum } from '../../curriculum'
+import { getLocale } from '../../locale'
 import { enGB } from '../../locale/en-GB'
 import { seeded } from '../../random'
 import { KING, makePath, placeOf, Round, SPELLS, stars, type Problem } from './round'
 
 const { problems, say } = enGB.wizard
 const steps = allSteps(getCurriculum('england'), 'words')
-const rounds = steps.flatMap((step) =>
-  Array.from({ length: 200 }, (_, seed) => ({ step, path: makePath(step, problems, seeded(seed + 1)) })),
+/** Every country's levels, with the words for its own language. */
+const rounds = curricula.flatMap((curriculum) =>
+  allSteps(curriculum, 'words').flatMap((step) =>
+    Array.from({ length: 200 }, (_, seed) => ({
+      step,
+      path: makePath(step, getLocale(curriculum.locale).wizard.problems, seeded(seed + 1)),
+    })),
+  ),
 )
 
 describe('the words', () => {
