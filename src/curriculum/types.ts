@@ -29,6 +29,11 @@ export interface NumberStep {
   ambushes: number
   /** The most skeletons in one fight. */
   maxFight: number
+  /**
+   * How many choices make the crowd smaller whichever side it takes. One, if it doesn't say. With only
+   * small numbers it takes two, or always picking the biggest number would win.
+   */
+  shrinking?: number
 }
 
 /** One level of a game about numbers that add up to a total. */
@@ -95,7 +100,7 @@ export type Subject = keyof Steps
 
 /**
  * A year at school, with the steps for each subject from easiest to hardest. A subject
- * can have none. Any game can use them. Progress is saved by the ids of the steps, so never change one.
+ * can have none. Any game can use them. The steps themselves are in steps.ts, for every country to share.
  */
 export interface Stage extends Steps {
   id: string

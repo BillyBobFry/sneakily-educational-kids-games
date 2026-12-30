@@ -6,8 +6,8 @@ The thinking behind the project is in the [product specification](docs/product-s
 
 ## Games
 
-- **Knight Bridge** (prototype): lead your knights through the best gates, fight off the skeletons, then storm the castle. Covers adding, taking away and doubling for Years 1 and 2.
-- **Skeleton Slash** (first version): slash through skeletons whose numbers add up to the king's number. Covers number bonds to 20, then adding three numbers.
+- **Knight Bridge** (prototype): lead your knights through the best gates, fight off the skeletons, then storm the castle. Covers adding, taking away and doubling, from Reception to Year 2.
+- **Skeleton Slash** (first version): slash through skeletons whose numbers add up to the king's number. Covers number bonds from 3 to 20, then adding three numbers.
 - **Stop the Bones** (first version): tower defence. Choose the archers whose numbers take each gang of skeletons to exactly nothing. Covers taking away and number bonds within 10, then 20.
 - **Word Wizard** (first version): change one letter of a word to change the world, and get past the skeletons to their king. Covers reading and spelling three-letter words.
 
@@ -31,7 +31,7 @@ The site is hosted on [Vercel](https://vercel.com), set up by [`vercel.json`](ve
 
 | Path | What's there |
 | --- | --- |
-| `src/curriculum/` | What is taught, in what order. Add a curriculum here and it appears in the settings. |
+| `src/curriculum/` | What is taught, in what order. Every level is in `steps.ts`, and each country picks from them. Add a curriculum here and it appears in the settings. |
 | `src/locale/` | All words, written and spoken |
 | `src/ui/` | The UI Kit: every button, dialog and icon. See them all at `/ui-kit.html` |
 | `src/shell/` | The screens around every game: title, top bar, result, levels and grown-ups' settings |

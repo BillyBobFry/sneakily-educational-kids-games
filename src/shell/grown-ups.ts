@@ -1,5 +1,5 @@
 import { curricula, getCurriculum, getYear } from '../curriculum'
-import type { GameInfo } from '../games/info'
+import { isHidden, type GameInfo } from '../games/info'
 import type { Locale } from '../locale'
 import { settings } from '../settings'
 import { deleteEverything } from '../storage'
@@ -42,17 +42,22 @@ function gameRow(t: Locale, game: GameInfo) {
     level.fill(
       [
         { value: '', text: t.settings.automatic },
-        ...levels.groups().map((group) => ({
-          group: group.label,
-          choices: group.levels.map(({ id, label }) => ({ value: id, text: t.settings.step(++number, label) })),
-        })),
+        // Not years that this game has nothing for (UX-54).
+        ...levels
+          .groups()
+          .filter((group) => group.levels.length)
+          .map((group) => ({
+            group: group.label,
+            choices: group.levels.map(({ id, label }) => ({ value: id, text: t.settings.step(++number, label) })),
+          })),
       ],
       levels.fixed() ?? '',
     )
     const now = levels.current() + 1
     const { label } = levels.groups().flatMap((group) => group.levels)[levels.current()]
     level.setNote(t.settings.levelNow(now, label))
-    row.setFact(levels.canChoose() ? t.shell.level(now) : t.settings.fixedAt(now))
+    const fact = levels.canChoose() ? t.shell.level(now) : t.settings.fixedAt(now)
+    row.setFact(isHidden(game) ? t.settings.hidden : fact)
   }
   return {
     element: row.element,
@@ -68,12 +73,12 @@ function gameRow(t: Locale, game: GameInfo) {
 /**
  * The one place that talks about the learning (UX-207). What's for every game comes first, then
  * a row for each. Every change is saved at once (UX-9). A new curriculum can change the language,
- * and the page has a sound button too, so the page is told about both.
+ * the page has a sound button too, and which games it shows can change, so the page is told about all three.
  */
 export function createGrownUps(
   t: Locale,
   games: GameInfo[],
-  { onCurriculum, onSound }: { onCurriculum: () => void; onSound: () => void },
+  { onCurriculum, onSound, onGames }: { onCurriculum: () => void; onSound: () => void; onGames: () => void },
 ) {
   const curriculum = selectField({
     id: 'curriculum',
@@ -89,6 +94,16 @@ export function createGrownUps(
     note: t.settings.yearNote,
     onChange: (id) => {
       settings.save({ year: id })
+      onGames()
+      fill()
+    },
+  })
+  const hideTooHard = checkField({
+    id: 'hide-too-hard',
+    label: t.settings.hideTooHard,
+    onChange: (on) => {
+      settings.save({ hideTooHard: on })
+      onGames()
       fill()
     },
   })
@@ -112,6 +127,7 @@ export function createGrownUps(
       const before = settings.data.curriculum
       deleteEverything()
       onSound()
+      onGames()
       if (settings.data.curriculum === before) fill()
       else onCurriculum()
     },
@@ -133,6 +149,7 @@ export function createGrownUps(
     )
     // Nothing to choose between (UX-54).
     year.element.hidden = stages.length < 2
+    hideTooHard.set(settings.data.hideTooHard)
     sound.set(settings.data.sound)
     voice.set(settings.data.voice, settings.data.sound ? '' : t.settings.voiceNeedsSound)
     for (const row of rows) row.fill()
@@ -143,7 +160,15 @@ export function createGrownUps(
     title: t.settings.title,
     content: [
       el('p', {}, t.settings.about),
-      section('all-games', t.settings.allGames, curriculum.element, year.element, sound.element, voice.element),
+      section(
+        'all-games',
+        t.settings.allGames,
+        curriculum.element,
+        year.element,
+        hideTooHard.element,
+        sound.element,
+        voice.element,
+      ),
       section('each-game', t.settings.eachGame, ...rows.map((row) => row.element)),
       el(
         'div',

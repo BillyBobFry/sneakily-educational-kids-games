@@ -331,4 +331,25 @@ describe('changing curriculum', () => {
     settings.save({ curriculum: 'elsewhere' })
     expect(levels.currentId()).toBe('y')
   })
+
+  it('keeps their place and their prizes when both countries have the level', () => {
+    settings.save({ curriculum: 'england', year: 'year-1' })
+    // The other country teaches c and d in the other order, with a level of its own between them.
+    const lists: Record<string, string[]> = { england: order, elsewhere: ['a', 'd', 'x', 'c'] }
+    const store = saved('test', { ...firstLevel, ...noneBeaten, level: 'c', towards: 0.5, opened: ['a', 'b', 'c'] })
+    const levels = createLevels(store, (id) => [
+      { id: 'year-1', label: '', levels: lists[id].map((level) => ({ id: level, label: level })) },
+    ])
+    const beaten = createBeaten(store, levels, order)
+    beaten.add()
+    settings.save({ curriculum: 'elsewhere' })
+    expect(levels.currentId()).toBe('c')
+    expect(levels.highest()).toBe(3)
+    expect(beaten.add()).toBe(false)
+
+    levels.choose(1)
+    settings.save({ curriculum: 'england' })
+    expect(levels.currentId()).toBe('d')
+    expect(beaten.all()).toEqual(['c'])
+  })
 })

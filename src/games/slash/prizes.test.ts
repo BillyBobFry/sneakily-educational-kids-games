@@ -5,6 +5,8 @@ import { owned, PRIZES } from './prizes'
 import { beaten, levels, progress, resetProgress, save, won } from './progress'
 
 const LEVELS = allSteps(getCurriculum('england'), 'bonds')
+const prizeFor = (id: string) => PRIZES.find(({ level }) => level === id)
+const choose = (id: string) => levels.choose(LEVELS.findIndex((level) => level.id === id))
 
 describe('PRIZES', () => {
   it('has one for every level, all different', () => {
@@ -20,11 +22,15 @@ describe('PRIZES', () => {
 })
 
 describe('winning', () => {
-  beforeEach(resetProgress)
+  beforeEach(() => {
+    resetProgress()
+    settings.save({ year: 'year-1' })
+  })
 
   it('gives a new thing for each level, and puts it on', () => {
-    const won10 = LEVELS.map(() => won().prize)
-    expect(won10).toEqual(PRIZES)
+    settings.save({ year: 'reception' })
+    const all = LEVELS.map(() => won().prize)
+    expect(all).toEqual(PRIZES)
     expect(progress.sword).toBe(PRIZES.findLast(({ kind }) => kind === 'sword')?.part)
     expect(progress.helmet).toBe(PRIZES.findLast(({ kind }) => kind === 'helmet')?.part)
   })
@@ -32,7 +38,7 @@ describe('winning', () => {
   it('gives nothing for beating the same level again, and leaves what they have on alone', () => {
     won()
     save({ sword: 0 })
-    levels.choose(0)
+    choose('slash-5')
     expect(won()).toEqual({ levelUp: true, prize: undefined })
     expect(progress.sword).toBe(0)
   })
@@ -40,25 +46,26 @@ describe('winning', () => {
   it('counts levels beaten before there were any prizes', () => {
     save({ reached: 4, skill: 4 })
     expect(beaten()).toEqual(['slash-5', 'slash-6', 'slash-8', 'slash-10'])
-    expect(won().prize).toEqual(PRIZES[4])
+    expect(won().prize).toEqual(prizeFor('slash-11'))
   })
 
   it('gives only its own prize for beating a level a grown-up has fixed', () => {
     levels.fix('slash-8')
-    expect(won()).toEqual({ levelUp: false, prize: PRIZES[2] })
+    expect(won()).toEqual({ levelUp: false, prize: prizeFor('slash-8') })
     expect(beaten()).toEqual(['slash-8'])
     levels.fix(null)
-    expect(won().prize).toEqual(PRIZES[0])
+    expect(won().prize).toEqual(prizeFor('slash-5'))
   })
 
   it('gives a Year 2 child only the prizes they win, and the ones they skipped if they go back', () => {
     settings.save({ year: 'year-2' })
     expect(levels.currentId()).toBe('slash-threes-10')
     expect(beaten()).toEqual([])
-    expect(won()).toEqual({ levelUp: true, prize: PRIZES[7] })
+    expect(won()).toEqual({ levelUp: true, prize: prizeFor('slash-threes-10') })
     expect(owned('helmet', beaten())).toEqual([0])
-    levels.choose(0)
-    expect(won().prize).toEqual(PRIZES[0])
-    settings.save({ year: 'year-1' })
+    choose('slash-5')
+    expect(won().prize).toEqual(prizeFor('slash-5'))
+    choose('slash-3')
+    expect(won().prize).toEqual(prizeFor('slash-3'))
   })
 })

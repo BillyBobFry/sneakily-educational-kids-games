@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { allSteps, curricula } from '../../curriculum'
+import { bonds } from '../../curriculum/steps'
 import { seeded } from '../../random'
 import { gust, judge, lonely, nextNumber, pace, solvable, starsFor, targetFor } from './horde'
 
-const LEVELS = curricula.flatMap((curriculum) => allSteps(curriculum, 'bonds'))
+/** Every level once, however many countries use it. */
+const LEVELS = Object.values(bonds)
 
 describe('nextNumber', () => {
   const random = seeded(2)

@@ -12,6 +12,8 @@ const prizes: Record<PrizeName, string> = {
   lightning: 'Zap sword!',
   cone: 'Cone hat!',
   gold: 'Gold sword!',
+  candy: 'Candy sword!',
+  egg: 'Egg hat!',
 }
 
 export const slash = {

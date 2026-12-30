@@ -20,7 +20,7 @@ Rules below 200 share their numbers with our other projects, so an improvement c
 
 This holds at every age and level. Children of the same age read very differently, and a good reader loses nothing by hearing the words too. Grown-ups can turn spoken help off.
 
-**UX-207 Two audiences, two places.** Children's screens never mention maths, English, the curriculum or difficulty. That all lives behind the settings button on the front page, for grown-ups. So does every link that leaves the site.
+**UX-207 Two audiences, two places.** Children's screens never mention maths, English, the curriculum or difficulty. That all lives behind the settings button on the front page, for grown-ups. A game that is hidden for being too hard leaves no gap or padlock, and only the settings say so. So does every link that leaves the site.
 
 **UX-208 Show, don't explain.** Teach a game by letting the player do the first thing, with a moving hint if they wait. No tutorial screens and no paragraphs. Play begins within two taps of opening a game.
 
@@ -34,7 +34,7 @@ This holds at every age and level. Children of the same age read very differentl
 
 **UX-203 No nagging.** No streaks, daily rewards, limited-time offers, notifications, chance-based prizes or "are you sure you want to stop?". Rewards come from playing, and a child can stop at any time without losing out.
 
-**UX-210 What's earned stays earned.** Levels, stars and gear are never taken away for losing or for being away. Players can go back to anything they have reached. A school year says where a new player starts, and can move somebody forward, but never back. Prizes for the levels it skips are still there to be won.
+**UX-210 What's earned stays earned.** Levels, stars and gear are never taken away for losing or for being away. Players can go back to anything they have reached. A school year says where a new player starts, and can move somebody forward, but never back. Prizes for the levels it skips are still there to be won. A game that is hidden for being too hard keeps everything, and is just as it was when it comes back.
 
 ## Structure
 
@@ -74,7 +74,7 @@ This holds at every age and level. Children of the same age read very differentl
 
 **UX-9 Everything saves itself.** There is no Save button anywhere. A change takes effect and is kept as soon as it is made.
 
-**UX-18 Remember choices.** Sound, colours, gear and level are as the player left them. Sound, spoken help, curriculum and school year are for the whole site. Everything else belongs to one game, and starting one game again never touches another. Changing a setting never loses progress: only the two buttons that delete things can do that.
+**UX-18 Remember choices.** Sound, colours, gear and level are as the player left them. Sound, spoken help, curriculum, school year and hiding games that are too hard are for the whole site. Everything else belongs to one game, and starting one game again never touches another. Changing a setting never loses progress: only the two buttons that delete things can do that.
 
 ## Sound
 

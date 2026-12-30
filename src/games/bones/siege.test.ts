@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { allSteps, curricula } from '../../curriculum'
+import { takingAway } from '../../curriculum/steps'
 import { seeded } from '../../random'
 import { players, playRound, winRate } from './players'
 import {
@@ -18,7 +19,8 @@ import {
   type Round,
 } from './siege'
 
-const LEVELS = curricula.flatMap((curriculum) => allSteps(curriculum, 'takingAway'))
+/** Every level once, however many countries use it. */
+const LEVELS = Object.values(takingAway)
 const plans = LEVELS.flatMap((level, i) => {
   const random = seeded(i + 1)
   return Array.from({ length: 150 }, () => ({ level, plan: makePlan(level, random) }))
@@ -110,8 +112,9 @@ describe('makePlan', () => {
     expect(first.plan.waves[0]).toEqual([4, 6])
   })
 
-  it('only needs two numbers at a time until the last level', () => {
-    expect(LEVELS.slice(0, -1).every(({ posts }) => posts === 2)).toBe(true)
+  it.each(curricula)('never goes back to two numbers after needing three, in $label', (curriculum) => {
+    const posts = allSteps(curriculum, 'takingAway').map((level) => level.posts)
+    expect(posts).toEqual(posts.toSorted((a, b) => a - b))
   })
 })
 
@@ -331,7 +334,7 @@ describe('Siege', () => {
 
 describe('pretend players', () => {
   it.each(LEVELS.map((level, i) => ({ level, number: i + 1 })))(
-    'level $number is won by thinking',
+    '$level.id is won by thinking',
     ({ level, number }) => {
       const rate = (name: keyof typeof players) => winRate(level, players[name], seeded(number * 7))
       expect(rate('understands')).toBeGreaterThan(0.95)
@@ -348,7 +351,8 @@ describe('pretend players', () => {
       // Trying everybody until the skeletons run.
       expect(rate('guesser')).toBeLessThan(0.2)
       // Getting every wave started, and leaving the rest to luck. A boom can be enough on the short levels.
-      expect(rate('lazy')).toBeLessThan(number < 3 ? 0.5 : 0.1)
+      const gangs = level.waves.reduce((total, n) => total + n, 0)
+      expect(rate('lazy')).toBeLessThan(gangs < 9 ? 0.5 : 0.1)
       // Waiting to see what's left, then finding the same number. It takes quick hands, and it's still taking away.
       expect(rate('matcher')).toBeLessThan(0.8)
     },
