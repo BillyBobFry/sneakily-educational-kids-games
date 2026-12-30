@@ -69,7 +69,8 @@ export const numbers = named<NumberStep>()({
     maxFight: 3,
     shrinking: 2,
   },
-  // With 'compare-adds' as well, the two small gates would nearly always be right, and nobody would need to add.
+  // Two small gates are right about 7 times in 10. With 'compare-adds' and a fifth choice it was nearly 9 in 10,
+  // so nobody would have needed to add.
   'steps-10': {
     label: 'Adding in two steps, up to 10',
     skills: ['add-in-steps', 'fight-to-rescue', 'fight-fewer'],

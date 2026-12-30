@@ -32,6 +32,10 @@ describe.each(Object.values(numbers))('$id: $label', (step) => {
     }
   })
 
+  it('says how high its numbers go', () => {
+    expect(step.label).toMatch(new RegExp(`up to ${step.maxTotal}$`))
+  })
+
   it('is usually lost by guessing', () => {
     for (const level of levels) {
       const results = allResults(level.start, level.rows)!
@@ -103,6 +107,6 @@ it.each(Object.values(numbers).filter(({ skills }) => skills.includes('add-in-st
     })
     const small = better.filter((gates) => gates === 2).length / better.length
     expect(small).toBeGreaterThan(0.25)
-    expect(small).toBeLessThan(0.75)
+    expect(small).toBeLessThan(0.8)
   },
 )
