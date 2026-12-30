@@ -16,7 +16,7 @@ The screens around a game are in `src/shell/`, which is built from the kit. [Bui
 | `hearEveryTap` | Not a control, but added to a button that’s pressed in the middle of dragging things. Chrome loses a tap that comes straight after a drag, and this catches it. |
 | `roundButton` | Everything else a child can press |
 | `pillButton` | A short fact that can sometimes be pressed, such as the level |
-| `tileButton` | One of a grid of choices, open or locked |
+| `tileButton` | One of a grid of choices, open or locked. In a dialog, if they don't all fit, only the grid scrolls, so the button to close it stays in view |
 | `letterButton` | One letter to choose. All look alike until one is chosen or spent (UX-209). |
 | `textButton` | Buttons in dialogs: `main` finishes, `quiet` is anything else |
 | `sureButton` | Deleting something. It asks twice on the button itself, then says what happened (UX-15). If deleting draws the page again, call `sayDone` on the new button. |

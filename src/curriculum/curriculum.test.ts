@@ -69,7 +69,7 @@ describe('where a new player starts', () => {
   // A game with nothing for a year starts at the nearest level it has.
   it.each([
     ['england', 'reception', 'pictures-10', 'slash-3', 'bones-1'],
-    ['england', 'year-1', 'y1-compare', 'slash-5', 'bones-1'],
+    ['england', 'year-1', 'take-away-10', 'slash-5', 'bones-1'],
     ['england', 'year-2', 'y2-tens', 'slash-threes-10', 'bones-5'],
     ['scotland', 'primary-1', 'pictures-10', 'slash-3', 'bones-1'],
     ['scotland', 'primary-2', 'y1-compare', 'slash-11', 'bones-3'],

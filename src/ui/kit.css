@@ -168,12 +168,12 @@ svg {
 
 .ui-tiles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px 10px;
   margin: 12px 0 22px;
 }
 .ui-tile {
-  height: 84px;
+  height: 72px;
   padding: 4px 0 0;
   border: var(--edge);
   border-radius: 22px;
@@ -731,6 +731,22 @@ svg {
 .ui-dialog:has(.ui-tiles) h2 {
   text-align: center;
 }
+/* However many levels there are, the button to close it stays in view. Only the levels scroll. */
+.ui-dialog:has(.ui-tiles) .ui-dialog-body {
+  max-height: calc(100dvh - 28px);
+}
+.ui-dialog .ui-tiles {
+  flex: 0 1 auto;
+  min-height: 0;
+  /* Room for shadows and focus rings, which scrolling would cut off. */
+  margin: 4px -8px 14px;
+  padding: 8px 8px 12px;
+  scroll-padding: 8px 0 12px;
+  overflow-y: auto;
+}
+.ui-dialog:has(.ui-tiles) :is(h2, .ui-round) {
+  flex: none;
+}
 /* Lines that are only there when they have something to say. */
 :is(.ui-note, .ui-status):empty {
   display: none;
@@ -840,6 +856,16 @@ p.ui-status {
   accent-color: var(--link);
 }
 
+/* Narrower edges, so that four across are still big enough to press. */
+@media (max-width: 350px) {
+  .ui-dialog:has(.ui-tiles) .ui-dialog-body {
+    padding: 20px 12px;
+  }
+  .ui-tile {
+    font-size: 36px;
+  }
+}
+
 @media (max-width: 374px) {
   .ui-thought {
     width: 88px;
@@ -879,10 +905,8 @@ p.ui-status {
     height: 78px;
   }
   .ui-tiles {
-    grid-template-columns: repeat(6, 1fr);
-  }
-  .ui-tile {
-    height: 72px;
+    /* Two rows for up to 14 levels, which fit without scrolling on most phones held sideways. */
+    grid-template-columns: repeat(7, 1fr);
   }
   .ui-card {
     flex-basis: 300px;

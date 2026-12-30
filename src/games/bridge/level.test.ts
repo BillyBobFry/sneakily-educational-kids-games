@@ -32,6 +32,10 @@ describe.each(Object.values(numbers))('$id: $label', (step) => {
     }
   })
 
+  it('says how high its numbers go', () => {
+    expect(step.label).toMatch(new RegExp(`up to ${step.maxTotal}$`))
+  })
+
   it('is usually lost by guessing', () => {
     for (const level of levels) {
       const results = allResults(level.start, level.rows)!
@@ -73,7 +77,36 @@ describe.each(Object.values(numbers))('$id: $label', (step) => {
     expect([...used].toSorted()).toEqual([...step.skills].toSorted())
   })
 
+  // With small numbers, the other rules can leave a skill with only one pair of gates.
+  it('has several different choices for every skill', () => {
+    const pairs = levels
+      .flatMap((level) => level.rows)
+      .map(({ skill, lanes }) => ({ skill, pair: JSON.stringify(lanes.map((l) => JSON.stringify(l)).toSorted()) }))
+    const thin = step.skills.filter(
+      (skill) => new Set(pairs.filter((row) => row.skill === skill).map(({ pair }) => pair)).size < 3,
+    )
+    expect(thin).toEqual([])
+  })
+
   it('offers plenty of variety', () => {
     expect(new Set(levels.map((l) => JSON.stringify(l))).size).toBeGreaterThan(100)
   })
 })
+
+// With small numbers, the other rules can make the two small gates nearly always right, so nobody would need to add.
+it.each(Object.values(numbers).filter(({ skills }) => skills.includes('add-in-steps')))(
+  '$id does not always favour two small gates over one big one',
+  (step) => {
+    const better = Array.from({ length: 200 }, (_, seed) => makeLevel(step, seeded(seed))).flatMap((level) => {
+      let count = level.start
+      return level.rows.flatMap((row) => {
+        const side = betterSide(count, row) ?? 0
+        count = applyRow(count, row, side)
+        return row.skill === 'add-in-steps' ? [row.lanes[side].length] : []
+      })
+    })
+    const small = better.filter((gates) => gates === 2).length / better.length
+    expect(small).toBeGreaterThan(0.25)
+    expect(small).toBeLessThan(0.8)
+  },
+)
