@@ -77,14 +77,21 @@ export function createLevels(
     const { fixedStep } = now()
     return find(fixedStep) >= 0 ? fixedStep : null
   }
-  /** The first level for their school year. If this game has nothing for it, the last level from before it. */
-  const start = () => {
+  /** The position of their school year. */
+  const yearAt = () => {
     const { curriculum, year } = settings.data
-    const years = all()
-    const at = years.findIndex(({ id }) => id === getYear(curriculum, year).id)
-    const easier = years.slice(0, Math.max(0, at)).flatMap((group) => group.levels).length
-    return Math.max(0, Math.min(easier, list().length - 1))
+    return Math.max(
+      0,
+      all().findIndex(({ id }) => id === getYear(curriculum, year).id),
+    )
   }
+  /** How many levels there are before the school year in this position. */
+  const levelsBefore = (at: number) =>
+    all()
+      .slice(0, at)
+      .flatMap((group) => group.levels).length
+  /** The first level for their school year. If this game has nothing for it, the last level from before it. */
+  const start = () => Math.max(0, Math.min(levelsBefore(yearAt()), list().length - 1))
   /** The highest level opened by playing or choosing. */
   const played = () => Math.max(0, ...now().opened.map(find))
   /**
@@ -127,6 +134,8 @@ export function createLevels(
     groups: all,
     count: () => list().length,
     start,
+    /** Whether every level is for an older school year than theirs. */
+    tooHard: () => levelsBefore(yearAt() + 1) === 0,
     current,
     /** The id of the current level. Use this, not its position, to look up what the level is like. */
     currentId: () => list()[current()]?.id,

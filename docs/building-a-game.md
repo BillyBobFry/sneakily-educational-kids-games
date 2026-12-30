@@ -38,7 +38,7 @@ To let a player steer someone by holding, tapping or using the arrow keys, use `
 ## Adding a game
 
 1. **Words:** add `src/locale/en-GB/<name>.ts`, and list it in the `index.ts` beside it.
-2. **Levels:** use the levels for the game's subject. They're all in `src/curriculum/steps.ts`, and each curriculum picks from them for each school year. Every year needs a list for every subject, but it can be empty. Add a subject if the game teaches something new. A child starts at the first level for their school year, so show how to play on `levels.start()`, not on level 1.
+2. **Levels:** use the levels for the game's subject. They're all in `src/curriculum/steps.ts`, and each curriculum picks from them for each school year. Every year needs a list for every subject, but it can be empty. Add a subject if the game teaches something new. A child starts at the first level for their school year, so show how to play on `levels.start()`, not on level 1. If all its levels are for older children, the front page hides it unless a grown-up says otherwise.
 3. **Progress:** in `src/games/<name>/progress.ts`, use `saved` and `createLevels`. Give it a storage key of its own, and never change that key. Levels are saved by their `id`, so never change an `id` or use it for a different level. Adding, moving and removing levels is safe. To start the game again, use the store's `clear`, not `save`, so that a tab left open can't bring the old progress back. If each level has a prize, use `createBeaten` too.
 4. **Description:** in `info.ts`, give its address, picture, name, levels and how to reset it. The front page loads this, so it must not import the game itself.
 5. **List it** in `src/games/index.ts`. It then appears on the front page and in the grown-ups' settings.

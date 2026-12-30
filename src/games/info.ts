@@ -1,6 +1,7 @@
 import type { Curriculum } from '../curriculum'
 import type { Levels } from '../levels'
 import type { Locale } from '../locale'
+import { settings } from '../settings'
 
 /**
  * What the rest of the site needs to know about a game. The front page loads
@@ -18,3 +19,6 @@ export interface GameInfo {
   /** Deletes this game's levels, wins and prizes, but keeps the player's colour and face. */
   reset: () => void
 }
+
+/** Whether it's left off the front page, because a grown-up wants only games that aren't too hard. Its progress is kept. */
+export const isHidden = ({ levels }: GameInfo) => settings.data.hideTooHard && levels.tooHard()

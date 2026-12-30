@@ -39,6 +39,8 @@ export const site = {
     curriculum: 'Curriculum',
     year: 'School year',
     yearNote: 'Sets the level each game starts at. Easier levels stay open, and nobody ever moves back.',
+    hideTooHard: 'Hide games that are too hard for their school year',
+    hidden: 'Hidden',
     sound: 'Sound',
     allGames: 'All games',
     eachGame: 'Each game',

@@ -78,6 +78,7 @@ Every game sits inside the same shell, so buttons, results, levels and settings 
 - Base difficulty on skills, such as "number bonds to 10", rather than age.
 - Adjust quietly according to how the child is doing, with an override for parents.
 - Start each game at the first level for the child's school year, which grown-ups can set. Easier levels stay open. It never hides levels, or moves a child back.
+- Hide a game from the front page if all its levels are for older children than the school year chosen. Grown-ups can turn this off. A game is never hidden for being too easy.
 - Design levels so that guessing alone doesn't win. For example, reward several good choices in a row.
 
 ### Curriculum (Agreed)

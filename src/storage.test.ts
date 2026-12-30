@@ -78,7 +78,13 @@ describe('a save from before settings and progress were separate', () => {
     kept.set('bridge-bunch', JSON.stringify(old))
     const { settings } = await import('./settings')
     const { progress, levels, save } = await import('./games/bridge/progress')
-    expect(settings.data).toEqual({ curriculum: 'england', year: 'year-1', sound: false, voice: false })
+    expect(settings.data).toEqual({
+      curriculum: 'england',
+      year: 'year-1',
+      hideTooHard: true,
+      sound: false,
+      voice: false,
+    })
     expect(levels.currentId()).toBe('y1-doubles')
     expect(highestId(levels)).toBe('y1-mixed')
     expect(progress).toMatchObject({ wins: 12, colour: 2, skin: 3, helmet: 3, sword: 4 })
@@ -86,7 +92,13 @@ describe('a save from before settings and progress were separate', () => {
     save({ wins: 13 })
     settings.save({ sound: true })
     expect(read('bridge-bunch')).toMatchObject({ wins: 13, level: 'y1-doubles', towards: 0.4 })
-    expect(read('games-settings')).toEqual({ curriculum: 'england', year: 'year-1', sound: true, voice: false })
+    expect(read('games-settings')).toEqual({
+      curriculum: 'england',
+      year: 'year-1',
+      hideTooHard: true,
+      sound: true,
+      voice: false,
+    })
   })
 
   it('starts one game again without touching the settings', async () => {
