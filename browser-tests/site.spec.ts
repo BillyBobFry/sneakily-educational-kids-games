@@ -25,9 +25,12 @@ const test = base.extend<{ watch: void }>({
 const notGames = new Set(['index.html', 'ui-kit.html'])
 const games = readdirSync('.').filter((file) => file.endsWith('.html') && !notGames.has(file))
 
-test('the front page opens a game', async ({ page }) => {
+test('the front page leads to games', async ({ page }) => {
   await page.goto('/')
-  await page.locator('.home-games a').first().click()
+  const cards = page.locator('.home-games a')
+  await expect(cards.first()).toBeVisible()
+  for (const card of await cards.all()) expect(games).toContain(`${await card.getAttribute('href')}.html`)
+  await cards.first().click()
   await expect(page.locator('#app')).toHaveAttribute('data-screen', 'title')
 })
 
