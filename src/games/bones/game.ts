@@ -3,7 +3,7 @@ import { sfx, speak } from '../../audio'
 import { seeded } from '../../random'
 import { words } from '../../settings'
 import { emptyLineUp, type Art, type Wanted } from '../../world/art'
-import { Effects } from '../../world/effects'
+import { Effects, FLAMES } from '../../world/effects'
 import type { Figure } from '../../world/figure'
 import { buildIsland, type Track } from '../../world/island'
 import { Label } from '../../world/label'
@@ -14,25 +14,16 @@ import { dressBrute, dressFoe } from '../../world/skeletons'
 import { Stage } from '../../world/stage'
 import { frame, type Spot } from './camera'
 import { makeLayout, type Layout, type Place } from './layout'
-import { owned, type Prize } from './prizes'
+import { BOWS, owned, ownedBows, type BowName, type PrizeName } from './prizes'
 import { beaten, currentStep, levels, progress, save, won } from './progress'
-import {
-  firstPlan,
-  beats,
-  booms,
-  lineUps,
-  makePlan,
-  Siege,
-  starsFor,
-  type Happening,
-  type Round,
-  type Walker,
-} from './siege'
+import { firstPlan, makePlan, SETTLE, Siege, starsFor, toShow, type Happening, type Round, type Walker } from './siege'
 
 export const wanted: Wanted = { characters: ['knight', 'foe', 'brute'], scenery: ['forest', 'tools', 'bridge'] }
 
 export type Phase = 'title' | 'play' | 'won' | 'lost' | 'over'
-export type Ending = { won: true; stars: number; levelUp: boolean; prize?: Prize } | { won: false; left: number }
+export type Ending =
+  | { won: true; stars: number; levelUp: boolean; prizes: (PrizeName | BowName)[] }
+  | { won: false; left: number }
 /** What to show near the top: what an arrow did, how many were left, or that it was too big. */
 export type News =
   | { kind: 'sum'; from: number; off: number; left: number }
@@ -47,10 +38,10 @@ export type News =
 /** Whether the big button can call the next gang. It's away while there's something to pick. */
 export type Big = 'go' | 'off' | 'away'
 
-/** What a big arrow points at. No spot means the big button. */
+/** What a big arrow points at. */
 export interface Guide {
-  step: 'pick' | 'put' | 'go' | 'power' | 'move'
-  at: Spot | null
+  step: 'pick' | 'put' | 'power' | 'move'
+  at: Spot
   archer?: number
 }
 
@@ -201,6 +192,8 @@ export class BonesGame {
   private losses = 0
   private dressed = 0
   private admiring = false
+  /** Seconds left of holding their bows up, to show off a different one. */
+  private flaunting = 0
   /** Nobody new turns up until the last wave has finished falling over. */
   private pause = 0
   private big: Big = 'off'
@@ -213,6 +206,8 @@ export class BonesGame {
   private reading = 0
   private important = false
   private idle = 0
+  /** Seconds since somebody was put somewhere, or since the next gang turned up if that was later. */
+  private landed = 0
   /** Seconds that the next gang has stood still, waiting for somebody to move. */
   private stood = 0
   /** How much bigger to draw numbers on a small screen. */
@@ -321,22 +316,14 @@ export class BonesGame {
     return siege
   }
 
-  /** Until they've won for the first time, whichever level that's on. Arrows show how to beat the first wave. */
+  /** Until they've won for the first time, whichever level that's on. */
   get teaching() {
     return !progress.taught && levels.current() <= levels.start()
   }
 
-  /** Whether arrows should show exactly what to do: all of the first wave, and the first chance of a boom. */
-  private get showing() {
-    const { wave, number } = this.siege
-    if (this.teaching && wave === 0) return true
-    return !progress.blasted && number !== null && this.ways(number, true).length > 0
-  }
-
-  /** The line-ups that beat a number, or only those that make a boom. */
-  private ways(n: number, boom = false) {
-    const { archers, posts, gold } = this.siege
-    return lineUps(archers, posts.length).filter((way) => (boom ? booms(way, n, gold) : beats(way, n)))
+  /** The line-ups for arrows to show, if they should show exactly what to do. */
+  private get shown() {
+    return toShow(this.siege, { teaching: this.teaching, blasted: progress.blasted })
   }
 
   private newRound() {
@@ -347,7 +334,7 @@ export class BonesGame {
     this.aim = null
     this.admiring = this.choosing = false
     this.said = ''
-    this.pause = this.idle = this.stood = this.freeze = 0
+    this.pause = this.idle = this.landed = this.stood = this.freeze = 0
     this.tell(null)
     this.labels.clear()
     this.archers = this.siege.archers.map((n) => {
@@ -393,8 +380,9 @@ export class BonesGame {
     const { colour, skin } = progress
     const hats = owned(beaten())
     const helmet = hats.includes(progress.helmet) ? progress.helmet : 0
+    const { bow } = this
     const everybody = [
-      ...this.archers.map(({ figure, gold }) => ({ figure, gear: ['bow', gold ? 'cape' : 'quiver'] })),
+      ...this.archers.map(({ figure, gold }) => ({ figure, gear: [`bow${bow}`, gold ? 'cape' : 'quiver'] })),
       ...this.guards.map(({ figure }) => ({ figure, gear: ['sword0', 'shield0'] })),
     ]
     for (const { figure, gold } of this.archers) figure.gold = gold
@@ -403,6 +391,16 @@ export class BonesGame {
       figure.team.set(colours[colour % colours.length])
       figure.skin.set(skins[(skin + i) % skins.length])
     })
+  }
+
+  /** Everybody holds their bow up for a moment, because it's hard to see down by their side. */
+  flaunt() {
+    this.flaunting = 1.6
+  }
+
+  /** Which bow the player has chosen, if it's theirs. */
+  private get bow() {
+    return ownedBows(progress.wins).includes(progress.bow) ? progress.bow : 0
   }
 
   private go(phase: Phase) {
@@ -558,7 +556,7 @@ export class BonesGame {
   private put(archer: Archer, post: number) {
     this.siege.put(archer.n, post)
     this.held = this.pressed = this.aim = null
-    this.idle = 0
+    this.idle = this.landed = 0
     // Whoever was there has to move too.
     for (const each of this.archers) this.send(each)
     sfx.boing()
@@ -594,11 +592,15 @@ export class BonesGame {
     if (this.held) this.drop()
   }
 
-  /** Whether the gang that's coming can be seen, and the player can call it. */
+  /** Whether the gang that's coming has turned up. */
+  private get here() {
+    const { coming } = this.siege
+    return this.pause === 0 && this.foes.some((foe) => foe.state === 'march' && foe.walker.gang === coming)
+  }
+
+  /** Whether the player can call the gang that's coming. */
   private get waiting() {
-    const { siege } = this
-    const here = this.foes.some((foe) => foe.state === 'march' && foe.walker.gang === siege.coming)
-    return siege.callable && here && this.pause === 0
+    return this.siege.callable && this.here
   }
 
   /** The big button calls the next gang, once somebody has moved, and does nothing else. Whoever is picked up goes back first. */
@@ -618,21 +620,20 @@ export class BonesGame {
     const { siege } = this
     if (this.phase !== 'play') return null
     if (this.choosing) {
-      if (!this.teaching && this.idle < NUDGE_POWER) return null
+      // The first time is something new. After that it's only a nudge (UX-209).
+      if (!(this.teaching && siege.wave === 1) && this.idle < NUDGE_POWER) return null
       return { step: 'power', at: this.each(siege.offers, this.idle) }
     }
-    const { showing } = this
-    // Nobody comes until somebody moves, and they may not know that.
-    if (!(this.teaching || showing) && this.stood > NUDGE)
-      return { step: 'move', at: this.each(siege.archers, this.stood) }
-    if (!(this.teaching || showing) || siege.coming === null || !siege.clear || this.pause > 0) return null
+    if (!siege.waiting || !siege.clear || this.pause > 0) return null
+    const { shown } = this
+    if (!shown.length) {
+      // Nobody comes until somebody moves, and they may not know that. It never says who (UX-209).
+      const stuck = siege.full ? this.stood : this.idle
+      return stuck > NUDGE && !this.held ? { step: 'move', at: this.each(siege.archers, stuck) } : null
+    }
     // Not until they've seen how the last one went.
     const watching = this.reading > 0 || this.foes.some(({ walker }) => walker.state !== 'march')
-    if (siege.marching && watching) return null
-    // Anything new is a demonstration. After that it's only a nudge (UX-209).
-    if (!showing && this.idle < NUDGE) return null
-    if (siege.marching && !siege.full) return this.move()
-    return this.move() ?? (this.waiting ? { step: 'go', at: null } : null)
+    return siege.marching && watching ? null : this.move(shown)
   }
 
   /** Above everybody in turn, so that it doesn't say which of them is best (UX-209). */
@@ -641,13 +642,11 @@ export class BonesGame {
     return this.over(this.archers.find((archer) => archer.n === n)!)
   }
 
-  /** The next move towards beating the gang that's coming, whichever way takes the fewest. */
-  private move(): Guide | null {
+  /** The next move towards one of these line-ups, whichever takes the fewest. */
+  private move(ways: number[][]): Guide | null {
     const { siege, held } = this
     const missing = (way: number[]) => way.filter((n, i) => siege.posts[i] !== n).length
-    const number = siege.number!
-    const boom = progress.blasted ? [] : this.ways(number, true)
-    const [way] = (boom.length ? boom : this.ways(number)).toSorted((a, b) => missing(a) - missing(b))
+    const [way] = ways.toSorted((a, b) => missing(a) - missing(b))
     const post = way.findIndex((n, i) => siege.posts[i] !== n)
     if (post < 0) return null
     if (held?.n === way[post]) {
@@ -666,7 +665,7 @@ export class BonesGame {
 
   /** The sum to show along with the arrows: who's coming, and who's in each place. */
   get lesson(): { foe: number; archers: (number | null)[] } | null {
-    if (!this.showing || this.choosing || !this.guide) return null
+    if (this.choosing || !this.shown.length || !this.guide) return null
     return { foe: this.siege.number!, archers: this.siege.posts }
   }
 
@@ -764,6 +763,7 @@ export class BonesGame {
       if (kind === 'hit') this.land(foe, n, before, left)
       else this.bounce(foe, n)
     }
+    const { bow } = this
     // An arrow each, but it's one number, so only the first one counts.
     foe.crew.forEach((bones, i) => {
       // Follows them, because they don't stop walking.
@@ -772,7 +772,11 @@ export class BonesGame {
         y: { get: () => bones.y + 1.2 },
         z: { get: () => bones.z },
       })
-      this.effects.shoot(from, to, i ? () => {} : land, { size: archer.gold ? 1.7 : 1, fire: archer.gold })
+      this.effects.shoot(from, to, i ? () => {} : land, {
+        size: archer.gold ? 1.7 : 1,
+        look: bow,
+        trail: archer.gold ? FLAMES : BOWS.find(({ part }) => part === bow)?.trail,
+      })
     })
   }
 
@@ -793,7 +797,7 @@ export class BonesGame {
             this.blast(foe, 0.85)
             this.bonk(foe)
           },
-          { size: 3, fire: true },
+          { size: 3, look: this.bow, trail: FLAMES },
         ),
       )
     })
@@ -936,15 +940,16 @@ export class BonesGame {
       this.events.over({ won: false, left: this.siege.left })
       return
     }
-    const { levelUp, prize } = won()
-    if (prize) {
+    const { levelUp, prize, bow } = won()
+    const prizes = [prize, bow].flatMap((each) => each?.name ?? [])
+    if (prizes.length) {
       this.admiring = true
       this.dress()
       for (const { x, z } of this.archers) this.effects.sparkle(x, 2.4, z, 16, 1.4)
       this.effects.burst(0, 3, 7.5, 60, 6)
-      speak(words().bones.say.prize(prize.name))
+      speak(words().bones.say.prize(prizes))
     }
-    this.events.over({ won: true, stars: starsFor(this.siege.guards), levelUp, prize })
+    this.events.over({ won: true, stars: starsFor(this.siege.guards), levelUp, prizes })
   }
 
   // ---- Every frame ----
@@ -954,19 +959,21 @@ export class BonesGame {
     this.freeze = Math.max(0, this.freeze - elapsed)
     const dt = this.freeze > 0 ? elapsed * 0.08 : elapsed
     this.time += dt
+    this.flaunting = this.phase === 'title' ? Math.max(0, this.flaunting - elapsed) : 0
     this.lineUp = emptyLineUp()
     this.build()
 
     if (this.phase === 'play') {
       this.idle += elapsed
+      this.landed = this.here ? this.landed + elapsed : 0
       this.siege.slow = this.held !== null
+      this.siege.hidden = !this.here
       for (const happening of this.siege.update(dt)) this.happen(happening)
       this.pause = Math.max(0, this.pause - dt)
       if (this.siege.choosing && !this.choosing && this.pause === 0) this.offer()
-      this.siege.patient = this.showing
+      this.siege.patient = this.shown.length > 0
       this.arrivals()
-      const here = this.foes.some(({ walker }) => walker.gang === this.siege.coming)
-      this.stood = this.siege.untouched && here && !this.held && this.pause === 0 ? this.stood + elapsed : 0
+      this.stood = this.siege.untouched && this.here && !this.held ? this.stood + elapsed : 0
       this.checkBig()
       if (this.reading > 0) {
         this.reading -= elapsed
@@ -1034,7 +1041,9 @@ export class BonesGame {
 
   private checkBig() {
     const { siege } = this
-    const big = siege.choosing ? 'away' : this.waiting ? 'go' : 'off'
+    // It doesn't light up for the moment before the right archers set the gang off by themselves.
+    const settled = this.landed > SETTLE + 0.1
+    const big = siege.choosing ? 'away' : this.waiting && settled ? 'go' : 'off'
     if (big !== this.big) this.events.big(big)
     this.big = big
   }
@@ -1173,7 +1182,7 @@ export class BonesGame {
         if (archer.shot > 0.55) figure.play(this.siege.marching ? 'aim' : 'idle', { fade: 0.2 })
       } else {
         archer.yaw += (0 - archer.yaw) * Math.min(1, dt * 9)
-        const happy = this.phase === 'won' || (this.phase === 'over' && this.siege.over === 'won')
+        const happy = this.flaunting > 0 || this.phase === 'won' || (this.phase === 'over' && this.siege.over === 'won')
         figure.play(happy ? 'cheer' : 'idle', { fade: 0.2 })
       }
     }

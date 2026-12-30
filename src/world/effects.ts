@@ -79,6 +79,24 @@ function slashTexture() {
 
 type Spot = { x: number; y: number; z: number }
 
+/** The most arrows of one look that can be in the air. */
+const ARROWS = 30
+
+/** What an arrow leaves behind it: puffs that take turns between two colours. */
+export interface Trail {
+  tints: readonly [string, string]
+  size: number
+}
+
+export const FLAMES: Trail = { tints: ['#ffd23f', '#ff7a2a'], size: 0.4 }
+
+interface Shot {
+  size?: number
+  /** Which arrow it is in `tools.glb`, such as `arrow2`. Each goes with the knight's bow of the same number. */
+  look?: number
+  trail?: Trail
+}
+
 /** Where an arrow is, from 0 to 1 of the way there. */
 const flight = ({ from, to }: { from: Spot; to: Spot }, t: number): Spot => ({
   x: from.x + (to.x - from.x) * t,
@@ -96,9 +114,15 @@ export class Effects {
     CAPACITY,
   )
   private sprites = new Sprites()
-  private arrows: { from: Spot; to: Spot; time: number; onHit: () => void; size: number; fire: boolean }[] = []
-  /** Only in games that load arrows. */
-  private arrowMesh?: THREE.InstancedMesh
+  private arrows: (Required<Omit<Shot, 'trail'>> & {
+    from: Spot
+    to: Spot
+    time: number
+    onHit: () => void
+    trail?: Trail
+  })[] = []
+  /** Every look of arrow, by name. Only in games that load arrows. */
+  private arrowMeshes = new Map<string, THREE.InstancedMesh>()
   private slashes = Array.from({ length: 5 }, () => {
     const sprite = new THREE.Sprite()
     return { sprite, life: 0, size: 1 }
@@ -110,10 +134,11 @@ export class Effects {
   private nextPow = 0
 
   constructor(words: string[], props: Props) {
-    if (props.has('arrow')) {
-      const arrow = props.shape('arrow')
-      this.arrowMesh = new THREE.InstancedMesh(arrow.geometry, arrow.material, 30)
-      this.arrowMesh.castShadow = true
+    for (let look = 0; props.has(`arrow${look}`); look++) {
+      const { geometry, material } = props.shape(`arrow${look}`)
+      const mesh = new THREE.InstancedMesh(geometry, material, ARROWS)
+      mesh.castShadow = true
+      this.arrowMeshes.set(`arrow${look}`, mesh)
     }
     this.group.add(this.sprites.mesh)
     this.words = new Map(
@@ -146,7 +171,7 @@ export class Effects {
   }
 
   private meshes() {
-    return this.arrowMesh ? [this.confetti, this.arrowMesh] : [this.confetti]
+    return [this.confetti, ...this.arrowMeshes.values()]
   }
 
   /** Twinkles that drift off in every direction. */
@@ -208,9 +233,8 @@ export class Effects {
     s.size = size
   }
 
-  /** `fire` leaves a trail of flames behind it. */
-  shoot(from: Spot, to: Spot, onHit: () => void, { size = 1, fire = false } = {}) {
-    this.arrows.push({ from, to, time: 0, onHit, size, fire })
+  shoot(from: Spot, to: Spot, onHit: () => void, { size = 1, look = 0, trail }: Shot = {}) {
+    this.arrows.push({ from, to, time: 0, onHit, size, look, trail })
   }
 
   /** A fireball with a ring that rushes outwards. `size` is how far it reaches. */
@@ -328,10 +352,11 @@ export class Effects {
     for (const a of this.arrows) {
       a.time += dt / 0.4
       // Not at the very end, where it would hide a number.
-      if (a.fire && a.time < 0.75) {
+      if (a.trail && a.time < 0.75) {
         const { x, y, z } = flight(a, Math.min(1, a.time))
-        this.drift({ x, y, z }, { x: 0, y: 0.6, z: 0 }, a.time % 0.2 < 0.1 ? '#ffd23f' : '#ff7a2a', {
-          size: 0.4 * a.size,
+        const [one, two] = a.trail.tints
+        this.drift({ x, y, z }, { x: 0, y: 0.6, z: 0 }, a.time % 0.2 < 0.1 ? one : two, {
+          size: a.trail.size * a.size,
           life: 0.35,
         })
       }
@@ -375,16 +400,17 @@ export class Effects {
   }
 
   private drawArrows() {
-    const { arrowMesh, dummy } = this
-    if (!arrowMesh) return
-    arrowMesh.count = Math.min(30, this.arrows.length)
-    this.arrows.slice(0, 30).forEach((arrow, i) => {
+    const { arrowMeshes, dummy } = this
+    for (const mesh of arrowMeshes.values()) mesh.count = 0
+    for (const arrow of this.arrows) {
+      const mesh = arrowMeshes.get(`arrow${arrow.look}`)
+      if (!mesh || mesh.count === ARROWS) continue
       const [here, ahead] = [flight(arrow, arrow.time), flight(arrow, arrow.time + 0.05)]
       dummy.scale.setScalar(arrow.size)
       dummy.position.set(here.x, here.y, here.z)
       dummy.lookAt(ahead.x, ahead.y, ahead.z)
       dummy.updateMatrix()
-      arrowMesh.setMatrixAt(i, dummy.matrix)
-    })
+      mesh.setMatrixAt(mesh.count++, dummy.matrix)
+    }
   }
 }

@@ -18,8 +18,10 @@ export interface Player {
   dawdles?: boolean
   /** Looks at what's left after the first arrow, and finds the same number for the next place. */
   matches?: boolean
-  /** Tries anybody, waits to see whether the gang runs, and tries somebody else if it doesn't. */
+  /** Tries anybody, waits to see whether the gang runs, and tries somebody new if it doesn't. Never calls anybody. */
   guesses?: boolean
+  /** Tries somebody else even once the gang has stopped answering, instead of leaving it at that. */
+  stubborn?: boolean
 }
 
 const anybody = (siege: Siege, random: Random) => {
@@ -73,15 +75,27 @@ export const players = {
     dawdles: true,
     guesses: true,
   },
+  stubborn: {
+    think: 0.5,
+    move: 0.5,
+    choose: (_, siege, random) => anybody(siege, random),
+    dawdles: true,
+    guesses: true,
+    stubborn: true,
+  },
   matcher: { think: 0.3, move: 0.3, choose: (_, siege, random) => anybody(siege, random), matches: true },
 } satisfies Record<string, Player>
 
 const STEP = 0.05
 
-/** Calls the next gang. Somebody who doesn't want to move anybody puts one straight back. */
-const call = (siege: Siege) => {
-  if (siege.untouched && siege.posts[0] !== null) siege.put(siege.posts[0], 0)
-  siege.start()
+/** Calls the next gang. Somebody who doesn't want to move anybody swaps two and swaps them back. */
+export const call = (siege: Siege) => {
+  const [first] = siege.posts
+  if (siege.untouched && first !== null) {
+    siege.put(first, 1)
+    siege.put(first, 0)
+  }
+  return siege.start()
 }
 
 /** Plays a round. No knights left means they lost. */
@@ -91,6 +105,10 @@ export function playRound(level: TakeAwayStep, player: Player, random: Random, p
   let thinking = { gang: -1, time: 0, want: [] as number[] }
   let moving = 0
   const planned = new Set<number>()
+  /** For somebody who guesses: how long they've waited for an answer, and what they've tried. */
+  let alone = 0
+  let answer = 0
+  const tried = new Set<string>()
 
   /** Moves the first archer who's in the wrong place. Says whether everybody is right. */
   const tidy = (want: number[]) => {
@@ -109,7 +127,7 @@ export function playRound(level: TakeAwayStep, player: Player, random: Random, p
       const { offers } = siege
       siege.strengthen(player.strengthen?.(offers) ?? offers[Math.floor(random() * offers.length)])
     }
-    if (!siege.marching) {
+    if (!siege.marching && !player.guesses) {
       // As long as they like, so this takes no time at all.
       const want = player.choose(siege.walkers[0].n, siege, random)
       while (!tidy(want));
@@ -145,17 +163,27 @@ export function playRound(level: TakeAwayStep, player: Player, random: Random, p
         if (next && !planned.has(next.gang)) {
           if (thinking.gang !== next.gang) {
             thinking = { gang: next.gang, time: player.think, want: player.choose(next.n, siege, random) }
+            // Nobody guesses the same thing twice.
+            while (tried.has(`${next.gang} ${thinking.want.join()}`))
+              thinking.want = player.choose(next.n, siege, random)
           }
           thinking.time -= STEP
           if (thinking.time <= 0 && tidy(thinking.want)) planned.add(next.gang)
         }
       }
     }
-    const { wait } = siege
     siege.update(STEP)
-    if (player.guesses && siege.marching && siege.wait > wait) {
-      planned.delete(siege.coming!)
-      thinking.gang = -1
+    if (player.guesses) {
+      const { coming } = siege
+      alone = coming !== null && siege.ready && planned.has(coming) && moving === 0 ? alone + STEP : 0
+      // How long the right ones would take. After too many guesses there's never an answer, so they leave it at that.
+      if (alone <= STEP || !player.stubborn) answer = siege.wait
+      if (alone > answer + STEP) {
+        tried.add(`${coming} ${siege.posts.join()}`)
+        planned.delete(coming!)
+        thinking.gang = -1
+        alone = 0
+      }
     }
   }
   return { guards: siege.over === 'won' ? siege.guards : 0, seconds }

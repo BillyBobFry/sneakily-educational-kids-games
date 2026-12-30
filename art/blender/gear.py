@@ -454,30 +454,149 @@ def shield(m, fine, w=0.44, top=0.5, low=-0.62):
     return parts
 
 
-def bow(m, fine):
+def bow(m, fine, limb="wood", wrap="leather", tip="gold", thick=1.0):
     """Held upright, with the string towards +y, which is back towards the archer."""
-    line = curve([(0, 0.32, -0.92), (0, 0.27, -0.78), (0, -0.05, -0.42), (0, 0.02, 0), (0, -0.05, 0.42), (0, 0.27, 0.78), (0, 0.32, 0.92)], sides(fine, 3, 6))
+    line = curve(BOW, sides(fine, 3, 6))
     n = len(line)
-    parts = [tube(line, [0.028 + 0.04 * math.sin(i / (n - 1) * math.pi) for i in range(n)], sides(fine, 6, 10), mat=m("wood"))]
-    parts.append(cyl(0.075, 0.26, sides=sides(fine, 8, 14), loc=(0, 0.02, 0), mat=m("leather")))
+    parts = [tube(line, [thick * (0.028 + 0.04 * math.sin(i / (n - 1) * math.pi)) for i in range(n)], sides(fine, 6, 10), mat=m(limb))]
+    parts.append(cyl(0.075, 0.26, sides=sides(fine, 8, 14), loc=(0, 0.02, 0), mat=m(wrap)))
     for z in (-0.9, 0.9):
-        parts.append(ball(0.05, 8, 6, loc=(0, 0.32, z), mat=m("gold")))
-    # Drawn back, with an arrow ready.
-    parts += [tube([(0, 0.32, s * 0.9), (0, 0.72, 0)], 0.011, 4, mat=m("white")) for s in (-1, 1)]
-    parts += arrow(m, fine, loc=(0, 0.72, 0), turn=(90, 0, 0), size=0.95)
-    return parts
+        parts.append(ball(0.05, 8, 6, loc=(0, 0.32, z), mat=m(tip)))
+    return parts + string(m)
 
 
-def arrow(m, fine, **where):
+BOW = [(0, 0.32, -0.92), (0, 0.27, -0.78), (0, -0.05, -0.42), (0, 0.02, 0), (0, -0.05, 0.42), (0, 0.27, 0.78), (0, 0.32, 0.92)]
+
+
+def string(m, mat="white"):
+    """Drawn back, ready for an arrow."""
+    return [tube([(0, 0.32, s * 0.9), (0, 0.72, 0)], 0.011, 4, mat=m(mat)) for s in (-1, 1)]
+
+
+def bow_ice(m, fine):
+    parts = [tube(curve(BOW, 1), [0.03, 0.07, 0.1, 0.07, 0.1, 0.07, 0.03], 5, mat=m("ice"), smooth=10)]
+    parts.append(cyl(0.09, 0.26, sides=6, loc=(0, 0.02, 0), mat=m("ice_deep"), smooth=10))
+    # Icicles sticking out of the front.
+    for z, y, h, lean in ((0.24, -0.02, 0.26, 25), (0.46, 0.0, 0.4, 45), (0.68, 0.18, 0.3, 65)):
+        for s in (-1, 1):
+            shard = lathe([(0.05, 0), (0.07, h * 0.3), (0, h)], 5, turn=(90 - s * lean, 0, 0), loc=(0, y, s * z), mat=m("ice_deep" if z == 0.46 else "ice"), smooth=10)
+            parts.append(shard)
+    return parts + string(m)
+
+
+def stripes(o, m, across, wind=0.55):
+    """Paints stripes on by face, winding round a tube."""
+    o.data.materials.append(m("candy"))
+    for p in o.data.polygons:
+        if len(p.vertices) == 4 and int((p.index // across) * wind + (p.index % across) / across * 2) % 2:
+            p.material_index = 1
+    return o
+
+
+def bow_candy(m, fine):
+    # Two canes, back to back, with hooked ends.
+    across = sides(fine, 8, 14)
+    line = curve([(0, 0.2, -1.02), (0, 0.34, -1.0), (0, 0.33, -0.86), *BOW[2:5], (0, 0.33, 0.86), (0, 0.34, 1.0), (0, 0.2, 1.02)], sides(fine, 4, 8))
+    parts = [stripes(tube(line, 0.075, across, mat=m("white"), smooth=60), m, across)]
+    for s in (-1, 1):
+        parts.append(plate([(0, 0), (0.2, 0.12), (0.23, 0), (0.2, -0.12)], 0.08, m("green"), loc=(0, -0.1, 0), turn=(0, 90 - s * 90, 0), bevel=0.02))
+    parts.append(ball(0.09, 10, 7, loc=(0, -0.08, 0), mat=m("green")))
+    return parts + string(m)
+
+
+def bow_fire(m, fine):
+    parts = bow(m, fine, limb="ember", wrap="iron", tip="ember", thick=1.2)
+    # Flames all along the front, leaning towards the ends.
+    for z, y, k in ((0.17, -0.02, 0.8), (0.36, -0.06, 1.15), (0.56, 0.05, 1.0), (0.74, 0.2, 0.85)):
+        for s in (-1, 1):
+            parts.append(plate([(0.02, -0.1 * k), (-0.13 * k, 0.0), (-0.2 * k, 0.28 * k), (-0.06 * k, 0.16 * k), (0.03, 0.2 * k)], 0.08, m("ember"), loc=(0, y, s * z), turn=(0, 0, 90), size=(1, 1, s)))
+    return parts + [ball(0.1, 8, 6, loc=(0, 0.3, s * 0.92), size=(0.8, 1, 1.4), mat=m("ember")) for s in (-1, 1)]
+
+
+def bow_bolt(m, fine):
+    parts = []
+    for s in (-1, 1):
+        zig = [(-0.03, 0.05), (0.09, 0.05), (0.02, 0.36), (0.16, 0.34), (0.12, 0.62), (0.27, 0.6), (0.36, 0.98), (0.12, 0.72), (-0.02, 0.74), (0.0, 0.47), (-0.16, 0.5)]
+        parts.append(plate(zig, 0.12, m("spark"), turn=(0, 0, 90), size=(1, 1, s), bevel=0.015, smooth=20))
+    parts.append(cyl(0.09, 0.26, sides=sides(fine, 8, 14), loc=(0, 0.02, 0), mat=m("navy")))
+    return parts + string(m)
+
+
+def bow_fish(m, fine):
+    # One long fish, bent into a bow. It doesn't seem to mind.
+    n = sides(fine, 9, 16)
+    line = curve(BOW, sides(fine, 3, 6))
+    shape = [0.05, 0.05, 0.06, 0.07, 0.08, 0.1, 0.11, 0.115, 0.12, 0.125, 0.13, 0.14, 0.15, 0.155, 0.15, 0.14, 0.12, 0.09, 0.05]
+    radii = [shape[round(i / (len(line) - 1) * (len(shape) - 1))] for i in range(len(line))]
+    parts = [tube(line, radii, n, mat=m("fish"), smooth=60)]
+    # Tail, fins, and a surprised face at the top.
+    parts.append(plate([(0.3, -0.84), (0.1, -1.1), (0.24, -1.12), (0.36, -1.0), (0.5, -1.14), (0.58, -1.04)], 0.07, m("fish_fin"), turn=(0, 0, 90), bevel=0.015))
+    parts.append(plate([(-0.1, 0.12), (-0.34, 0.24), (-0.34, 0.46), (-0.14, 0.56)], 0.055, m("fish_fin"), turn=(0, 0, 90), bevel=0.012))
+    parts.append(plate([(-0.12, -0.56), (-0.27, -0.42), (-0.24, -0.26), (-0.08, -0.24)], 0.055, m("fish_fin"), turn=(0, 0, 90), bevel=0.012))
+    for s in (-1, 1):
+        parts.append(ball(0.085, n, 8, loc=(s * 0.11, 0.18, 0.72), size=(0.6, 1, 1), mat=m("white")))
+        parts.append(ball(0.045, n, 6, loc=(s * 0.155, 0.175, 0.73), size=(0.5, 1, 1), mat=m("black")))
+    parts.append(ring(0.05, 0.026, n, 6, loc=(0, 0.33, 0.95), turn=(-20, 0, 0), mat=m("fish_fin")))
+    return parts + string(m)
+
+
+def arrow(m, fine):
     """Points up, from its flight at the origin."""
     parts = [
         cyl(0.022, 1.02, sides=6, loc=(0, 0, 0.52), mat=m("wood")),
         lathe([(0.0, 0.98), (0.075, 1.0), (0, 1.2)], 4, size=(1, 0.5, 1), mat=m("steel"), smooth=10),
     ]
-    for i in range(3):
-        parts.append(plate([(0.015, 0.02), (0.11, -0.02), (0.11, 0.2), (0.015, 0.3)], 0.018, m("team"), turn=(0, 0, i * 120)))
-    o = join(parts)
-    return [move(o, **where)]
+    return parts + flight(m, "team")
+
+
+def flight(m, mat, wide=0.11):
+    """The three feathers on the end of an arrow."""
+    return [plate([(0.015, 0.02), (wide, -0.02), (wide, 0.2), (0.015, 0.3)], 0.018, m(mat), turn=(0, 0, i * 120)) for i in range(3)]
+
+
+def arrow_ice(m, fine):
+    parts = [
+        lathe([(0.03, 0), (0.045, 0.5), (0.03, 0.9)], 5, mat=m("ice"), smooth=10),
+        lathe([(0.03, 0.78), (0.13, 0.92), (0, 1.32)], 5, mat=m("ice"), smooth=10),
+    ]
+    return parts + flight(m, "ice_deep", 0.14)
+
+
+def arrow_candy(m, fine):
+    across = 7
+    line = [(0, 0, i * 0.1) for i in range(11)]
+    parts = [stripes(tube(line, 0.045, across, mat=m("white"), smooth=60), m, across)]
+    # A lollipop on the end.
+    parts.append(ball(0.17, 10, 7, loc=(0, 0, 1.12), size=(1, 0.6, 1), mat=m("candy")))
+    parts.append(ring(0.1, 0.03, 10, 5, loc=(0, 0, 1.12), turn=(90, 0, 0), size=(1, 3.6, 1), mat=m("white")))
+    return parts + flight(m, "green", 0.13)
+
+
+def arrow_fire(m, fine):
+    parts = [
+        cyl(0.028, 1.0, sides=6, loc=(0, 0, 0.5), mat=m("iron")),
+        lathe([(0.03, 0.72), (0.15, 0.9), (0.11, 1.08), (0, 1.36)], 7, mat=m("ember"), smooth=30),
+        lathe([(0.02, 0.68), (0.09, 0.78), (0, 0.62)], 7, mat=m("ember"), smooth=30),
+    ]
+    return parts + flight(m, "ember", 0.15)
+
+
+def arrow_bolt(m, fine):
+    zig = [(-0.03, 0.0), (0.09, 0.02), (0.02, 0.4), (0.14, 0.4), (0.04, 0.82), (0.17, 0.8), (0, 1.32), (-0.05, 0.94), (-0.15, 0.96), (-0.07, 0.54), (-0.17, 0.54)]
+    return [plate(zig, 0.09, m("spark"), smooth=20), plate(zig, 0.05, m("spark"), turn=(0, 0, 90), smooth=20)]
+
+
+def arrow_fish(m, fine):
+    return [move(o, (0, 0, 0.25), size=0.85) for o in sword_fish(m, fine)]
+
+
+BOWS = [(bow, arrow), (bow_ice, arrow_ice), (bow_candy, arrow_candy), (bow_fire, arrow_fire), (bow_bolt, arrow_bolt), (bow_fish, arrow_fish)]
+
+
+def drawn(m, fine, number):
+    """A bow with its arrow on the string."""
+    make_bow, make_arrow = BOWS[number]
+    return make_bow(m, fine) + [move(o, (0, 0.72, 0), (90, 0, 0), 0.95) for o in make_arrow(m, fine)]
 
 
 def quiver(m, fine):

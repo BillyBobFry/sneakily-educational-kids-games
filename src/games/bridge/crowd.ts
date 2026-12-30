@@ -109,7 +109,7 @@ export class Crowd {
     figure.wearing.clear()
     for (const part of [...UNIFORM, `helmet${helmet}`, `crest${helmet}`]) figure.wearing.add(part)
     if (hero) figure.wearing.add('banner')
-    for (const part of m.archer ? ['bow', 'quiver'] : [`sword${sword}`, 'shield0']) figure.wearing.add(part)
+    for (const part of m.archer ? ['bow0', 'quiver'] : [`sword${sword}`, 'shield0']) figure.wearing.add(part)
   }
 
   /** A group photo for the title screen, with the hero at the front. */
