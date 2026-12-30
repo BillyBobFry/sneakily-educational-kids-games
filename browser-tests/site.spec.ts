@@ -1,5 +1,5 @@
 import { readdirSync } from 'node:fs'
-import { expect, test as base } from '@playwright/test'
+import { expect, test as base, type Locator } from '@playwright/test'
 
 /** Fails any test in which the page breaks, or asks another site for something. */
 const test = base.extend<{ watch: void }>({
@@ -39,6 +39,77 @@ test('the UI Kit opens', async ({ page }) => {
   await expect(page.locator('button').first()).toBeVisible()
 })
 
+test('the settings can always be closed from the corner', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/')
+  await page.locator('#settings').click()
+  const dialog = page.locator('#grown-ups')
+  const close = dialog.getByRole('button', { name: 'Close' })
+  await expect(close).toBeInViewport({ ratio: 1 })
+  const before = await close.boundingBox()
+  await dialog.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+  await expect(dialog.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 })
+  expect(await close.boundingBox()).toEqual(before)
+  await close.click()
+  await expect(dialog).toBeHidden()
+})
+
+test('the settings open at the top every time', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('#settings').click()
+  const dialog = page.locator('#grown-ups')
+  await dialog.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await page.locator('#settings').press('Enter')
+  await expect(dialog).toBeVisible()
+  expect(await dialog.evaluate((element) => element.scrollTop)).toBe(0)
+})
+
+// Changing it draws the settings again, and somebody using the arrow keys may not have finished.
+test('changing the curriculum stays on the list of them', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('#settings').click()
+  await page.locator('#curriculum').selectOption('usa')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en-US')
+  await expect(page.locator('#curriculum')).toBeFocused()
+})
+
+test('closing the settings with a double tap presses nothing behind them', async ({ page }) => {
+  await page.goto('/')
+  const sound = page.locator('#sound')
+  const label = await sound.getAttribute('aria-label')
+  await page.locator('#settings').click()
+  const box = (await page.locator('#grown-ups').getByRole('button', { name: 'Close' }).boundingBox())!
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+  await page.touchscreen.tap(x, y)
+  await page.waitForTimeout(150)
+  await page.touchscreen.tap(x, y)
+  await expect(page.locator('#grown-ups')).toBeHidden()
+  await expect(page).toHaveURL('/')
+  await expect(sound).toHaveAttribute('aria-label', label!)
+  // The same spot works again soon after.
+  await page.waitForTimeout(600)
+  await sound.click()
+  await expect(sound).not.toHaveAttribute('aria-label', label!)
+})
+
+test('a quick tap somewhere else counts, straight after closing the settings', async ({ page }) => {
+  await page.goto('/')
+  const middle = async (button: Locator) => {
+    const box = (await button.boundingBox())!
+    return [box.x + box.width / 2, box.y + box.height / 2] as const
+  }
+  const settings = await middle(page.locator('#settings'))
+  await page.touchscreen.tap(...settings)
+  const dialog = page.locator('#grown-ups')
+  await expect(dialog).toBeVisible()
+  const close = await middle(dialog.getByRole('button', { name: 'Close' }))
+  await page.touchscreen.tap(...close)
+  await page.touchscreen.tap(...settings)
+  await expect(dialog).toBeVisible()
+})
+
 test.describe('in an American browser', () => {
   test.use({ locale: 'en-US' })
 
@@ -66,6 +137,12 @@ test.describe('in an American browser', () => {
 
 // Knight Bridge has the most levels. The sizes include phones with the browser's own bars showing.
 test('the level list can be closed without scrolling, on any screen', async ({ page }) => {
+  // This only looks at the list. Without a graphics card, drawing the game behind it at every size can use up all the time a test has.
+  await page.addInitScript(() => {
+    for (const draw of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'] as const) {
+      WebGL2RenderingContext.prototype[draw] = () => {}
+    }
+  })
   await page.goto('/knight-bridge.html')
   await expect(page.locator('#app')).toHaveAttribute('data-screen', 'title')
   await page.locator('#level').click()

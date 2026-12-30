@@ -15,8 +15,6 @@ export const wales: Curriculum = {
   id: 'wales',
   label: 'Wales',
   locale: 'en-GB',
-  madeUpWords:
-    'Sounding out words is part of learning to read at school. Made-up words are good practice, because they can’t be learned by heart or guessed.',
   stages: [
     {
       id: 'reception',

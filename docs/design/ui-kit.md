@@ -16,11 +16,11 @@ The screens around a game are in `src/shell/`, which is built from the kit. [Bui
 | `hearEveryTap` | Not a control, but added to a button that’s pressed in the middle of dragging things. Chrome loses a tap that comes straight after a drag, and this catches it. |
 | `roundButton` | Everything else a child can press |
 | `pillButton` | A short fact that can sometimes be pressed, such as the level |
-| `tileButton` | One of a grid of choices, open or locked. In a dialog, if they don't all fit, only the grid scrolls, so the button to close it stays in view |
+| `tileButton` | One of a grid of choices, open or locked |
 | `letterButton` | One letter to choose. All look alike until one is chosen or spent (UX-209). |
 | `textButton` | Buttons in dialogs: `main` finishes, `quiet` is anything else |
 | `sureButton` | Deleting something. It asks twice on the button itself, then says what happened (UX-15). If deleting draws the page again, call `sayDone` on the new button. |
-| `createDialog` | Any panel over a page. It closes with an icon for children, or a word for grown-ups. |
+| `createDialog` | Any panel over a page. It always has a close button in its top right corner, which stays there while the rest scrolls. A long one can also have a `done` button at the end. For half a second after a tap closes it, another tap in the same spot does nothing, so a double tap can’t press what was behind. |
 | `selectField`, `checkField`, `newTabLink` | Grown-ups' settings only. A field can have a note under it, and a check that does nothing for now says why. |
 | `foldRow` | Grown-ups' settings only. A row that opens to show more, with one fact always in view |
 | `wordmark`, `banner` | A game's name, and words on top of a game |

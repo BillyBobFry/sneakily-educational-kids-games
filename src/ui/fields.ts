@@ -21,6 +21,7 @@ export function selectField(options: { label: string; id: string; note?: string;
     setNote(text: string) {
       note.textContent = text
     },
+    focus: () => select.focus(),
     fill(choices: (Choice | { group: string; choices: Choice[] })[], value: string) {
       const option = (c: Choice) => new Option(c.text, c.value)
       select.replaceChildren(

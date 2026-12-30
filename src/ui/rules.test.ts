@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { curricula } from '../curriculum'
+import { games as gameList } from '../games'
 import { locales } from '../locale'
 import { dictionaries } from '../test-dictionaries'
 import tokens from './tokens.css?raw'
@@ -52,6 +53,18 @@ function words(value: unknown): string[] {
   }
   return value && typeof value === 'object' ? Object.values(value).flatMap(words) : []
 }
+
+describe('UX-30: short and warm', () => {
+  const abouts = Object.entries(locales).flatMap(([id, t]) =>
+    gameList.map((game) => [game.name(t), id, game.about(t)] as const),
+  )
+
+  it.each(abouts)('describes %s in a sentence or two in %s', (_, id, about) => {
+    const sentences = [...new Intl.Segmenter(id, { granularity: 'sentence' }).segment(about)]
+    expect(sentences.length).toBeLessThanOrEqual(2)
+    expect(about.length).toBeLessThanOrEqual(150)
+  })
+})
 
 describe('UX-31: punctuation in English', () => {
   it.each(Object.keys(locales).filter((id) => id.startsWith('en')))('has no em dashes or emoji in %s', (id) => {

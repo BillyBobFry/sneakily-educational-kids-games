@@ -23,7 +23,7 @@ export function startHome(root: HTMLElement) {
     showGames()
     const grownUps = createGrownUps(t, games, {
       // The words may be in a different language now, so start afresh and carry on.
-      onCurriculum: (deleted) => show().open(deleted),
+      onCurriculum: (why) => show().open(why),
       onSound: sound.show,
       onGames: showGames,
     })

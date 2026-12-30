@@ -14,8 +14,6 @@ export const scotland: Curriculum = {
   id: 'scotland',
   label: 'Scotland',
   locale: 'en-GB',
-  madeUpWords:
-    'Sounding out words is part of learning to read in Primary 1. Made-up words are good practice, because they can’t be learned by heart or guessed.',
   stages: [
     {
       id: 'primary-1',

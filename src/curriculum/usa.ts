@@ -13,8 +13,6 @@ export const usa: Curriculum = {
   id: 'usa',
   label: 'USA (Common Core)',
   locale: 'en-US',
-  madeUpWords:
-    'Many schools use made-up words too, because they have to be sounded out and can’t be learned by heart or guessed.',
   stages: [
     {
       id: 'kindergarten',

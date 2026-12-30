@@ -17,7 +17,7 @@ const prizes: Record<PrizeName | BowName, string> = {
 export const bones = {
   title: 'Stop the Bones',
   about:
-    'Skeletons with numbers march along a path to your child’s castle. Your child chooses which archers stand beside it. Each archer takes their number off everybody who passes, and a skeleton is only beaten by reaching exactly nothing. An arrow that’s too big bounces off. The archers who beat one gang never beat the next, so there’s always something to work out, and choosing the biggest numbers doesn’t win. After each wave, your child picks an archer to turn gold. If a gold archer helps to beat a gang, every other gang on the path blows up too. Nobody ever needs that to win, but it’s a reason to look for another way to make the same number. The next gang stands still until your child moves an archer, and then creeps along. It sets off as soon as the right archers are waiting for it. Arrows show what to do in the first wave, and how to use a gold archer in the second. After that, it’s up to your child.',
+    'Skeletons with numbers march to your child’s castle. Your child picks the archers whose numbers take them down to exactly nothing.',
   goal: (n: number) => `${n} more to stop`,
   go: 'Go',
   /** Over a big arrow that points at what to tap. */

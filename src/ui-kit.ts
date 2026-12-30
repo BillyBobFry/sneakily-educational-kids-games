@@ -119,7 +119,7 @@ unfolded.element.open = true
 const dialog = createDialog({
   title: 'Choose a level',
   content: [el('div', { class: 'ui-tiles' }, tile(1), tile(2, 'current'), tile(3, 'locked'))],
-  close: { text: 'Close', look: 'icon' },
+  close: 'Close',
 })
 
 document
@@ -205,7 +205,7 @@ document
     ),
     section(
       'Dialog',
-      'Closes with its button, Escape or a tap outside.',
+      'Closes with the button in its corner, Escape or a tap outside.',
       'paper',
       textButton({ text: 'Open a dialog', look: 'main', onPress: dialog.open }),
       textButton({ text: 'Quiet button', look: 'quiet', onPress: nothing }),

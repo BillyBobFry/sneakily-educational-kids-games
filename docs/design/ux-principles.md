@@ -42,7 +42,7 @@ This holds at every age and level. Children of the same age read very differentl
 
 **UX-1 One screen, one purpose.** The title screen starts a game, the game is for playing, and the result says what happened. Don't combine them.
 
-**UX-205 The same thing in the same place.** Every game uses the shell. Home is top left. It goes back one step: from a round to the game's title screen, and from there to the front page, where the grown-ups' settings take that corner. Sound is top right, with Pause under it in a game that hurries (UX-215). The goal is top centre, and the level sits under Home. On an upright screen, a game with Pause has no room for the level, so it only shows between rounds. The big button is at the bottom, or on the right when the screen is wide. A game never moves, restyles or replaces these.
+**UX-205 The same thing in the same place.** Every game uses the shell. Home is top left. It goes back one step: from a round to the game's title screen, and from there to the front page, where the grown-ups' settings take that corner. Sound is top right, with Pause under it in a game that hurries (UX-215). The goal is top centre, and the level sits under Home. On an upright screen, a game with Pause has no room for the level, so it only shows between rounds. The big button is at the bottom, or on the right when the screen is wide. A game never moves, restyles or replaces these. Every dialog has a close button in its own top right corner, which stays there while the rest scrolls.
 
 **UX-206 Keep clear of the game.** Nothing in the shell may cover a number, word or character the player needs. Check on a 320px wide phone and on a phone held sideways, with the longest labels.
 
@@ -94,7 +94,7 @@ This holds at every age and level. Children of the same age read very differentl
 
 ## Words
 
-**UX-30 Short and warm.** On a child's screen, use at most about four words that a six-year-old could sound out. Praise what happened ("Castle crushed!"), not the child ("You're so clever!"). For grown-ups, be plain and honest, and say what something does.
+**UX-30 Short and warm.** On a child's screen, use at most about four words that a six-year-old could sound out. Praise what happened ("Castle crushed!"), not the child ("You're so clever!"). For grown-ups, be plain and honest, and say what something does. What a game involves is a rough idea in one or two short sentences, not how it all works.
 
 **UX-31 Punctuation follows the locale.** In English: no em dashes. In every language: no emoji, use an icon.
 

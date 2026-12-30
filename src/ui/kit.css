@@ -41,6 +41,11 @@ svg {
 :is(.ui-round, .ui-big, .ui-pill, .ui-letter, .ui-card):focus-visible {
   outline: 5px solid var(--paper);
 }
+/* White wouldn't show on a dialog. */
+.ui-dialog .ui-round:focus-visible {
+  outline: 4px solid var(--ink);
+  outline-offset: 3px;
+}
 .ui-round,
 .ui-big,
 .ui-tile {
@@ -685,6 +690,8 @@ svg {
   max-height: calc(100dvh - 28px);
   padding: 0;
   overflow: auto;
+  /* Keeps whatever has the focus out from under the title, with its whole outline in view. */
+  scroll-padding: 96px 0 24px;
   border: 0;
   border-radius: 28px;
   background: var(--paper);
@@ -698,20 +705,30 @@ svg {
 .ui-dialog-body {
   display: flex;
   flex-direction: column;
-  padding: 24px;
+  --side: 24px;
+  padding: 0 var(--side) 24px;
+}
+/* Stays put while the rest scrolls, so there's always a way out in the corner (UX-205). */
+.ui-dialog-top {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 calc(-1 * var(--side));
+  padding: 14px 14px 13px var(--side);
+  background: var(--paper);
 }
 .ui-dialog h2 {
-  margin: 0 0 6px;
+  margin: 0;
   font-size: 30px;
   font-weight: 800;
   line-height: 1.1;
 }
 .ui-dialog p {
   margin: 0 0 14px;
-}
-.ui-dialog-body > .ui-round {
-  align-self: center;
-  margin-bottom: 5px;
 }
 .ui-section {
   display: flex;
@@ -728,24 +745,9 @@ svg {
 .ui-dialog:has(.ui-tiles) {
   width: min(360px, calc(100vw - 28px));
 }
-.ui-dialog:has(.ui-tiles) h2 {
-  text-align: center;
-}
-/* However many levels there are, the button to close it stays in view. Only the levels scroll. */
-.ui-dialog:has(.ui-tiles) .ui-dialog-body {
-  max-height: calc(100dvh - 28px);
-}
 .ui-dialog .ui-tiles {
-  flex: 0 1 auto;
-  min-height: 0;
-  /* Room for shadows and focus rings, which scrolling would cut off. */
-  margin: 4px -8px 14px;
-  padding: 8px 8px 12px;
-  scroll-padding: 8px 0 12px;
-  overflow-y: auto;
-}
-.ui-dialog:has(.ui-tiles) :is(h2, .ui-round) {
-  flex: none;
+  /* Room for the outline of whichever has the focus. */
+  margin: 8px 0 4px;
 }
 /* Lines that are only there when they have something to say. */
 :is(.ui-note, .ui-status):empty {
@@ -859,7 +861,7 @@ p.ui-status {
 /* Narrower edges, so that four across are still big enough to press. */
 @media (max-width: 350px) {
   .ui-dialog:has(.ui-tiles) .ui-dialog-body {
-    padding: 20px 12px;
+    --side: 12px;
   }
   .ui-tile {
     font-size: 36px;
@@ -867,6 +869,9 @@ p.ui-status {
 }
 
 @media (max-width: 374px) {
+  .ui-dialog h2 {
+    font-size: 25px;
+  }
   .ui-thought {
     width: 88px;
     height: 74px;
