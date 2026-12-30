@@ -62,6 +62,7 @@ export async function startSlash(root: HTMLElement) {
     goalIcon: 'crown',
     loadingIcon: 'sword',
     extras: wardrobe.buttons,
+    hurries: true,
     toTitle: () => game.toTitle(),
     play: () => game.play(),
     next: () => game.next(),
@@ -122,7 +123,7 @@ export async function startSlash(root: HTMLElement) {
   shell.loaded()
 
   steerWith(canvas, {
-    active: () => game.phase === 'fight',
+    active: () => game.phase === 'fight' && !shell.paused(),
     point: (at) => game.point(at),
     steer: () => {},
   })
@@ -135,7 +136,8 @@ export async function startSlash(root: HTMLElement) {
     typed = ''
   }
   addEventListener('keydown', (e) => {
-    if (game.phase !== 'fight' || dialogIsOpen() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+    if (game.phase !== 'fight' || shell.paused() || dialogIsOpen() || e.repeat || e.ctrlKey || e.metaKey || e.altKey)
+      return
     if (/^\d$/.test(e.key)) {
       typed += e.key
       clearTimeout(waiting)
@@ -160,6 +162,7 @@ export async function startSlash(root: HTMLElement) {
   run({
     stage: game.stage,
     update(dt) {
+      if (shell.paused()) return
       game.update(dt)
       showHow()
     },

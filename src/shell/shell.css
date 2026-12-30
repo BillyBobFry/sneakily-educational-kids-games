@@ -46,6 +46,32 @@ body {
   top: calc(var(--top) + 74px);
   left: max(12px, env(safe-area-inset-left));
 }
+/* Under Sound, where a stray tap does no harm. Home is further away. */
+#pause {
+  position: absolute;
+  top: calc(var(--top) + 72px);
+  right: var(--right);
+}
+#app:not([data-screen='playing']) #pause {
+  visibility: hidden;
+}
+/* An upright phone has no room for this, the level and a game's sum in one row. The level is back after the round. */
+@media (orientation: portrait) {
+  [data-hurries]:is([data-screen='playing'], [data-screen='paused']) #level {
+    visibility: hidden;
+  }
+}
+.shell-paused {
+  position: absolute;
+  inset: 0;
+  background: var(--veil);
+}
+.shell-paused[hidden] {
+  display: none;
+}
+[data-screen='paused'] .shell-world * {
+  animation-play-state: paused;
+}
 
 .shell-title {
   position: absolute;

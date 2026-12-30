@@ -480,12 +480,6 @@ svg {
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
-  .ui-sum {
-    font-size: 32px;
-  }
-  .ui-sum.long {
-    font-size: 24px;
-  }
   .ui-pointer b {
     font-size: 28px;
   }
@@ -496,6 +490,12 @@ svg {
 }
 
 @media (max-width: 380px), (orientation: landscape) and (max-height: 520px) {
+  .ui-sum {
+    font-size: 32px;
+  }
+  .ui-sum.long {
+    font-size: 24px;
+  }
   .ui-sum-picture {
     gap: 3px;
     padding: 5px 9px;
@@ -504,6 +504,29 @@ svg {
   .ui-sum-picture b {
     width: 35px;
     height: 35px;
+  }
+}
+/* Three to take away, and room beside it for Pause. */
+@media (max-width: 480px) {
+  .ui-sum-picture.long {
+    gap: 3px;
+    padding: 5px 9px;
+    font-size: 24px;
+  }
+  .ui-sum-picture.long b {
+    width: 35px;
+    height: 35px;
+  }
+}
+@media (max-width: 350px) {
+  .ui-sum-picture.long {
+    gap: 2px;
+    padding: 4px 7px;
+    font-size: 20px;
+  }
+  .ui-sum-picture.long b {
+    width: 29px;
+    height: 29px;
   }
 }
 

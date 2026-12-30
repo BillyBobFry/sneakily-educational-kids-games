@@ -4,9 +4,9 @@
  */
 const paths = {
   play: '<path d="M7 4.6v14.8c0 1 1.1 1.6 2 1.1l11.5-7.4c.8-.5.8-1.7 0-2.2L9 3.5c-.9-.5-2 .1-2 1.1z" fill="currentColor"/>',
-  /** Hurries up something that's already going. */
-  faster:
-    '<path d="M3 5.4v13.2c0 .9 1 1.400 1.700.9l7.300-5.600v4.700c0 .9 1 1.400 1.700.9l8.200-6.600c.6-.5.6-1.300 0-1.800l-8.200-6.600c-.7-.5-1.700 0-1.700.9v4.700L4.700 4.500C4 4 3 4.500 3 5.400z" fill="currentColor"/>',
+  /** Stops everything until the player is ready. */
+  pause:
+    '<path d="M8 5.200v13.600M16 5.200v13.600" fill="none" stroke="currentColor" stroke-width="4.600" stroke-linecap="round"/>',
   retry:
     '<path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5M19.8 3v5h-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
   home: '<path d="M4 11.5 12 4.5l8 7M6.5 10v9h11v-9" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',

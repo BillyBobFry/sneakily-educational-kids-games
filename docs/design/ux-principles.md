@@ -30,6 +30,8 @@ This holds at every age and level. Children of the same age read very differentl
 
 **UX-201 Never rushed.** Games wait for the player to decide. No countdowns, and nothing disappears before it can be read or heard. The exception is a game that is a chase or a race, where the hurry is the fun. Then it comes from something in the story, such as skeletons marching closer, and never from a clock. It starts only when the player first moves, and it goes easier after each loss.
 
+**UX-215 A game that hurries can be paused.** If taking too long can lose, the game has a Pause button. Everything stands still, can still be seen, and carries on from the same moment with the big button. It also pauses by itself when the page is out of sight. A game that waits for the player has no Pause, because it would do nothing.
+
 **UX-202 A mistake is a story, not a mark.** Say or show what happened and how close it was ("3 more needed!"), then offer another go straight away. No crosses, no buzzers, no "wrong", and no red for failure.
 
 **UX-203 No nagging.** No streaks, daily rewards, limited-time offers, notifications, chance-based prizes or "are you sure you want to stop?". Rewards come from playing, and a child can stop at any time without losing out.
@@ -40,7 +42,7 @@ This holds at every age and level. Children of the same age read very differentl
 
 **UX-1 One screen, one purpose.** The title screen starts a game, the game is for playing, and the result says what happened. Don't combine them.
 
-**UX-205 The same thing in the same place.** Every game uses the shell. Home is top left. It goes back one step: from a round to the game's title screen, and from there to the front page, where the grown-ups' settings take that corner. Sound is top right, the goal is top centre, and the level sits under Home. The big button is at the bottom, or on the right when the screen is wide. A game never moves, restyles or replaces these.
+**UX-205 The same thing in the same place.** Every game uses the shell. Home is top left. It goes back one step: from a round to the game's title screen, and from there to the front page, where the grown-ups' settings take that corner. Sound is top right, with Pause under it in a game that hurries (UX-215). The goal is top centre, and the level sits under Home. On an upright screen, a game with Pause has no room for the level, so it only shows between rounds. The big button is at the bottom, or on the right when the screen is wide. A game never moves, restyles or replaces these.
 
 **UX-206 Keep clear of the game.** Nothing in the shell may cover a number, word or character the player needs. Check on a 320px wide phone and on a phone held sideways, with the longest labels.
 
@@ -58,7 +60,7 @@ This holds at every age and level. Children of the same age read very differentl
 
 **UX-22 Keyboard too.** Everything works with a keyboard, with a clear focus ring.
 
-**UX-204 Stray taps are harmless.** While playing, only Home and Sound can be pressed, apart from the game itself. Leaving costs at most the round being played. Anything that would lose more is in the grown-ups' settings and asks twice (UX-15).
+**UX-204 Stray taps are harmless.** While playing, only Home, Sound and Pause can be pressed, apart from the game itself. Leaving costs at most the round being played. Anything that would lose more is in the grown-ups' settings and asks twice (UX-15).
 
 **UX-24 Icons first.** A child's controls are pictures, each with a spoken label for screen readers. The same picture always means the same thing, and two meanings never share one (UX-59).
 
