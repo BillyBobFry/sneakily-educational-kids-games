@@ -16,6 +16,11 @@ export function getCurriculum(id: string): Curriculum {
   return curricula.find((c) => c.id === id) ?? england
 }
 
+/** Where to start somebody whose browser is in this language, such as `en-US`. England unless another matches. */
+export function curriculumFor(language = ''): Curriculum {
+  return curricula.find(({ locale }) => locale.toLowerCase() === language.toLowerCase()) ?? england
+}
+
 /**
  * A child's school year. If the year was chosen in another curriculum, it's the one here for children
  * nearest that age. That's never saved, so changing curriculum and back again keeps what was chosen.
