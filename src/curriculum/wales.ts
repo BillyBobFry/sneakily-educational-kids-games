@@ -8,7 +8,8 @@ import type { Curriculum } from './types'
  *
  * So Year 1 finishes numbers up to 10, which is gentler than Year 1 in England. Year 2 goes up to 20 and starts
  * adding tens, and Year 3 has two-digit numbers and three numbers at once. That split is our own. The Welsh
- * Government plans guidance for each year in spring 2027, so check this against it.
+ * Government published draft guidance for each year in November 2026, and plans the final one for spring 2027.
+ * We haven't checked this against either.
  */
 export const wales: Curriculum = {
   id: 'wales',
