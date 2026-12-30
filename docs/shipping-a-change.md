@@ -76,7 +76,6 @@ Everything here is public, so never include anything private from the conversati
 **These wait for the owner.** Leave auto-merge off, and give the owner the preview link and a sentence on what to look at:
 
 - a new game
-- a change to what is saved, or how
 - a change to this process: `AGENTS.md`, `CLAUDE.md`, this file, `docs/review/`, `.github/` or `.claude/`
 - a change that makes the checks cover less, such as in `package.json`, `vercel.json`, `browser-tests/`, or the settings for Vite, Playwright, TypeScript or the linter
 - a review that didn't pass, or didn't happen
