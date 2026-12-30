@@ -16,9 +16,13 @@ export function getCurriculum(id: string): Curriculum {
   return curricula.find((c) => c.id === id) ?? england
 }
 
-/** Where to start somebody whose browser is in this language, such as `en-US`. England unless another matches. */
+/**
+ * Where to start somebody whose browser is in this language, such as `en-US`. It goes by the region
+ * at the end, so Spanish in the USA (`es-US`) counts too. England unless another matches.
+ */
 export function curriculumFor(language = ''): Curriculum {
-  return curricula.find(({ locale }) => locale.toLowerCase() === language.toLowerCase()) ?? england
+  const region = (id: string) => id.toLowerCase().split('-').slice(1).at(-1)
+  return curricula.find(({ locale }) => region(locale) === region(language)) ?? england
 }
 
 /**

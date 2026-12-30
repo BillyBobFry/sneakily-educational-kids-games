@@ -120,7 +120,7 @@ This holds at every age and level. Children of the same age read very differentl
 
 **UX-52 Numbers hold still.** A number that changes in place doesn't make things around it shift.
 
-**UX-39 Locale is a setting.** It follows the chosen curriculum, and changes the words straight away. On a first visit, the browser's language picks the curriculum, or England if none matches. After that only a grown-up changes it. Don't assume every language reads left to right.
+**UX-39 Locale is a setting.** It follows the chosen curriculum, and changes the words straight away. On a first visit, the region in the browser's language picks the curriculum, or England if none matches. After that only a grown-up changes it. Don't assume every language reads left to right.
 
 **UX-40 Room to grow.** Other languages can be a third longer than English. Labels wrap or the space grows. Nothing is cut off.
 

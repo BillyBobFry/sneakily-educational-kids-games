@@ -120,8 +120,10 @@ describe('the first visit', () => {
   it.each([
     ['en-US', 'usa'],
     ['en-us', 'usa'],
+    ['es-US', 'usa'],
     ['en-GB', 'england'],
     ['en-AU', 'england'],
+    ['en', 'england'],
     ['fr-FR', 'england'],
     ['', 'england'],
   ])('starts a browser in "%s" on %s', async (language, curriculum) => {

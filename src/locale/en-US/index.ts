@@ -19,6 +19,10 @@ export const enUS: Locale = {
     resetDone: 'This game will start again. Colors and faces are kept.',
   },
   bridge: { ...bridge, say: { ...bridge.say, won: ['Hooray!', 'Smash!', 'Castle crushed!', 'Awesome!'] } },
-  slash: { ...slash, say: { ...slash.say, left: (n) => `${n} more to bonk. Try again!` } },
+  slash: {
+    ...slash,
+    about: slash.about.replaceAll('towards', 'toward'),
+    say: { ...slash.say, left: (n) => `${n} more to bonk. Try again!` },
+  },
   bones: { ...bones, say: { ...bones.say, left: (n) => `${n} more to bonk. Try again!` } },
 }
